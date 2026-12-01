@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "base_branch": "dev",
+  "rules": [
+    "Follow AGENTS.md and the per-area rules in .claude/rules/ (mirrored in .agents/rules/ and .cursor/rules/).",
+    "Before the final PR, npm run check must pass from the repo root (it also runs knip and the npm audit gate)."
+  ],
+  "parts": [
+    {
+      "name": "backend",
+      "dir": "backend",
+      "stack": "node-ts",
+      "commands": { "install": "npm ci", "test": "npm run test:coverage", "test_acceptance": null, "lint": "npm run lint", "typecheck": "npm run typecheck", "build": "npm run build" },
+      "contract": null,
+      "conventions": "Express + TypeScript (ESM) in src/features/<feature>/ (routes, service, repository files). Vitest; one test file per source file in tests/features/<feature>/<module>.test.ts; mock at the I/O boundary (global.fetch, node:http, DB harness); coverage thresholds in vitest.config.ts (60% floor, 90% target for auth/crypto/wallet/integritas/minima-backup/console). ESLint --max-warnings=0, Prettier. Loop-added tests may prefix names with the AC-ID (AC-<issue>.<n>).",
+      "rules": []
+    },
+    {
+      "name": "frontend",
+      "dir": "frontend",
+      "stack": "node-ts",
+      "commands": { "install": "npm ci", "test": "npm run test:coverage", "test_acceptance": null, "lint": "npm run lint", "typecheck": "npm run typecheck", "build": "npm run build" },
+      "contract": null,
+      "conventions": "React + Vite + Tailwind; pages in src/pages/, features in src/features/<feature>/, new shared UI in src/components/ui/ and src/components/patterns/ (docs/frontend-design-system.md). Vitest + Testing Library; tests mirror components under tests/ (<Component>.test.tsx); coverage thresholds in vite.config.ts. ESLint --max-warnings=0, Prettier with the Tailwind plugin. Loop-added tests may prefix names with the AC-ID.",
+      "rules": []
+    },
+    {
+      "name": "update-agent",
+      "dir": "update-agent",
+      "stack": "node-ts",
+      "commands": { "install": "npm ci", "test": "npm run test:coverage", "test_acceptance": null, "lint": "npm run lint", "typecheck": "npm run typecheck", "build": "npm run build" },
+      "contract": null,
+      "conventions": "Express + TypeScript, express as the only runtime dependency. Vitest; tests in tests/<module>/<file>.test.ts; coverage thresholds in vitest.config.ts. ESLint --max-warnings=0, Prettier.",
+      "rules": []
+    },
+    {
+      "name": "repo",
+      "dir": ".",
+      "stack": "node-js",
+      "commands": { "install": "npm install", "test": "npx vitest run --config vitest.scripts.config.mts", "test_acceptance": null, "lint": "npm run lint:docs && npm run knip", "typecheck": null, "build": null },
+      "contract": null,
+      "conventions": "Root scripts (scripts/dev/, scripts/release/) as .mjs; tests in scripts/tests/**/*.test.ts with Vitest. Docs drift check (scripts/dev/check-docs.mjs) and knip unused-export check. Shell: install.sh, bin/edge-studio checked with bash -n.",
+      "rules": []
+    },
+    {
+      "name": "helpers",
+      "dir": ".",
+      "stack": "python",
+      "commands": {
+        "install": "python3 -m venv .venv && .venv/bin/pip install Pillow==12.0.0",
+        "test": ".venv/bin/python -m unittest discover -s sensor-helper/tests && .venv/bin/python -m unittest discover -s host-agent/tests && .venv/bin/python -m unittest discover -s display-helper/tests",
+        "test_acceptance": null,
+        "lint": null,
+        "typecheck": null,
+        "build": null
+      },
+      "contract": null,
+      "conventions": "Single-file stdlib Python helpers (host-agent/, sensor-helper/, display-helper/, camera-helper/) run on the Pi host; unittest tests in <helper>/tests/test_*.py that load the module by path. Display rendering needs Pillow (pinned like CI); camera-helper has no tests.",
+      "rules": []
+    }
+  ],
+  "wiki": { "enabled": true, "backend": "local", "path": "docs" }
+}

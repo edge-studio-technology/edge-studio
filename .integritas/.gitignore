@@ -1,0 +1,8 @@
+# Private harness files. Shared setup (stack.json, settings.json, backlog/) stays tracked.
+.env
+settings.local.json
+runs/
+tmp/
+logs/
+queues/
+model-attempts/
