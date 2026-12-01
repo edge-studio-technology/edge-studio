@@ -2,32 +2,15 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-export const picomatchException = {
-  advisory: "https://github.com/advisories/GHSA-fc5q-39xc-vjpf",
-  version: "4.0.7",
-  expires: "2026-12-02T00:00:00.000Z"
-};
-
 const severities = ["info", "low", "moderate", "high", "critical"];
 
-export function checkAuditReport(report, lock, { production = false, now = Date.now() } = {}) {
+export function checkAuditReport(report, lock) {
   if (report?.error || report?.auditReportVersion !== 2 || !report.vulnerabilities ||
       typeof report.vulnerabilities !== "object" || Array.isArray(report.vulnerabilities)) {
-    throw new Error("Invalid npm audit response; no findings were exempted");
+    throw new Error("Invalid npm audit response");
   }
   if (lock?.lockfileVersion !== 3 || !lock.packages || typeof lock.packages !== "object") {
     throw new Error("Expected a v3 package lock with dependency metadata");
-  }
-  const picomatchNodes = Object.entries(lock.packages)
-    .filter(([name]) => name.endsWith("node_modules/picomatch"));
-  for (const [name, pkg] of picomatchNodes) {
-    if (pkg.dev !== true) throw new Error(`picomatch is a production dependency: ${name}`);
-    if (pkg.version !== picomatchException.version) {
-      throw new Error("picomatch version changed; remove or review the audit exception");
-    }
-  }
-  if (!Number.isFinite(now) || (picomatchNodes.length && now >= Date.parse(picomatchException.expires))) {
-    throw new Error("picomatch audit exception expired; remove it or explicitly review the risk");
   }
 
   const findings = report.vulnerabilities;
@@ -41,40 +24,29 @@ export function checkAuditReport(report, lock, { production = false, now = Date.
   }
 
   function trace(name, seen = new Set()) {
-    if (seen.has(name)) return { developmentOnly: true, advisories: [] };
+    if (seen.has(name)) return [];
     const finding = findings[name];
     if (!finding) throw new Error(`Unresolved npm audit dependency: ${name}`);
     const nextSeen = new Set([...seen, name]);
-    let developmentOnly = finding.nodes.every((node) => lock.packages[node]?.dev === true);
     const advisories = [];
     for (const via of finding.via) {
       if (typeof via === "string") {
-        const child = trace(via, nextSeen);
-        developmentOnly &&= child.developmentOnly;
-        advisories.push(...child.advisories);
+        advisories.push(...trace(via, nextSeen));
       } else if (via && typeof via === "object" && typeof via.url === "string") {
-        advisories.push({ ...via, package: name });
+        advisories.push(via);
       } else {
         throw new Error(`Invalid npm audit advisory: ${name}`);
       }
     }
-    return { developmentOnly, advisories };
+    return advisories;
   }
 
-  const accepted = [];
   const blocked = [];
   for (const [name, finding] of Object.entries(findings)) {
-    const evidence = trace(name);
-    if (!evidence.advisories.length) throw new Error(`No advisory evidence for ${name}`);
-    if (severities.indexOf(finding.severity) < severities.indexOf("moderate")) continue;
-    const exempt = !production && picomatchNodes.length > 0 && evidence.developmentOnly &&
-      now < Date.parse(picomatchException.expires) && evidence.advisories.every((via) =>
-        via.package === "picomatch" && via.name === "picomatch" &&
-        via.dependency === "picomatch" && via.url === picomatchException.advisory);
-    (exempt ? accepted : blocked).push(name);
+    if (!trace(name).length) throw new Error(`No advisory evidence for ${name}`);
+    if (severities.indexOf(finding.severity) >= severities.indexOf("moderate")) blocked.push(name);
   }
   if (blocked.length) throw new Error(`Blocking npm audit findings: ${blocked.join(", ")}`);
-  return accepted;
 }
 
 function run() {
@@ -89,14 +61,10 @@ function run() {
         cwd: root, encoding: "utf8", timeout: 90_000, maxBuffer: 10 * 1024 * 1024
       });
       if (result.error || result.signal || ![0, 1].includes(result.status)) {
-        throw new Error(`${folder}: npm audit failed to complete; no findings were exempted`);
+        throw new Error(`${folder}: npm audit failed to complete`);
       }
-      const report = JSON.parse(result.stdout);
-      const accepted = checkAuditReport(report, lock, { production });
+      checkAuditReport(JSON.parse(result.stdout), lock);
       console.log(`${folder} ${production ? "production" : "full"} audit: passed`);
-      if (accepted.length) {
-        console.warn(`Accepted ${picomatchException.advisory} for development-only findings: ${accepted.join(", ")}; expires ${picomatchException.expires}`);
-      }
     }
   }
 }
