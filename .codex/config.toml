@@ -1,0 +1,19 @@
+sandbox_mode = "workspace-write"
+
+[sandbox_workspace_write]
+network_access = true   # git push / gh / OpenProject
+
+[plugins."integritas-core@integritas"]
+enabled = true
+
+[plugins."integritas-loop@integritas"]
+enabled = true
+
+[plugins."integritas-security@integritas"]
+enabled = true
+
+[plugins."integritas-openproject@integritas"]
+enabled = true
+
+[plugins."integritas-testing@integritas"]
+enabled = true

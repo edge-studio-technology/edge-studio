@@ -12,6 +12,7 @@ docs/
 ├── SESSION.md                  scratch log for the session in progress
 ├── frontend-design-system.md   frontend styling; ui/ vs patterns/ placement
 ├── adr/                        decision records — one current record per topic
+├── context/                    project context for agents (read first)
 ├── guides/                     hardware and developer how-tos
 ├── plans/                      plans for active or upcoming work only
 ├── qa/gaps.md                  open QA, security, and test gaps
