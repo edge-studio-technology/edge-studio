@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs";
+import path from "node:path";
 import http from "node:http";
 import express from "express";
 import request from "supertest";
@@ -358,6 +359,9 @@ describe("quest delivery", () => {
     const entry = response.body.deliveryConfig["quest-SUB1"];
     assert.equal(entry.fingerprint, fingerprint);
     assert.equal(fs.readFileSync(entry.path, "utf8"), NDJSON); // kept where the delivery service can serve it
+    // The delivery service finds accepted deliveries through this index beside the files (by file name, not path).
+    const indexFile = path.join(path.dirname(entry.path), "quest-deliveries.json");
+    assert.deepEqual(JSON.parse(fs.readFileSync(indexFile, "utf8"))["quest-SUB1"], { file: path.basename(entry.path), fingerprint });
 
     // Review: the same bytes submitted again for that slot are refused by the marketplace; the file the first,
     // live delivery serves must survive that failure.
@@ -370,7 +374,9 @@ describe("quest delivery", () => {
     const again = await request(server).post("/api/marketplace/quests/Q1/slots/2/deliveries").field("sourceId", "SRC-V").attach("file", Buffer.from(NDJSON), "readings.ndjson");
     assert.equal(again.status, 409);
     assert.equal(fs.readFileSync(entry.path, "utf8"), NDJSON);
+    assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(indexFile, "utf8"))), ["quest-SUB1"]); // a refusal adds nothing
     fs.rmSync(entry.path, { force: true }); // this test's file
+    fs.rmSync(indexFile, { force: true });
   });
 
   it("after a lost answer, retrying the same file recovers: the submission's id and the kept file's entry come back", async () => {
@@ -392,7 +398,10 @@ describe("quest delivery", () => {
     assert.equal(retry.body.submissionId, "SUB7");
     const entry = retry.body.deliveryConfig["quest-SUB7"];
     assert.equal(fs.readFileSync(entry.path, "utf8"), body); // the file kept from the first attempt
+    const indexFile = path.join(path.dirname(entry.path), "quest-deliveries.json");
+    assert.equal(JSON.parse(fs.readFileSync(indexFile, "utf8"))["quest-SUB7"].file, path.basename(entry.path));
     fs.rmSync(entry.path, { force: true });
+    fs.rmSync(indexFile, { force: true });
   });
 
   it("counts device ids that are also JavaScript object names, and refuses more than 1,000 devices before signing", async () => {
