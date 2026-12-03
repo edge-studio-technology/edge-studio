@@ -44,6 +44,7 @@ per-topic rules in `.agents/rules/`, `.claude/rules/`, and `.cursor/rules/`.
 | [plans/page-load-performance.md](./plans/page-load-performance.md) | Measured node/telemetry separation and navigation snapshot improvements |
 | [plans/storage-history-lifecycle.md](./plans/storage-history-lifecycle.md) | Storage/history inventory and archive/import/cleanup roadmap |
 | [plans/feedback-hosted-receiver.md](./plans/feedback-hosted-receiver.md) | Hand-off spec for the Integritas API repo; not started |
+| [plans/marketplace-publisher-with-edge-studio.md](./plans/marketplace-publisher-with-edge-studio.md) | Ship the marketplace publisher with Edge Studio (ADR 0046); in progress |
 
 ## Architecture decisions
 
@@ -84,6 +85,7 @@ per-topic rules in `.agents/rules/`, `.claude/rules/`, and `.cursor/rules/`.
 | [0043](./adr/0043-license-edge-studio-under-mit.md) | Project code/docs and source contributions use MIT; third-party licenses remain applicable |
 | [0044](./adr/0044-time-limit-the-development-picomatch-audit-exception.md) | Temporary picomatch audit exception, removed 2026-12-01 after the advisory was withdrawn; every moderate+ finding blocks |
 | [0045](./adr/0045-data-marketplace-integration.md) | Data Marketplace: backend-held installation key, admin as owner, fixed route allowlist, source/proof push, delivery-service relay |
+| [0046](./adr/0046-ship-the-marketplace-publisher-with-edge-studio.md) | The publisher ships with Edge Studio as a pinned image; Edge Studio configures it; the marketplace issues relay credentials |
 
 ### Retired ADRs
 
