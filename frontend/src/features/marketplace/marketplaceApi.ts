@@ -185,6 +185,8 @@ export type QuestClaim = {
   slot: number | null;
   slotState: string | null;
   collectionStarted: boolean;
+  /** Why the buyer rejected the latest delivery (marketplace A17); absent from marketplaces before it. */
+  rejectionReason?: string | null;
 };
 export const getOpenQuests = () => getJson<OpenQuest[]>("/api/marketplace/quests");
 export const getMyQuestClaims = () => getJson<QuestClaim[]>("/api/marketplace/quests/claims/mine");

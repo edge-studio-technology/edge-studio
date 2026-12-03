@@ -154,6 +154,18 @@ describe("PublisherQuests", () => {
     expect(api.disputeQuestSlot).toHaveBeenCalledWith("Q8", 1, "The buyer rejected valid data.");
   });
 
+  // Live finding 2026-12-03 (A17): the buyer's reason for a rejection was not shown, so it was unclear what to correct.
+  it("shows the buyer's reason on a rejected slot, and offers to deliver again", async () => {
+    api.getMyQuestClaims.mockResolvedValue([
+      { ...CLAIMS[2], claimId: "C4", questId: "Q4", questTitle: "Rejected once", slotState: "rejected", rejectionReason: "Device 1 has 56 of the 57 readings required" },
+    ]);
+    renderQuests();
+    const mine = await screen.findByRole("region", { name: "My quest slots" });
+    expect(await within(mine).findByText("Slot 1: rejected")).toBeInTheDocument();
+    expect(within(mine).getByText("The buyer rejected this delivery: Device 1 has 56 of the 57 readings required")).toBeInTheDocument();
+    expect(within(mine).getByRole("button", { name: /sign and submit/i })).toBeInTheDocument();
+  });
+
   it("a viewer sees the quests but cannot act", async () => {
     renderQuests("viewer");
     await screen.findByRole("region", { name: "Open quests" });
