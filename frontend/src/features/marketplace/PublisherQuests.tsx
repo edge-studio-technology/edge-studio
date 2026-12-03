@@ -153,7 +153,9 @@ function OpenQuestItem({
         {`${quest.progress.unclaimed} of ${quest.progress.total} slots open · ${quest.rewardCents === null ? "no reward set" : centsText(quest.rewardCents)} per slot · deadline ${utcText(quest.deadline)}`}
       </p>
       <p className="type-body text-text-primary m-0 whitespace-pre-wrap">{quest.criteria}</p>
-      {mayAct && (
+      {/* A quest stays listed until it closes, but a request is useful only while a slot is unclaimed. */}
+      {mayAct && quest.progress.unclaimed === 0 && <p className="type-body text-text-secondary m-0">No slots open</p>}
+      {mayAct && quest.progress.unclaimed > 0 && (
         <div className="mt-2 flex flex-wrap items-end gap-2">
           <label className="type-body text-text-primary flex flex-col">
             {`Source for ${title}`}

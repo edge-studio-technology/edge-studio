@@ -166,6 +166,16 @@ describe("PublisherQuests", () => {
     expect(within(mine).getByRole("button", { name: /sign and submit/i })).toBeInTheDocument();
   });
 
+  // Live finding 2026-12-03 (A18): a quest with every slot taken still offered "Ask for a slot".
+  it("offers no slot request on a quest with no slots open, and says so", async () => {
+    api.getOpenQuests.mockResolvedValue([{ ...QUEST, id: "QF", title: "Full quest", progress: { ...QUEST.progress, unclaimed: 0, committed: 5 } }]);
+    renderQuests();
+    const open = await screen.findByRole("region", { name: "Open quests" });
+    expect(await within(open).findByText("Full quest")).toBeInTheDocument();
+    expect(within(open).queryByRole("button", { name: "Ask for a slot" })).not.toBeInTheDocument();
+    expect(within(open).getByText("No slots open")).toBeInTheDocument();
+  });
+
   it("a viewer sees the quests but cannot act", async () => {
     renderQuests("viewer");
     await screen.findByRole("region", { name: "Open quests" });
