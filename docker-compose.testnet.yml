@@ -15,7 +15,9 @@ services:
       - minima-testnet-peer
 
   minima-testnet-peer:
-    image: minimaglobal/minimacore
+    # Minima 1.1.2.31 (the "latest" image of 2026-10-06), pinned by digest: the image has no version tags, and an
+    # unpinned image left installations on different versions (1.1.2.6 lacked commands Edge Studio used).
+    image: minimaglobal/minimacore@sha256:bf737cfcb9176e0c992dce2b80846f7e914a607d0d2c59894d590bfd202bc379
     stop_grace_period: 60s
     environment:
       minima_solo: "true"

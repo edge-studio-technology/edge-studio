@@ -804,7 +804,7 @@ backend container
   - Reads Docker resource usage through /var/run/docker.sock
 
 minima container
-  - minimaglobal/minimacore
+  - minimaglobal/minimacore, Minima 1.1.2.31 pinned by digest
   - P2P port ${MINIMA_P2P_PORT:-9003}
   - RPC port ${MINIMA_RPC_PORT:-9005}
   - Persistent data in ${MINIMA_DATA_DIR:-./minima}
