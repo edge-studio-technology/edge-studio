@@ -229,6 +229,9 @@ function ClaimItem({
     <article className="border-stroke-primary rounded border p-3">
       <h3 className="type-body-em text-text-primary m-0">{title}</h3>
       <p className="type-body text-text-primary m-0">{status}</p>
+      {claim.slotState === "rejected" && claim.rejectionReason && (
+        <p className="type-body text-text-primary m-0">The buyer rejected this delivery: {claim.rejectionReason}</p>
+      )}
       <p className="type-body text-text-secondary m-0">
         Source <span className="font-mono break-all">{claim.sourceId}</span> · deadline{" "}
         {utcText(claim.deadline)}
