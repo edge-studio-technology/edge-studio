@@ -25,7 +25,7 @@
 ### Follow-ups from finished work
 
 - [x] Data Marketplace PR [#189](https://github.com/edge-studio-technology/edge-studio/pull/189) merged into `dev` on 2026-12-03 after live acceptance on the Pi (listing lifecycle, catalogue, Integritas evidence, offline recovery, file and stream delivery, Stripe sandbox payments and subscriptions, quests). See `edgeMarketPlace/docs/TESTING-HANDOFF-2026-11-30.md`.
-- [ ] Data Marketplace follow-ups from live testing (`edgeMarketPlace/docs/LIVE-TESTING.md`): payout wallet authorisation has no route or screen (A15, needs a decision on #1381); pin the `minimaglobal/minimacore` version (A14); offer the publisher install from Edge Studio or document it (A5). The Minima console still lists `maxima`/`maxsign`/`maxverify`.
+- [ ] Data Marketplace follow-ups from live testing (`edgeMarketPlace/docs/LIVE-TESTING.md`): payout wallet authorisation has no route or screen (A15, needs a decision on #1381); offer the publisher install from Edge Studio or document it (A5). The Minima console still lists `maxima`/`maxsign`/`maxverify`.
 - [ ] Compare candidate Pi readiness/overview timings with the measured 2 s/4 s baseline once approved Docker diagnostic access is restored, and browser-check navigation, restart/resync/payment refresh, logout isolation and first-open settings/backups; wallet live-sync timing remains unmeasured.
 - [ ] Finish #861 Dashboard/status API disk warnings and generated proof-download cleanup; proof-linked camera protection is implemented and the user confirmed recommended Pi verification.
 - [ ] Retry local Docker image validation when the daemon is running; the user's successful Pi verification is recorded separately.
@@ -46,7 +46,7 @@
 ### Security
 
 - [ ] Confirm the two provisional V1.5 product decisions and record them in ADR 0010: accept the unauthenticated first-boot admin claim under the trusted-LAN model (review finding [2]), and keep the anonymous, off-by-default MQTT broker (finding [5], DEVICE-IO-04/05 stay open).
-- [ ] Digest-pin the third-party images outside the signed manifest (`minimaglobal/minimacore`, `eclipse-mosquitto:2`, `minimaglobal/minima:dev`, `alpine:3.20`) and document the manual pin-bump procedure (finding [6]).
+- [ ] Digest-pin the third-party images outside the signed manifest (`minimaglobal/minimacore` done 2026-12-03 at Minima 1.1.2.31; still `eclipse-mosquitto:2`, `minimaglobal/minima:dev`, `alpine:3.20`) and document the manual pin-bump procedure (finding [6]).
 - [ ] Run the V1.5 manual transport checks on a Pi: `curl -vk https://<pi-ip>:8080/api/health` gives TLS 1.2/1.3 and 200; plain `http://` is refused or 400; the certificate SAN includes the Pi's LAN IP; the session cookie is `Secure`, `HttpOnly`, `SameSite=Strict`; optionally, a login capture shows no readable password.
 - [ ] Finish remaining storage lifecycle work: scoped manual cleanup/size policies (#819), Dashboard/export cleanup (#861) and payload-copy reduction (#860); the configured lifecycle is recorded in ADR 0022.
 
