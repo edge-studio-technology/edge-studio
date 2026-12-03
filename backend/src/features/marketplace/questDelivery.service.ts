@@ -214,6 +214,7 @@ export async function submitQuestDelivery(
       };
     return { status: "relay", result };
   }
+  recordDeliveryForService(folder, `quest-${id}`, path.basename(file), fingerprint);
   return {
     status: 201,
     body: {
@@ -223,4 +224,26 @@ export async function submitQuestDelivery(
       deliveryConfig: { [`quest-${id}`]: { path: file, fingerprint } },
     },
   };
+}
+
+/**
+ * The delivery service (edgeMarketPlaceDelivery) serves an accepted delivery as the file entry "quest-<submission id>".
+ * It mounts this folder read-only and reads this index, so no one has to copy entries into its configuration. File
+ * names only, never paths: the service resolves them inside its own mount. Written whole and renamed into place, so
+ * the service never reads a half-written index.
+ */
+const DELIVERY_INDEX = "quest-deliveries.json";
+function recordDeliveryForService(folder: string, key: string, fileName: string, fingerprint: string) {
+  const indexFile = path.join(folder, DELIVERY_INDEX);
+  let index: Record<string, { file: string; fingerprint: string }> = {};
+  try {
+    const parsed = JSON.parse(fs.readFileSync(indexFile, "utf8")) as unknown;
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) index = parsed as typeof index;
+  } catch {
+    // missing or unreadable: start a new index
+  }
+  index[key] = { file: fileName, fingerprint };
+  const temporary = `${indexFile}.${process.pid}.${Date.now()}.tmp`;
+  fs.writeFileSync(temporary, `${JSON.stringify(index, null, 2)}\n`);
+  fs.renameSync(temporary, indexFile);
 }
