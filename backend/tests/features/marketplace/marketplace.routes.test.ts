@@ -332,7 +332,8 @@ describe("quests proxy", () => {
 describe("quest delivery", () => {
   const NDJSON = '{"device_id":"dev-b","t":1}\n{"device_id":"dev-a","t":2}\n{"device_id":"dev-a","t":3}\n';
   const sha3 = (text: string) => crypto.createHash("sha3-256").update(text).digest("hex") as string;
-  function nodeAndMarket(sign: unknown = { status: true, response: { signature: "0x5160" } }) {
+  // A Minima node answers `sign` with the signature itself as `response` (checked live on 1.1.2.6 and 1.1.2.31).
+  function nodeAndMarket(sign: unknown = { status: true, response: "0x5160" }) {
     fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
       if (url.endsWith("/keys")) return reply(200, { status: true, response: { keys: [{ publickey: "0xAABB" }] } });
       if (url.includes("sign%20") || decodeURIComponent(url).includes("/sign ")) return reply(200, sign);
@@ -362,7 +363,7 @@ describe("quest delivery", () => {
     // live delivery serves must survive that failure.
     fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
       if (url.endsWith("/keys")) return reply(200, { status: true, response: { keys: [{ publickey: "0xAABB" }] } });
-      if (url.includes("sign%20") || decodeURIComponent(url).includes("/sign ")) return reply(200, { status: true, response: { signature: "0x5160" } });
+      if (url.includes("sign%20") || decodeURIComponent(url).includes("/sign ")) return reply(200, { status: true, response: "0x5160" });
       if (url.endsWith("/api/quests/Q1") && (!init?.method || init.method === "GET")) return reply(200, { id: "Q1", version: 2 });
       return reply(409, { error: "already_submitted" });
     });
@@ -376,7 +377,7 @@ describe("quest delivery", () => {
     let lost = true;
     fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
       if (url.endsWith("/keys")) return reply(200, { status: true, response: { keys: [{ publickey: "0xAABB" }] } });
-      if (url.includes("sign%20") || decodeURIComponent(url).includes("/sign ")) return reply(200, { status: true, response: { signature: "0x5160" } });
+      if (url.includes("sign%20") || decodeURIComponent(url).includes("/sign ")) return reply(200, { status: true, response: "0x5160" });
       if (url.endsWith("/api/quests/Q1") && (!init?.method || init.method === "GET")) return reply(200, { id: "Q1", version: 2 });
       if (lost) { lost = false; throw new TypeError("fetch failed"); } // saved by the marketplace, answer lost
       return reply(409, { error: "already_submitted", id: "SUB7" });

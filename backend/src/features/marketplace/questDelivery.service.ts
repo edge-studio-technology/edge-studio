@@ -141,8 +141,9 @@ export async function submitQuestDelivery(
     const signed = await runMinimaPathCommand(
       `sign publickey:${publicKey} data:0x${Buffer.from(text, "utf8").toString("hex").toUpperCase()}`,
     );
-    const body = signed.body as { status?: unknown; response?: { signature?: unknown } } | null;
-    signature = body?.status === true ? body.response?.signature : undefined;
+    // The node answers `sign` with the signature itself as `response` (checked live on Minima 1.1.2.6 and 1.1.2.31).
+    const body = signed.body as { status?: unknown; response?: unknown } | null;
+    signature = body?.status === true ? body.response : undefined;
   } catch {
     signature = undefined;
   }
