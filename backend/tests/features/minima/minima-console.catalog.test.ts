@@ -14,6 +14,15 @@ describe("minimaConsoleCatalog", () => {
     }
   });
 
+  // Live finding 2026-12-04: the pinned Minima 1.1.2.31 answers "Command not found" to these, so the console must not
+  // offer them (Maxima was removed from Minima; checkmode/checkpending/checkrestore/mds are not in its command list).
+  it("offers no command the pinned Minima version lacks", () => {
+    const verbs = new Set(minimaConsoleCatalog.map((entry) => entry.verb));
+    for (const missing of ["maxima", "maxcontacts", "maxverify", "maxsign", "maxcreate", "maxextra", "checkmode", "checkpending", "checkrestore", "mds"]) {
+      assert.equal(verbs.has(missing), false, missing);
+    }
+  });
+
   it("never includes a permanently excluded verb", () => {
     const verbs = new Set(minimaConsoleCatalog.map((entry) => entry.verb));
     for (const excluded of excludedConsoleCommandVerbs) {
@@ -66,18 +75,6 @@ describe("minimaConsoleCatalog", () => {
     it("claims unknown tokens actions for the write entry rather than allowing them", () => {
       const [first] = entriesFor("tokens");
       assert.equal(first.match?.("tokens action:somethingnew"), true);
-    });
-
-    it("lists the maxcontacts write entry before the read entry", () => {
-      const [first, second] = entriesFor("maxcontacts");
-      assert.equal(first.key, "maxcontacts.write");
-      assert.equal(first.defaultEnabled, false);
-      assert.equal(first.match?.("maxcontacts action:add contact:MAX#..."), true);
-      assert.equal(first.match?.("maxcontacts action:remove id:1"), true);
-      assert.equal(first.match?.("maxcontacts action:list"), false);
-      assert.equal(first.match?.("maxcontacts action:search"), false);
-      assert.equal(second.key, "maxcontacts");
-      assert.equal(second.defaultEnabled, true);
     });
 
     it("classifies cointrack as write — it has no read form", () => {
