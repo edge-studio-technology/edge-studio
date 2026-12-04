@@ -47,4 +47,4 @@ expected to do this.
   marketplace outage does not disconnect sellers, and a revocation takes effect within that interval.
 - The standalone publisher setup (`compose.publisher.yaml`) remains for development and for sellers without Edge
   Studio, documented as such.
-- Plan: [marketplace-publisher-with-edge-studio](../plans/marketplace-publisher-with-edge-studio.md).
+- Implemented in #213–#219 and verified on the development Pi on 2026-12-04 (`edgeMarketPlace/docs/TESTING-HANDOFF-2026-11-30.md`).

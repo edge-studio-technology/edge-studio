@@ -44,7 +44,6 @@ per-topic rules in `.agents/rules/`, `.claude/rules/`, and `.cursor/rules/`.
 | [plans/page-load-performance.md](./plans/page-load-performance.md) | Measured node/telemetry separation and navigation snapshot improvements |
 | [plans/storage-history-lifecycle.md](./plans/storage-history-lifecycle.md) | Storage/history inventory and archive/import/cleanup roadmap |
 | [plans/feedback-hosted-receiver.md](./plans/feedback-hosted-receiver.md) | Hand-off spec for the Integritas API repo; not started |
-| [plans/marketplace-publisher-with-edge-studio.md](./plans/marketplace-publisher-with-edge-studio.md) | Ship the marketplace publisher with Edge Studio (ADR 0046); in progress |
 
 ## Architecture decisions
 
