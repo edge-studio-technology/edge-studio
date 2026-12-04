@@ -735,6 +735,45 @@ ensure_sensor_helper_token() {
   SENSOR_HELPER_TOKEN="$(openssl rand -hex 32)"
 }
 
+# ADR 0046: the marketplace publisher ships with Edge Studio (Compose profile "marketplace").
+marketplace_publisher_enabled() {
+  [ -n "$MARKETPLACE_URL" ] && [ -n "$MARKETPLACE_INSTALLATION_KEY" ]
+}
+
+ensure_marketplace_delivery_secret() {
+  if ! marketplace_publisher_enabled || [ -n "$MARKETPLACE_DELIVERY_SECRET" ]; then
+    return
+  fi
+
+  log "Generating MARKETPLACE_DELIVERY_SECRET for the marketplace publisher"
+  MARKETPLACE_DELIVERY_SECRET="$(openssl rand -hex 32)"
+}
+
+# The publisher gets only its own trust folder, never Edge Studio's data folder. A private marketplace CA (a
+# MARKETPLACE_CA_CERT_PATH under /data) is copied there; without one it stays empty and public CAs apply.
+prepare_marketplace_trust() {
+  marketplace_publisher_enabled || return 0
+  local trust_dir
+  trust_dir="$(resolved_data_dir)/marketplace-trust"
+  mkdir -p "$trust_dir"
+  rm -f "$trust_dir/ca.crt"
+  case "$MARKETPLACE_CA_CERT_PATH" in
+    "") ;;
+    /data/*)
+      local source_cert
+      source_cert="$(resolved_data_dir)/${MARKETPLACE_CA_CERT_PATH#/data/}"
+      if [ -f "$source_cert" ]; then
+        cp "$source_cert" "$trust_dir/ca.crt"
+        chmod 644 "$trust_dir/ca.crt"
+      else
+        log "MARKETPLACE_CA_CERT_PATH points to a missing file; the marketplace publisher trusts public CAs only"
+      fi
+      ;;
+    *) log "MARKETPLACE_CA_CERT_PATH is outside /data; the marketplace publisher trusts public CAs only" ;;
+  esac
+  chown -R 1000:1000 "$trust_dir"
+}
+
 resolved_data_dir() {
   case "$DATA_DIR" in
     /*) echo "$DATA_DIR" ;;
@@ -1097,6 +1136,7 @@ write_env_file() {
   local compose_profiles=()
   [ "$enable_mqtt_broker_runtime" = "true" ] && compose_profiles+=(mqtt)
   is_truthy "$DEV_MODE" || compose_profiles+=(update-agent)
+  marketplace_publisher_enabled && compose_profiles+=(marketplace)
   local compose_profiles_joined
   compose_profiles_joined="$(IFS=,; echo "${compose_profiles[*]:-}")"
 
@@ -1352,6 +1392,7 @@ main() {
   ensure_host_agent_token
   ensure_camera_helper_token
   ensure_sensor_helper_token
+  ensure_marketplace_delivery_secret
   detect_docker_gid
   detect_gpio_gid
   normalize_mqtt_broker_config
@@ -1361,6 +1402,7 @@ main() {
   resolve_images
   download_app
   prepare_runtime_directories
+  prepare_marketplace_trust
   write_env_file
   install_host_agent
   apply_hardware_shortcuts_via_host_agent

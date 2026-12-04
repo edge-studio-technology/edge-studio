@@ -180,6 +180,31 @@ services:
     networks:
       - integritas
 
+  # ADR 0046: the marketplace publisher (delivery service) ships with Edge Studio. Enabled by the installer with the
+  # "marketplace" profile when the marketplace is configured. It shares the backend's network, so it reaches the
+  # backend on 127.0.0.1:3000 and its own port stays private; buyers reach it through the marketplace relay. It reads
+  # its files, streams and relay credential from the backend, and sees only these read-only folders.
+  publisher:
+    image: ghcr.io/edge-studio-technology/edge-marketplace-publisher@sha256:eba09538cdd3e749cecfbf2bfcdcb18619068f2ceae70adff3a4d8a272094a0a
+    profiles:
+      - marketplace
+    network_mode: service:backend
+    depends_on:
+      - backend
+    environment:
+      MARKETPLACE_URL: \${MARKETPLACE_URL:-}
+      EDGE_STUDIO_URL: http://127.0.0.1:3000
+      EDGE_STUDIO_DELIVERY_SECRET: \${MARKETPLACE_DELIVERY_SECRET:-}
+      QUEST_DELIVERIES_DIR: /quest-deliveries
+      NODE_EXTRA_CA_CERTS: /marketplace-trust/ca.crt
+      PORT: 8443
+    volumes:
+      - \${DATA_DIR:-./data}/marketplace-files:/listing-files:ro
+      - \${DATA_DIR:-./data}/marketplace-deliveries:/quest-deliveries:ro
+      - \${DATA_DIR:-./data}/marketplace-trust:/marketplace-trust:ro
+    restart: unless-stopped
+    logging: *default-logging
+
   minima:
     image: minimaglobal/minima:dev
     stop_grace_period: 60s
