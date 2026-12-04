@@ -90,6 +90,18 @@ describe("build-docker-compose.mjs", () => {
     assert.equal(released, service(readFileSync(join(process.cwd(), "docker-compose.yml"), "utf8")));
   });
 
+  // minimaglobal/minima:dev is no longer used anywhere: the Docker Desktop package runs the same pinned minimacore,
+  // configured the same way, as every installed Edge Studio.
+  it("runs the same pinned minimacore node as the source docker-compose.yml, never minimaglobal/minima", () => {
+    const result = spawnSync(process.execPath, [scriptPath, manifestPath, "development", dir], { encoding: "utf8" });
+    assert.equal(result.status, 0, result.stderr);
+    const released = readFileSync(join(dir, "docker-compose.yml"), "utf8").replace(/\r\n/g, "\n");
+    const minima = (text: string) => text.match(/^  minima:\n[\s\S]*?(?=\n  [a-z-]+:\n|\nnetworks:)/m)?.[0];
+    assert.doesNotMatch(released, /minimaglobal\/minima[:@\s]/);
+    assert.match(minima(released) ?? "", /image: minimaglobal\/minimacore@sha256:[0-9a-f]{64}/);
+    assert.equal(minima(released), minima(readFileSync(join(process.cwd(), "docker-compose.yml"), "utf8").replace(/\r\n/g, "\n")));
+  });
+
   it("keeps the same log rotation policy as the source docker-compose.yml", () => {
     const source = readFileSync(join(process.cwd(), "docker-compose.yml"), "utf8");
     assert.match(source, /x-logging: &default-logging\n  driver: json-file\n  options:\n    max-size: "10m"\n    max-file: "3"\n/);
