@@ -51,7 +51,8 @@ Edge Studio has a single local role, `admin`.
   `Authorization: Bearer <MARKETPLACE_DELIVERY_SECRET>`. The secret is separate from the installation key so the
   delivery service never holds the key. It is compared in constant time (SHA-256 digests with
   `timingSafeEqual`); an unset secret refuses every call. The address change is made as `owner` (where buyers are
-  sent is the owner's decision), the heartbeat as `publisher`.
+  sent is the owner's decision), the heartbeat as `publisher`. Since ADR 0046 the delivery service ships with Edge
+  Studio and also reads its configuration and relay credential here.
 
 ## Alternatives considered
 

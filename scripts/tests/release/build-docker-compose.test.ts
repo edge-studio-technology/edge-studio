@@ -77,6 +77,19 @@ describe("build-docker-compose.mjs", () => {
     }
   });
 
+  // ADR 0046: release installs get the same marketplace publisher as source installs.
+  it("adds the marketplace publisher under its profile, pinned by digest, in the backend's network, as in the source", () => {
+    const result = spawnSync(process.execPath, [scriptPath, manifestPath, "development", dir], { encoding: "utf8" });
+    assert.equal(result.status, 0, result.stderr);
+    const service = (text: string) => text.replace(/\r\n/g, "\n").match(/^  publisher:\n[\s\S]*?(?=\n  [a-z-]+:\n|\n\S)/m)?.[0];
+    const released = service(readFileSync(join(dir, "docker-compose.yml"), "utf8"));
+    assert.ok(released, "the release compose has no publisher service");
+    assert.match(released, /image: ghcr\.io\/edge-studio-technology\/edge-marketplace-publisher@sha256:[0-9a-f]{64}/);
+    assert.match(released, /profiles:\n\s+- marketplace/);
+    assert.match(released, /network_mode: service:backend/);
+    assert.equal(released, service(readFileSync(join(process.cwd(), "docker-compose.yml"), "utf8")));
+  });
+
   it("keeps the same log rotation policy as the source docker-compose.yml", () => {
     const source = readFileSync(join(process.cwd(), "docker-compose.yml"), "utf8");
     assert.match(source, /x-logging: &default-logging\n  driver: json-file\n  options:\n    max-size: "10m"\n    max-file: "3"\n/);
