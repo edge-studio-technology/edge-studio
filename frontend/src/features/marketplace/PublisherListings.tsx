@@ -23,7 +23,7 @@ import {
   type Listing,
   type MarketplaceRole,
   type PublisherSource,
-  type RightsDeclaration,
+  type RightsDeclaration, getListingFiles, uploadListingFile, type ListingFile
 } from "./marketplaceApi";
 
 const ACTION_LABEL = { published: "Publish", paused: "Pause", unpublished: "Unpublish" } as const;
@@ -31,7 +31,7 @@ const ACTION_LABEL = { published: "Publish", paused: "Pause", unpublished: "Unpu
 /** The seller's own listings on the marketplace, with the actions their marketplace role allows. */
 export function PublisherListings({ role }: { role: MarketplaceRole }) {
   const { showToast } = useToast();
-  const [data, setData] = useState<{ listings: Listing[]; sources: PublisherSource[] } | null>(null);
+  const [data, setData] = useState<{ listings: Listing[]; sources: PublisherSource[]; files: Record<string, ListingFile> } | null>(null);
   const [error, setError] = useState<{ title: string; description: string } | null>(null);
   const [wizardOpen, setWizardOpen] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -41,8 +41,8 @@ export function PublisherListings({ role }: { role: MarketplaceRole }) {
     setError(null);
     setData(null);
     try {
-      const [listings, sources] = await Promise.all([getPublisherListings(), getPublisherSources()]);
-      setData({ listings, sources });
+      const [listings, sources, files] = await Promise.all([getPublisherListings(), getPublisherSources(), getListingFiles()]);
+      setData({ listings, sources, files });
     } catch (failure) {
       // 503 is the backend's "marketplace unreachable"; anything else (e.g. a revoked key) is the marketplace's answer.
       setError(
@@ -64,6 +64,20 @@ export function PublisherListings({ role }: { role: MarketplaceRole }) {
       setDeclaring({ listing, declaration: await getRightsDeclaration(), accepted: false });
     } catch (failure) {
       showToast({ tone: "error", title: "Publish failed", message: failure instanceof Error ? failure.message : undefined });
+    }
+  }
+
+  async function uploadFile(listing: Listing, file: File | undefined) {
+    if (!file) return;
+    setBusyId(listing.id);
+    try {
+      await uploadListingFile(listing.id, file);
+      showToast({ tone: "success", title: "Data file uploaded", message: "Buyers download this file through your publisher." });
+      await load();
+    } catch (failure) {
+      showToast({ tone: "error", title: "Upload failed", message: failure instanceof Error ? failure.message : undefined });
+    } finally {
+      setBusyId(null);
     }
   }
 
@@ -162,6 +176,22 @@ export function PublisherListings({ role }: { role: MarketplaceRole }) {
               <span className="type-meta text-text-secondary">
                 {PRODUCT_TYPES.find((type) => type.value === listing.type)?.label} · {listing.category ?? "No category"} · {priceText(listing)}
               </span>
+              {listing.type === "file" ? (
+                <span className="type-meta text-text-secondary break-all">
+                  {data.files[listing.id]
+                    ? `Data file fingerprint (SHA3-256): ${data.files[listing.id].fingerprint}`
+                    : "No data file yet: buyers cannot download until you upload it."}
+                </span>
+              ) : null}
+              {listing.type === "file" && mayPublish ? (
+                <input
+                  type="file"
+                  className="type-meta"
+                  aria-label={`Upload data file for ${listing.title || "Untitled draft"}`}
+                  disabled={busyId === listing.id}
+                  onChange={(event) => void uploadFile(listing, event.target.files?.[0])}
+                />
+              ) : null}
             </div>
             <Pill tone={listing.state === "published" ? "good" : listing.state === "suspended" ? "error" : "neutral"}>{listing.state}</Pill>
             {mayPublish

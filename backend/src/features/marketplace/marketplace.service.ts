@@ -7,6 +7,7 @@ import type { UserRole } from "../auth/auth.types.js";
 import { getDataSource, listDataSources, type DataSourceRecord } from "../data-sources/dataSources.repository.js";
 import { getReadyProofsForDataSource } from "../integritas/integritas.repository.js";
 import { runMinimaPathCommand } from "../minima/minima.rpc.js";
+import { sha3HashFile } from "../integritas/integritas.service.js";
 
 // The Data Marketplace is a separate service. Edge Studio's backend is its only client here: it holds the
 // installation key, states the acting user and role on every call, and pushes this installation's data sources.
@@ -243,7 +244,62 @@ export async function getPublisherConfig(): Promise<PublisherConfig> {
   const streams = Object.fromEntries(
     listings.filter((l) => l.type === "stream" && (l.state === "published" || l.state === "paused") && sources.includes(l.sourceId)).map((l) => [l.id, l.sourceId]),
   );
-  return { relay, sources, streams, files: {} };
+  // Files: live file listings whose data file was uploaded here (step 6), at the path where the publisher mounts them.
+  const kept = readListingFiles();
+  const files = Object.fromEntries(
+    listings
+      .filter((l) => l.type === "file" && (l.state === "published" || l.state === "paused") && Object.hasOwn(kept, l.id))
+      .map((l) => [l.id, { path: `${PUBLISHER_LISTING_FILES_DIR}/${kept[l.id].file}`, fingerprint: kept[l.id].fingerprint }]),
+  );
+  return { relay, sources, streams, files };
+}
+
+// ---- ADR 0046 step 6: a file listing's data file, uploaded in Edge Studio. Kept under DATA_DIR/marketplace-files
+// with an index the backend reads; the publisher shipped with Edge Studio mounts the folder read-only here:
+export const PUBLISHER_LISTING_FILES_DIR = "/listing-files";
+const MAX_LISTING_FILE_BYTES = 100 * 1024 * 1024; // the publisher serves files up to 100 MB (TC-FR16-08)
+export type ListingFile = { file: string; fingerprint: string; size: number; uploadedAt: string };
+export const listingFilesFolder = () => path.join(env.dataDir, "marketplace-files");
+const listingFilesIndex = () => path.join(listingFilesFolder(), "listing-files.json");
+
+export function readListingFiles(): Record<string, ListingFile> {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(listingFilesIndex(), "utf8")) as unknown;
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as Record<string, ListingFile>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeListingFiles(index: Record<string, ListingFile>) {
+  const temporary = `${listingFilesIndex()}.${process.pid}.${Date.now()}.tmp`;
+  fs.writeFileSync(temporary, `${JSON.stringify(index, null, 2)}\n`);
+  fs.renameSync(temporary, listingFilesIndex());
+}
+
+/** Keeps an uploaded data file for one of this installation's file listings, replacing the previous one. */
+export async function saveListingFile(input: { listingId: string; uploadedPath: string; fileName: string; size: number }):
+  Promise<{ status: 201; body: { listingId: string } & ListingFile } | { status: 404 | 413 | 422 | 503; error: string }> {
+  if (input.size > MAX_LISTING_FILE_BYTES) return { status: 413, error: "A listing's data file can be at most 100 MB." };
+  let listing: { id: string; type: string } | undefined;
+  try {
+    listing = (await listOwnListings()).find((l) => l.id === input.listingId);
+  } catch {
+    return { status: 503, error: "The marketplace could not be reached, so the listing could not be checked. Nothing was stored." };
+  }
+  if (!listing) return { status: 404, error: "No listing of this installation has that id." };
+  if (listing.type !== "file") return { status: 422, error: "Only a Dataset/File listing has a data file." };
+  const fingerprint = await sha3HashFile(input.uploadedPath);
+  const folder = listingFilesFolder();
+  fs.mkdirSync(folder, { recursive: true });
+  const name = `${input.listingId.replace(/[^\w-]/g, "_")}-${fingerprint}${path.extname(input.fileName).replace(/[^\w.]/g, "")}`;
+  fs.copyFileSync(input.uploadedPath, path.join(folder, name));
+  const index = readListingFiles();
+  const previous = index[input.listingId]?.file;
+  const entry: ListingFile = { file: name, fingerprint, size: input.size, uploadedAt: new Date().toISOString() };
+  writeListingFiles({ ...index, [input.listingId]: entry });
+  if (previous && previous !== name) fs.rmSync(path.join(folder, previous), { force: true });
+  return { status: 201, body: { listingId: input.listingId, ...entry } };
 }
 
 export function resetPublisherCredentialForTests(opts: { keepFile?: boolean } = {}) {
