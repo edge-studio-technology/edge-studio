@@ -167,6 +167,14 @@ describe("listing data files", () => {
     expect(within(stream).queryByText(/data file/i)).not.toBeInTheDocument();
   });
 
+  it("still shows the listings when the data files cannot be read", async () => {
+    api.getPublisherListings.mockResolvedValue([draft]);
+    api.getListingFiles.mockRejectedValue(new Error("backend restarting"));
+    renderListings();
+    const row = (await screen.findByText("Soil moisture")).closest("li")!;
+    expect(within(row).getByText("Data file: could not be read.")).toBeInTheDocument();
+  });
+
   it("a viewer sees the data file but cannot upload", async () => {
     api.getPublisherListings.mockResolvedValue([draft]);
     api.getListingFiles.mockResolvedValue({ "L-1": { file: `L-1-${FP}.json`, fingerprint: FP, size: 8, uploadedAt: "2026-12-04T10:00:00Z" } });

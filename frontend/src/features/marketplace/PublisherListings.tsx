@@ -31,7 +31,7 @@ const ACTION_LABEL = { published: "Publish", paused: "Pause", unpublished: "Unpu
 /** The seller's own listings on the marketplace, with the actions their marketplace role allows. */
 export function PublisherListings({ role }: { role: MarketplaceRole }) {
   const { showToast } = useToast();
-  const [data, setData] = useState<{ listings: Listing[]; sources: PublisherSource[]; files: Record<string, ListingFile> } | null>(null);
+  const [data, setData] = useState<{ listings: Listing[]; sources: PublisherSource[]; files: Record<string, ListingFile> | null } | null>(null);
   const [error, setError] = useState<{ title: string; description: string } | null>(null);
   const [wizardOpen, setWizardOpen] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -41,7 +41,8 @@ export function PublisherListings({ role }: { role: MarketplaceRole }) {
     setError(null);
     setData(null);
     try {
-      const [listings, sources, files] = await Promise.all([getPublisherListings(), getPublisherSources(), getListingFiles()]);
+      // The data files are Edge Studio's own record: failing to read them must not hide the listings (null = unknown).
+      const [listings, sources, files] = await Promise.all([getPublisherListings(), getPublisherSources(), getListingFiles().catch(() => null)]);
       setData({ listings, sources, files });
     } catch (failure) {
       // 503 is the backend's "marketplace unreachable"; anything else (e.g. a revoked key) is the marketplace's answer.
@@ -178,9 +179,11 @@ export function PublisherListings({ role }: { role: MarketplaceRole }) {
               </span>
               {listing.type === "file" ? (
                 <span className="type-meta text-text-secondary break-all">
-                  {data.files[listing.id]
-                    ? `Data file fingerprint (SHA3-256): ${data.files[listing.id].fingerprint}`
-                    : "No data file yet: buyers cannot download until you upload it."}
+                  {data.files === null
+                    ? "Data file: could not be read."
+                    : data.files[listing.id]
+                      ? `Data file fingerprint (SHA3-256): ${data.files[listing.id].fingerprint}`
+                      : "No data file yet: buyers cannot download until you upload it."}
                 </span>
               ) : null}
               {listing.type === "file" && mayPublish ? (
