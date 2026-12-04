@@ -206,23 +206,31 @@ services:
     logging: *default-logging
 
   minima:
-    image: minimaglobal/minima:dev
+    # Minima 1.1.2.31 (the "latest" image of 2026-10-06), pinned by digest: the image has no version tags, and an
+    # unpinned image left installations on different versions (1.1.2.6 lacked commands Edge Studio used).
+    image: minimaglobal/minimacore@sha256:bf737cfcb9176e0c992dce2b80846f7e914a607d0d2c59894d590bfd202bc379
     stop_grace_period: 60s
     environment:
-      minima_mdsenable: "false"
+      # minima_mdsenable: "false"
       minima_rpcenable: "true"
       minima_rpccrlf: "true"
       minima_p2pnodes: "https://spartacusrex.com/minimapeers.txt"
+      minima_rescuenode: "megammr.minima.global:9001"
     ports:
       - "\${MINIMA_P2P_PORT:-9003}:9003"
       - "\${MINIMA_RPC_BIND:-127.0.0.1}:\${MINIMA_RPC_PORT:-9005}:9005"
     volumes:
       - \${MINIMA_DATA_DIR:-./minima}:/home/minima/data
+      - \${MINIMA_DATA_DIR:-./minima}/backups:/home/minima/backups
     restart: unless-stopped
     logging: *default-logging
     networks:
       - integritas
 
+  # ADR 0046: the marketplace publisher (delivery service) ships with Edge Studio. Enabled by the installer with the
+  # "marketplace" profile when the marketplace is configured. It shares the backend's network, so it reaches the
+  # backend on 127.0.0.1:3000 and its own port stays private; buyers reach it through the marketplace relay. It reads
+  # its files, streams and relay credential from the backend, and sees only these read-only folders.
 networks:
   integritas:
     name: edge-studio
