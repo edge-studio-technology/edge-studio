@@ -16,6 +16,8 @@ import {
   marketplaceRoleFor,
   SYSTEM_USER_ID,
   getPublisherConfig,
+  readListingFiles,
+  saveListingFile,
   type MarketplaceActor,
   type MarketplaceResult,
 } from "./marketplace.service.js";
@@ -138,6 +140,22 @@ marketplaceRouter.post(
   requireRole("admin"),
   forward(sessionActor, "POST", (req) => `/api/quests/${id(req.params.id)}/slots/${req.params.slot}/collection`)
 );
+// ADR 0046 step 6: a file listing's data file, kept here and served by the publisher that ships with Edge Studio.
+marketplaceRouter.get("/publisher/listing-files", (_req, res) => res.json(readListingFiles()));
+marketplaceRouter.post("/publisher/listings/:id/file", requireRole("admin"), fileOperationRateLimiter, upload.single("file"), async (req, res, next) => {
+  const uploaded = req.file;
+  try {
+    if (!uploaded) return badRequest(res, "A data file is required", { field: "file" });
+    const outcome = await saveListingFile({ listingId: req.params.id, uploadedPath: uploaded.path, fileName: uploaded.originalname, size: uploaded.size });
+    if (outcome.status === 201) return res.status(201).json(outcome.body);
+    return sendApiError(res, outcome.status, appError({ type: "invalid_listing_file", message: outcome.error }), { errorCode: "marketplace_invalid_listing_file" });
+  } catch (error) {
+    next(error);
+  } finally {
+    if (uploaded) fs.rmSync(uploaded.path, { force: true }); // the upload's temporary copy
+  }
+});
+
 // The publisher's delivery for a slot: the uploaded file is fingerprinted, counted per device, signed by this node
 // and submitted (questDelivery.service.ts). The answer includes the delivery service's file entry for it.
 marketplaceRouter.post("/quests/:id/slots/:slot/deliveries", requireRole("admin"), fileOperationRateLimiter, upload.single("file"), async (req, res, next) => {

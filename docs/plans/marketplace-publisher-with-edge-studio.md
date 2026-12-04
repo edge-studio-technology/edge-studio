@@ -24,8 +24,8 @@ Decision record: [ADR 0046](../adr/0046-ship-the-marketplace-publisher-with-edge
 - [x] 2. Marketplace: issue relay credentials (marketplace `8dde649`)
 - [x] 3. Delivery: relay checks credentials with the marketplace (delivery `a9b1b23`, marketplace `4649652`; live on the development PC)
 - [x] 4. Edge Studio backend: publisher configuration endpoint (this change)
-- [ ] 5. Delivery: publisher reads its configuration from Edge Studio
-- [ ] 6. Edge Studio: file upload for file listings
+- [x] 5. Delivery: publisher reads its configuration from Edge Studio (delivery `5898eb6`)
+- [x] 6. Edge Studio: file upload for file listings (this change; folder mounted by the publisher at `/listing-files` in step 7)
 - [ ] 7. Edge Studio: `publisher` service, installer and release manifest
 - [ ] 8. Migrate the development Pi and retire the hand setup
 - [ ] Verification

@@ -8,6 +8,7 @@ const api = vi.hoisted(() => ({
   getMarketplaceStatus: vi.fn(),
   getPublisherListings: vi.fn(),
   getPublisherSources: vi.fn(),
+  getListingFiles: vi.fn(),
   searchCatalogue: vi.fn(),
   getEarnings: vi.fn(),
 }));
@@ -27,6 +28,7 @@ function renderPage() {
 beforeEach(() => {
   Object.values(api).forEach((fn) => fn.mockReset());
   api.getPublisherSources.mockResolvedValue([]);
+  api.getListingFiles.mockResolvedValue({});
 });
 
 describe("MarketplacePage", () => {

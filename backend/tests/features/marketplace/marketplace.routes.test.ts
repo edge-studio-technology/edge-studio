@@ -526,3 +526,56 @@ describe("stream feed review (2026-11-19)", () => {
     assert.notEqual((await request(server).post(`/api/marketplace/delivery/sources/${source.id}/heartbeat`).set(auth).send({})).status, 429);
   });
 });
+
+// ADR 0046 step 6: a file listing's data file is uploaded in Edge Studio, kept beside Edge Studio's data and served
+// by the publisher that ships with it, so nobody copies files or writes the publisher's file list by hand.
+describe("ADR 0046 listing data files", () => {
+  const LISTINGS = [
+    { id: "L-FILE", type: "file", sourceId: "SRC-1", state: "published" },
+    { id: "L-STREAM", type: "stream", sourceId: "SRC-1", state: "published" },
+  ];
+  const sha3 = (text: string) => crypto.createHash("sha3-256").update(text).digest("hex") as string;
+  beforeEach(() => {
+    fetchMock.mockImplementation(async (url: string) => (url.includes("/api/publisher/listings") ? reply(200, LISTINGS) : reply(404)));
+  });
+  afterEach(async () => {
+    const service = await import("../../../src/features/marketplace/marketplace.service.js");
+    fs.rmSync(service.listingFilesFolder(), { recursive: true, force: true });
+  });
+  const upload = (id: string, body: string, name = "readings.json") =>
+    request(server).post(`/api/marketplace/publisher/listings/${id}/file`).attach("file", Buffer.from(body), name);
+
+  it("keeps the uploaded file under its fingerprint, lists it, and replaces it on a new upload", async () => {
+    const first = await upload("L-FILE", '{"t":1}\n');
+    assert.equal(first.status, 201);
+    assert.deepEqual({ ...first.body, uploadedAt: undefined }, { listingId: "L-FILE", file: `L-FILE-${sha3('{"t":1}\n')}.json`, fingerprint: sha3('{"t":1}\n'), size: 8, uploadedAt: undefined });
+    const service = await import("../../../src/features/marketplace/marketplace.service.js");
+    const stored = path.join(service.listingFilesFolder(), first.body.file);
+    assert.equal(fs.readFileSync(stored, "utf8"), '{"t":1}\n');
+    const listed = await request(server).get("/api/marketplace/publisher/listing-files");
+    assert.equal(listed.body["L-FILE"].fingerprint, sha3('{"t":1}\n'));
+
+    const second = await upload("L-FILE", '{"t":2}\n');
+    assert.equal(second.status, 201);
+    assert.equal(fs.existsSync(stored), false); // the replaced file is gone
+    assert.equal((await request(server).get("/api/marketplace/publisher/listing-files")).body["L-FILE"].fingerprint, sha3('{"t":2}\n'));
+  });
+
+  it("refuses a stream listing, a listing of another installation, a missing file and a non-admin", async () => {
+    assert.equal((await upload("L-STREAM", "x")).status, 422);
+    assert.equal((await upload("L-OTHER", "x")).status, 404);
+    assert.equal((await request(server).post("/api/marketplace/publisher/listings/L-FILE/file")).status, 400);
+    assert.equal((await upload("L-FILE", "x").set("x-test-role", "viewer")).status, 403);
+  });
+
+  it("gives the publisher the file of a live file listing, at its path inside the publisher", async () => {
+    const service = await import("../../../src/features/marketplace/marketplace.service.js");
+    const sent = (await upload("L-FILE", '{"t":3}\n').expect(201)).body;
+    fetchMock.mockImplementation(async (url: string) =>
+      url.includes("/api/publisher/listings") ? reply(200, LISTINGS) : url.endsWith("/relay-credential") ? reply(404) : reply(404),
+    );
+    service.resetPublisherCredentialForTests();
+    const config = await service.getPublisherConfig();
+    assert.deepEqual(config.files, { "L-FILE": { path: `/listing-files/${sent.file}`, fingerprint: sent.fingerprint } });
+  });
+});

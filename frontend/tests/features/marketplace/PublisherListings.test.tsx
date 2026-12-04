@@ -11,6 +11,8 @@ const api = vi.hoisted(() => ({
   transitionListing: vi.fn(),
   createListing: vi.fn(),
   getRightsDeclaration: vi.fn(),
+  getListingFiles: vi.fn(),
+  uploadListingFile: vi.fn(),
 }));
 vi.mock("../../../src/features/marketplace/marketplaceApi", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../../src/features/marketplace/marketplaceApi")>()),
@@ -32,6 +34,7 @@ beforeEach(() => {
   Object.values(api).forEach((fn) => fn.mockReset());
   api.getPublisherSources.mockResolvedValue([{ id: "SRC-1", name: "Greenhouse", attestations: 2, selectable: true }]);
   api.getRightsDeclaration.mockResolvedValue({ version: 2, text: "I have the right to sell this data." });
+  api.getListingFiles.mockResolvedValue({});
 });
 
 // Publishing asks for the marketplace's rights declaration first (X-05 in the marketplace repository).
@@ -142,5 +145,41 @@ describe("PublisherListings", () => {
     expect(await screen.findByText("Draft listing saved")).toBeInTheDocument();
     expect(await screen.findByText("Live climate")).toBeInTheDocument();
     expect(screen.queryByRole("dialog", { name: "New listing" })).not.toBeInTheDocument();
+  });
+});
+
+// ADR 0046 step 6: a file listing's data file is uploaded here; the publisher that ships with Edge Studio serves it.
+describe("listing data files", () => {
+  const FP = "ab12cd34".repeat(8);
+  it("an owner sees that a file listing has no data file yet, uploads one, and sees its fingerprint", async () => {
+    api.getPublisherListings.mockResolvedValue([draft, live]);
+    api.uploadListingFile.mockResolvedValue({ listingId: "L-1", file: `L-1-${FP}.json`, fingerprint: FP, size: 8, uploadedAt: "2026-12-04T10:00:00Z" });
+    renderListings();
+    const row = (await screen.findByText("Soil moisture")).closest("li")!;
+    expect(within(row).getByText(/No data file yet/)).toBeInTheDocument();
+    api.getListingFiles.mockResolvedValue({ "L-1": { file: `L-1-${FP}.json`, fingerprint: FP, size: 8, uploadedAt: "2026-12-04T10:00:00Z" } });
+    const file = new File(['{"t":1}\n'], "readings.json", { type: "application/json" });
+    await userEvent.upload(within(row).getByLabelText("Upload data file for Soil moisture"), file);
+    expect(api.uploadListingFile).toHaveBeenCalledWith("L-1", file);
+    const updated = (await screen.findByText("Soil moisture")).closest("li")!;
+    expect(await within(updated).findByText(`Data file fingerprint (SHA3-256): ${FP}`)).toBeInTheDocument();
+    const stream = screen.getByText("Live climate").closest("li")!;
+    expect(within(stream).queryByText(/data file/i)).not.toBeInTheDocument();
+  });
+
+  it("still shows the listings when the data files cannot be read", async () => {
+    api.getPublisherListings.mockResolvedValue([draft]);
+    api.getListingFiles.mockRejectedValue(new Error("backend restarting"));
+    renderListings();
+    const row = (await screen.findByText("Soil moisture")).closest("li")!;
+    expect(within(row).getByText("Data file: could not be read.")).toBeInTheDocument();
+  });
+
+  it("a viewer sees the data file but cannot upload", async () => {
+    api.getPublisherListings.mockResolvedValue([draft]);
+    api.getListingFiles.mockResolvedValue({ "L-1": { file: `L-1-${FP}.json`, fingerprint: FP, size: 8, uploadedAt: "2026-12-04T10:00:00Z" } });
+    renderListings("viewer");
+    expect(await screen.findByText(`Data file fingerprint (SHA3-256): ${FP}`)).toBeInTheDocument();
+    expect(screen.queryByLabelText("Upload data file for Soil moisture")).not.toBeInTheDocument();
   });
 });

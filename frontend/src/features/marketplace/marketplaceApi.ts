@@ -105,6 +105,14 @@ export function priceText(listing: Pick<Listing, "price" | "type">) {
 export const getMarketplaceStatus = () => getJson<MarketplaceStatus>("/api/marketplace/status");
 export const getPublisherSources = () => getJson<PublisherSource[]>("/api/marketplace/publisher/sources");
 export const getPublisherListings = () => getJson<Listing[]>("/api/marketplace/publisher/listings");
+/** A file listing's data file, kept by Edge Studio and served by its publisher (ADR 0046). */
+export type ListingFile = { file: string; fingerprint: string; size: number; uploadedAt: string };
+export const getListingFiles = () => getJson<Record<string, ListingFile>>("/api/marketplace/publisher/listing-files");
+export function uploadListingFile(listingId: string, file: File) {
+  const form = new FormData();
+  form.append("file", file);
+  return postForm<{ listingId: string } & ListingFile>(`/api/marketplace/publisher/listings/${encodeURIComponent(listingId)}/file`, form);
+}
 export const createListing = (draft: ListingDraft) => postJson<Listing>("/api/marketplace/publisher/listings", listingPayload(draft));
 /** acceptDeclaration: the version of the rights declaration the user accepted; the marketplace requires it to publish. */
 export const transitionListing = (id: string, to: "published" | "paused" | "unpublished", acceptDeclaration?: number) =>
