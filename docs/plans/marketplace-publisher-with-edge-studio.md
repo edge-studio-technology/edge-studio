@@ -26,7 +26,7 @@ Decision record: [ADR 0046](../adr/0046-ship-the-marketplace-publisher-with-edge
 - [x] 4. Edge Studio backend: publisher configuration endpoint (this change)
 - [x] 5. Delivery: publisher reads its configuration from Edge Studio (delivery `5898eb6`)
 - [x] 6. Edge Studio: file upload for file listings (this change; folder mounted by the publisher at `/listing-files` in step 7)
-- [x] 7. Edge Studio: `publisher` service, installer and release Compose (this change). The release Compose is a template in `scripts/release/build-docker-compose.mjs`, not generated from `docker-compose.yml`; the publisher is in both. Its image is pinned by digest in both files (not the signed manifest), like the Minima image
+- [x] 7. Edge Studio: `publisher` service, installer and release Compose (this change). Installer-based installs use `docker-compose.yml` (plus `docker-compose.release.yml` for releases); the separate Docker Desktop package is a template in `scripts/release/build-docker-compose.mjs`; the publisher is in both. Its image is pinned by digest in both files (not the signed manifest), like the Minima image
 - [ ] 8. Migrate the development Pi and retire the hand setup
 - [ ] Verification
 
