@@ -1,4 +1,6 @@
 import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
 import { env } from "../../config/env.js";
 import { fetchJsonWithTimeout } from "../../shared/http.js";
 import type { UserRole } from "../auth/auth.types.js";
@@ -179,4 +181,72 @@ export function stopMarketplaceSourceSync() {
   if (timer) clearTimeout(timer);
   timer = null;
   queued.clear();
+}
+
+// ---- ADR 0046: the publisher that ships with Edge Studio asks this backend what to serve.
+// The relay credential comes from the marketplace once, with the installation key, and is kept in a private file:
+// asking again would replace it and disconnect the running publisher. Sources, streams and files are derived from
+// this installation's own data, so nobody writes the publisher's configuration by hand.
+
+export type PublisherConfig = {
+  relay: { url: string; publisherId: string; secret: string } | null;
+  sources: string[];
+  streams: Record<string, string>;
+  files: Record<string, { path: string; fingerprint: string }>;
+};
+type RelayCredential = NonNullable<PublisherConfig["relay"]>;
+
+let relayCredential: RelayCredential | null = null;
+export const publisherCredentialFile = () => path.join(env.dataDir, "marketplace-relay-credential.json");
+
+const isCredential = (v: unknown): v is RelayCredential =>
+  !!v && typeof v === "object" && ["url", "publisherId", "secret"].every((k) => typeof (v as Record<string, unknown>)[k] === "string" && (v as Record<string, string>)[k] !== "");
+
+async function relayCredentialForPublisher(): Promise<RelayCredential | null> {
+  if (relayCredential) return relayCredential;
+  try {
+    const saved = JSON.parse(fs.readFileSync(publisherCredentialFile(), "utf8")) as unknown;
+    if (isCredential(saved)) return (relayCredential = saved);
+  } catch {
+    // none kept yet
+  }
+  const result = await marketplaceRequest("POST", "/api/integration/relay-credential", system, {});
+  const body = result.body as { relayUrl?: unknown; publisherId?: unknown; secret?: unknown } | null;
+  const issued = { url: body?.relayUrl, publisherId: body?.publisherId, secret: body?.secret };
+  // A marketplace without relay credentials (404) or without a relay: the publisher runs without one.
+  if (result.status !== 201 || !isCredential(issued)) return null;
+  fs.mkdirSync(path.dirname(publisherCredentialFile()), { recursive: true });
+  fs.writeFileSync(publisherCredentialFile(), `${JSON.stringify(issued)}\n`, { mode: 0o600 });
+  fs.chmodSync(publisherCredentialFile(), 0o600);
+  return (relayCredential = issued);
+}
+
+/** This installation's listings, every page (as the routes' forwardList reads them). Throws when unreachable. */
+async function listOwnListings(): Promise<{ id: string; type: string; sourceId: string; state: string }[]> {
+  const all: { id: string; type: string; sourceId: string; state: string }[] = [];
+  let cursor: string | null = null;
+  for (let page = 0; page < 50; page++) {
+    const result = await marketplaceRequest("GET", `/api/publisher/listings?limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, system);
+    if (result.status !== 200 || !Array.isArray(result.body)) throw new Error(`Marketplace listings unavailable (HTTP ${result.status})`);
+    all.push(...(result.body as typeof all));
+    cursor = result.next ?? null;
+    if (!cursor) break;
+  }
+  return all;
+}
+
+export async function getPublisherConfig(): Promise<PublisherConfig> {
+  const sources = listDataSources().filter((source) => !isOutputTarget(source)).map((source) => source.id);
+  const listings = await listOwnListings();
+  const relay = await relayCredentialForPublisher();
+  // A paused listing keeps serving buyers who already have access; an unpublished one is gone.
+  const streams = Object.fromEntries(
+    listings.filter((l) => l.type === "stream" && (l.state === "published" || l.state === "paused") && sources.includes(l.sourceId)).map((l) => [l.id, l.sourceId]),
+  );
+  return { relay, sources, streams, files: {} };
+}
+
+export function resetPublisherCredentialForTests(opts: { keepFile?: boolean } = {}) {
+  relayCredential = null;
+  if (!opts.keepFile) fs.rmSync(publisherCredentialFile(), { force: true });
 }

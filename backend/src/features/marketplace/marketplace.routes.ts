@@ -15,6 +15,7 @@ import {
   marketplaceRequest,
   marketplaceRoleFor,
   SYSTEM_USER_ID,
+  getPublisherConfig,
   type MarketplaceActor,
   type MarketplaceResult,
 } from "./marketplace.service.js";
@@ -172,6 +173,16 @@ marketplaceRouter.post(
 // Stream reads (GET) are polled often and limited on their own, so they can never use up the heartbeats' limit.
 marketplaceDeliveryRouter.use((req, res, next) => (req.method === "GET" ? deliveryReadRateLimiter(req, res, next) : webhookRateLimiter(req, res, next)));
 marketplaceDeliveryRouter.use((req, res, next) => (isDeliveryAuthorized(req.headers.authorization) ? next() : unauthorized(res)));
+
+// ADR 0046: the publisher that ships with Edge Studio reads what to serve, and its relay credential, from here.
+marketplaceDeliveryRouter.get("/publisher-config", async (_req, res) => {
+  if (!isMarketplaceConfigured()) return res.status(503).json({ error: "marketplace_not_configured" });
+  try {
+    return res.json(await getPublisherConfig());
+  } catch {
+    return res.status(503).json({ error: "marketplace_unavailable" }); // the publisher keeps its last configuration
+  }
+});
 
 // FR-17 live streams: the delivery service polls a source's new readings (in recorded order) and delivers them to
 // subscribed buyers in batches. Only a source of this installation; the delivery secret is required (above).

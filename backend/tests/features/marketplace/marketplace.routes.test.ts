@@ -204,6 +204,21 @@ describe("delivery service relay", () => {
     assert.equal(fetchMock.mock.calls.length, 0);
   });
 
+  it("ADR 0046 serves the publisher's configuration only with the delivery secret, and 503 when the marketplace is down", async () => {
+    fetchMock.mockImplementation(async (url: string) =>
+      url.endsWith("/api/integration/relay-credential")
+        ? reply(201, { relayUrl: "https://relay.example", publisherId: "seller-1", secret: "relay-secret-0123456789abcdef0123456789" })
+        : reply(200, []),
+    );
+    assert.equal((await request(server).get("/api/marketplace/delivery/publisher-config")).status, 401);
+    const ok = await request(server).get("/api/marketplace/delivery/publisher-config").set("Authorization", auth);
+    assert.equal(ok.status, 200);
+    assert.deepEqual(Object.keys(ok.body).sort(), ["files", "relay", "sources", "streams"]);
+    fetchMock.mockResolvedValue(reply(502, {}));
+    assert.equal((await request(server).get("/api/marketplace/delivery/publisher-config").set("Authorization", auth)).status, 503);
+    (await import("../../../src/features/marketplace/marketplace.service.js")).resetPublisherCredentialForTests();
+  });
+
   it("forwards a heartbeat as publisher with the decoded-then-encoded source id", async () => {
     fetchMock.mockResolvedValue(reply(200, { ok: true }));
     const response = await request(server)
