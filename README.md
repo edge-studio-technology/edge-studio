@@ -353,7 +353,7 @@ The Wallet page exposes allowlisted wallet/account actions through the backend:
 
 `COOKIE_SECURE` controls the session cookie `Secure` flag. The Docker deploy uses HTTPS with `COOKIE_SECURE=true` (`https://<pi-ip>:8080`). Native dev uses HTTP on `http://localhost:3030` with `COOKIE_SECURE=false`.
 
-TLS certificates are stored in `DATA_DIR/certs` (`server.crt`, `server.key`). The installer generates them automatically. To regenerate after a Pi IP change:
+TLS certificates are stored in `DATA_DIR/certs` (`server.crt`, `server.key`). The installer generates them automatically; the certificate names every LAN IPv4 address of the device (Ethernet and Wi-Fi, not Docker's bridges) and is renewed on the next install when the device has an address it does not name. To renew it by hand, for example after a Pi IP change:
 
 ```bash
 cd /opt/edge-studio
