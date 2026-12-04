@@ -49,6 +49,18 @@ describe("install.sh marketplace publisher (ADR 0046)", () => {
     assert.equal(existsSync(join(dir, "data", "marketplace-trust")), true); // the folder stays for the mount
   });
 
+  // Live finding 2026-12-04: Docker created the missing marketplace-files mount as root, so the backend (uid 1000)
+  // could not store an uploaded data file (500). The installer creates every publisher folder before Compose starts.
+  it("creates the folders the publisher mounts, so Docker never creates them as root", () => {
+    const env = { APP_DIR: dir, DATA_DIR: "./data", MARKETPLACE_URL: "https://market.example", MARKETPLACE_INSTALLATION_KEY: "esk_x", MARKETPLACE_CA_CERT_PATH: "" };
+    const result = run(`${functions()}\nchown() { echo "chown $*" >> "${dir}/chown.log"; }\nprepare_marketplace_trust`, env);
+    assert.equal(result.status, 0, result.stderr);
+    for (const folder of ["marketplace-files", "marketplace-deliveries", "marketplace-trust"]) {
+      assert.equal(existsSync(join(dir, "data", folder)), true, folder);
+      assert.match(readFileSync(join(dir, "chown.log"), "utf8"), new RegExp(`1000:1000 .*${folder}`), folder);
+    }
+  });
+
   it("adds the marketplace profile only when the marketplace is configured", () => {
     assert.match(installScript, /marketplace_publisher_enabled && compose_profiles\+=\(marketplace\)/);
     const enabled = (env: Record<string, string>) => run(`${readFunction("marketplace_publisher_enabled")}\nmarketplace_publisher_enabled && echo yes || echo no`, env).stdout.trim();
