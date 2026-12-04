@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, it, vi } from "vitest";
 import { setupTestDatabase } from "../../helpers/testDatabase.js";
 
@@ -279,5 +280,67 @@ describe("review: sync ordering", () => {
     await first;
     await service.flushMarketplaceSync(); // the change that arrived meanwhile
     assert.deepEqual(calls().map((c) => c.method), ["PUT", "PUT"]);
+  });
+});
+
+// ADR 0046: Edge Studio configures the publisher it ships with. The publisher asks for its relay credential and what
+// to serve; the backend gets the credential from the marketplace once (with the installation key) and derives the
+// rest from this installation's sources and listings.
+describe("ADR 0046 publisher configuration", () => {
+  const CREDENTIAL = { relayUrl: "https://relay.example:8444", publisherId: "seller-1", secret: "relay-secret-0123456789abcdef0123456789" };
+  function marketplace(credentialStatus = 201) {
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url.endsWith("/api/integration/relay-credential") && init?.method === "POST") return reply(credentialStatus, credentialStatus === 201 ? CREDENTIAL : { error: "not_found" });
+      if (url.includes("/api/publisher/listings")) {
+        return reply(200, [
+          { id: "L-STREAM", type: "stream", sourceId: streamSource.id, state: "published" },
+          { id: "L-PAUSED", type: "stream", sourceId: streamSource.id, state: "paused" },
+          { id: "L-GONE", type: "stream", sourceId: streamSource.id, state: "unpublished" },
+          { id: "L-FILE", type: "file", sourceId: streamSource.id, state: "published" },
+        ]);
+      }
+      return reply(404);
+    });
+  }
+  let streamSource: { id: string };
+  let display: { id: string };
+  beforeEach(() => {
+    db.prepare("DELETE FROM data_sources").run();
+    streamSource = dataSources.createDataSource({ name: "Weather", type: "json-api", config: { url: "https://api.example/data" } });
+    display = dataSources.createDataSource({ name: "Panel", type: "spi-display", config: {} });
+    service.resetPublisherCredentialForTests();
+  });
+
+  it("returns the relay credential, the eligible sources and the live stream listings", async () => {
+    marketplace();
+    const config = await service.getPublisherConfig();
+    assert.deepEqual(config, {
+      relay: { url: CREDENTIAL.relayUrl, publisherId: "seller-1", secret: CREDENTIAL.secret },
+      sources: [streamSource.id], // an output target is not data
+      streams: { "L-STREAM": streamSource.id, "L-PAUSED": streamSource.id },
+      files: {},
+    });
+    const asked = calls().find((c) => c.url.endsWith("/api/integration/relay-credential"))!;
+    assert.equal(asked.headers["X-Edge-Studio-Role"], "owner");
+    assert.ok(!config.sources.includes(display.id));
+  });
+
+  it("asks the marketplace for the credential once and keeps it in a private file across restarts", async () => {
+    marketplace();
+    await service.getPublisherConfig();
+    await service.getPublisherConfig();
+    service.resetPublisherCredentialForTests({ keepFile: true }); // as after a restart
+    const again = await service.getPublisherConfig();
+    assert.equal(calls().filter((c) => c.url.endsWith("/api/integration/relay-credential")).length, 1);
+    assert.equal(again.relay?.secret, CREDENTIAL.secret);
+    const file = service.publisherCredentialFile();
+    if (process.platform !== "win32") assert.equal(fs.statSync(file).mode & 0o777, 0o600);
+  });
+
+  it("serves the rest without a relay when the marketplace has no relay credentials yet", async () => {
+    marketplace(404);
+    const config = await service.getPublisherConfig();
+    assert.equal(config.relay, null);
+    assert.deepEqual(config.streams, { "L-STREAM": streamSource.id, "L-PAUSED": streamSource.id });
   });
 });

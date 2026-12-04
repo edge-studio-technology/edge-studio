@@ -20,10 +20,10 @@ Decision record: [ADR 0046](../adr/0046-ship-the-marketplace-publisher-with-edge
 
 ## Progress
 
-- [ ] 1. Delivery: publish the publisher image
-- [ ] 2. Marketplace: issue relay credentials
-- [ ] 3. Delivery: relay checks credentials with the marketplace
-- [ ] 4. Edge Studio backend: publisher configuration endpoint
+- [x] 1. Delivery: publish the publisher image (delivery `d8e2d56`; image private until an org admin makes it public)
+- [x] 2. Marketplace: issue relay credentials (marketplace `8dde649`)
+- [x] 3. Delivery: relay checks credentials with the marketplace (delivery `a9b1b23`, marketplace `4649652`; live on the development PC)
+- [x] 4. Edge Studio backend: publisher configuration endpoint (this change)
 - [ ] 5. Delivery: publisher reads its configuration from Edge Studio
 - [ ] 6. Edge Studio: file upload for file listings
 - [ ] 7. Edge Studio: `publisher` service, installer and release manifest
@@ -39,7 +39,7 @@ Each step leaves every repository working; older configurations keep working unt
    with the commit as tag; print the digest. No code change.
 2. **Marketplace, relay credentials.** In `edgeMarketPlace/src/installations.ts` add `POST /api/integration/relay-credential`
    (installation key): creates or rotates the installation's relay secret, stores its hash on `installations`
-   (new column, added on open like `review_reason`), returns `{ relayUrl, publisherId: <seller id>, secret }`.
+   (new column, added on open like `review_reason`); the base image moved to Node 22 because Node 24 has no arm/v7, returns `{ relayUrl, publisherId: <seller id>, secret }`.
    Add `POST /api/delivery/relay-auth` for the relay (authenticated with a new `RELAY_SERVICE_TOKEN`): answers whether a
    publisher id and secret belong to an active installation. Tests: issue, rotate, revoked installation refused,
    wrong secret refused, missing service token refused.
