@@ -751,8 +751,15 @@ ensure_marketplace_delivery_secret() {
 
 # The publisher gets only its own trust folder, never Edge Studio's data folder. A private marketplace CA (a
 # MARKETPLACE_CA_CERT_PATH under /data) is copied there; without one it stays empty and public CAs apply.
+# Every folder the publisher mounts is created here, owned by the backend's user: a mount source Docker has to create
+# itself is owned by root, and the backend could then not store data files there.
 prepare_marketplace_trust() {
   marketplace_publisher_enabled || return 0
+  local folder
+  for folder in marketplace-files marketplace-deliveries; do
+    mkdir -p "$(resolved_data_dir)/$folder"
+    chown -R 1000:1000 "$(resolved_data_dir)/$folder"
+  done
   local trust_dir
   trust_dir="$(resolved_data_dir)/marketplace-trust"
   mkdir -p "$trust_dir"
