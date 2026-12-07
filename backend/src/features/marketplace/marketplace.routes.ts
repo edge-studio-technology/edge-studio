@@ -15,7 +15,9 @@ import {
   marketplaceRequest,
   marketplaceRoleFor,
   SYSTEM_USER_ID,
+  ensurePayoutWallet,
   fileListingLacksDataFile,
+  setPayoutWallet,
   getPublisherConfig,
   listingIdsWithDataFile,
   readListingFiles,
@@ -25,7 +27,7 @@ import {
 } from "./marketplace.service.js";
 
 // Signed-in browser routes: a fixed allowlist of marketplace calls, made with the installation key on behalf of
-// the session user. Never a generic proxy; the payout wallet is deliberately not reachable from here.
+// the session user. Never a generic proxy. The payout wallet is set here, signed by this node (A15).
 export const marketplaceRouter = Router();
 // Called by the publisher's delivery service with MARKETPLACE_DELIVERY_SECRET; mounted before requireAuth.
 export const marketplaceDeliveryRouter = Router();
@@ -115,16 +117,37 @@ async function requireDataFileToPublish(req: Request, res: Response, next: () =>
   if (!lacking) return next();
   return sendApiError(res, 422, appError({ type: "data_file_required", message: "Upload the listing's data file before publishing it." }), { errorCode: "data_file_required" });
 }
+// A15: once something is published, earnings need a payout wallet; the first one is this node's own address.
+function setPayoutWalletAfterPublish(req: Request, res: Response, next: () => void) {
+  if (req.body?.to === "published") res.on("finish", () => (res.statusCode === 200 ? void ensurePayoutWallet().catch(() => undefined) : undefined));
+  next();
+}
 marketplaceRouter.post(
   "/publisher/listings/:id/transitions",
   requireRole("admin"),
   requireDataFileToPublish,
+  setPayoutWalletAfterPublish,
   // Only the target state, and for a publish the version of the rights declaration the user accepted (a whole number).
   forward(sessionActor, "POST", (req) => `/api/publisher/listings/${id(req.params.id)}/transitions`, (req) => ({
     to: req.body?.to,
     ...(Number.isInteger(req.body?.acceptDeclaration) && { acceptDeclaration: req.body.acceptDeclaration }),
   }))
 );
+
+marketplaceRouter.get("/payout-wallet", forward(sessionActor, "GET", () => "/api/publisher/payout-wallet"));
+marketplaceRouter.put("/payout-wallet", requireRole("admin"), async (req, res) => {
+  const chosen: unknown = req.body?.address;
+  if (chosen !== undefined && typeof chosen !== "string") return badRequest(res, "address must be a Minima address", { field: "address" });
+  if (!isMarketplaceConfigured()) {
+    return sendApiError(res, 503, systemError({ type: "not_configured", message: "The marketplace is not configured on this installation" }), { errorCode: "marketplace_not_configured" });
+  }
+  const result = await setPayoutWallet(sessionActor(req), chosen?.trim() || undefined);
+  if (!("refused" in result)) return relay(res, result);
+  const { status, message, errorCode } = result.refused;
+  return status === 400
+    ? badRequest(res, message, { field: "address" })
+    : sendApiError(res, status, systemError({ type: "dependency_unavailable", message }), { errorCode });
+});
 
 marketplaceRouter.get(
   "/catalogue",

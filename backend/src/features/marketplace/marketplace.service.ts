@@ -7,6 +7,8 @@ import type { UserRole } from "../auth/auth.types.js";
 import { getDataSource, listDataSources, type DataSourceRecord } from "../data-sources/dataSources.repository.js";
 import { getReadyProofsForDataSource } from "../integritas/integritas.repository.js";
 import { runMinimaPathCommand } from "../minima/minima.rpc.js";
+import { isMinimaAddress } from "../../shared/minima-address.js";
+import { parseAddressResponse } from "../wallet/wallet.parse.js";
 import { sha3HashFile } from "../integritas/integritas.service.js";
 
 // The Data Marketplace is a separate service. Edge Studio's backend is its only client here: it holds the
@@ -87,6 +89,18 @@ export async function readNodePublicKey() {
     if (!Array.isArray(keys)) return null;
     const key = keys.find((item) => /^0x[0-9a-f]+$/i.test(String((item as { publickey?: unknown } | null)?.publickey ?? ""))) as { publickey: string } | undefined;
     return key?.publickey ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Signs text (as UTF-8 hex, as the marketplace's `verify` expects) with the node's managed key. Null when it cannot. */
+export async function signTextWithNodeKey(text: string, publicKey: string): Promise<string | null> {
+  try {
+    const signed = await runMinimaPathCommand(`sign publickey:${publicKey} data:0x${Buffer.from(text, "utf8").toString("hex").toUpperCase()}`);
+    // The node answers `sign` with the signature itself as `response` (checked live on Minima 1.1.2.6 and 1.1.2.31).
+    const body = signed.body as { status?: unknown; response?: unknown } | null;
+    return body?.status === true && typeof body.response === "string" && body.response ? body.response : null;
   } catch {
     return null;
   }
@@ -314,6 +328,39 @@ export function listingIdsWithDataFile(): string[] {
 export async function fileListingLacksDataFile(listingId: string): Promise<boolean> {
   const listing = (await listOwnListings()).find((l) => l.id === listingId);
   return listing?.type === "file" && !listingIdsWithDataFile().includes(listingId);
+}
+
+// ---- A15: the payout wallet. The marketplace pins the node key that signs the first binding and accepts a later
+// change only with that key, so the wallet is always set from here, signed by this node.
+type PayoutWalletRefusal = { refused: { status: 400 | 503; message: string; errorCode: string } };
+
+/** Sets where marketplace earnings are paid: the chosen address, or one of this node's own. */
+export async function setPayoutWallet(actor: MarketplaceActor, chosen?: string): Promise<MarketplaceResult | PayoutWalletRefusal> {
+  const publicKey = await readNodePublicKey();
+  if (!publicKey) return { refused: { status: 503, message: "This node has no managed Minima key to sign the payout wallet with. Nothing was changed.", errorCode: "node_cannot_sign" } };
+  let address = chosen;
+  if (address === undefined) {
+    try {
+      address = parseAddressResponse((await runMinimaPathCommand("getaddress")).body).miniAddress;
+    } catch {
+      return { refused: { status: 503, message: "This node did not give an address for payouts. Nothing was changed.", errorCode: "node_cannot_sign" } };
+    }
+  }
+  if (!isMinimaAddress(address)) return { refused: { status: 400, message: "Enter a Minima address (Mx… or 0x…).", errorCode: "invalid_address" } };
+  const challenge = await marketplaceRequest("POST", "/api/publisher/payout-wallet/challenge", actor, {});
+  const text = (challenge.body as { challenge?: unknown } | null)?.challenge;
+  if (challenge.status !== 201 || typeof text !== "string") return challenge;
+  const signature = await signTextWithNodeKey(text, publicKey);
+  if (!signature) return { refused: { status: 503, message: "This node could not sign the payout wallet with its managed Minima key. Nothing was changed.", errorCode: "node_cannot_sign" } };
+  return marketplaceRequest("PUT", "/api/publisher/payout-wallet", actor, { address, publicKey, signature });
+}
+
+/** After a publish: when no payout wallet is set yet, sets this node's own address, so earnings have somewhere to go. */
+export async function ensurePayoutWallet() {
+  const current = await marketplaceRequest("GET", "/api/publisher/payout-wallet", system);
+  if (current.status !== 200 || (current.body as { address?: unknown } | null)?.address !== null) return;
+  const result = await setPayoutWallet(system);
+  if ("refused" in result || result.status >= 400) console.warn("Could not set the marketplace payout wallet", "refused" in result ? result.refused.errorCode : `HTTP ${result.status}`);
 }
 
 export function resetPublisherCredentialForTests(opts: { keepFile?: boolean } = {}) {

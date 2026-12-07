@@ -85,6 +85,7 @@ per-topic rules in `.agents/rules/`, `.claude/rules/`, and `.cursor/rules/`.
 | [0044](./adr/0044-time-limit-the-development-picomatch-audit-exception.md) | Temporary picomatch audit exception, removed 2026-12-01 after the advisory was withdrawn; every moderate+ finding blocks |
 | [0045](./adr/0045-data-marketplace-integration.md) | Data Marketplace: backend-held installation key, admin as owner, fixed route allowlist, source/proof push, delivery-service relay |
 | [0046](./adr/0046-ship-the-marketplace-publisher-with-edge-studio.md) | The publisher ships with Edge Studio as a pinned image; Edge Studio configures it; the marketplace issues relay credentials |
+| [0047](./adr/0047-set-the-marketplace-payout-wallet-from-edge-studio.md) | Edge Studio sets the marketplace payout wallet, signed by its node key; the marketplace pins that key for later changes |
 
 ### Retired ADRs
 

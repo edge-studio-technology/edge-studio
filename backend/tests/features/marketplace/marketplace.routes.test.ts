@@ -128,14 +128,19 @@ describe("publisher proxy", () => {
     assert.equal(lastCall().method, "PATCH");
     assert.equal(lastCall().url, "https://market.example/api/publisher/listings/L%201");
 
+    // A publish is followed by a payout-wallet check (A15), so the transition is found among the calls.
+    const lastTransition = () => {
+      const [url, init] = fetchMock.mock.calls.filter(([u]) => String(u).endsWith("/transitions")).at(-1) as [string, RequestInit];
+      return { url, body: JSON.parse(init.body as string) };
+    };
     await request(server).post("/api/marketplace/publisher/listings/L%201/transitions").send({ to: "published", payoutWallet: "MxOTHER" });
-    assert.equal(lastCall().url, "https://market.example/api/publisher/listings/L%201/transitions");
-    assert.deepEqual(lastCall().body, { to: "published" });
+    assert.equal(lastTransition().url, "https://market.example/api/publisher/listings/L%201/transitions");
+    assert.deepEqual(lastTransition().body, { to: "published" });
     // X-05: the version of the rights declaration the user accepted travels with a publish, and nothing else.
     await request(server).post("/api/marketplace/publisher/listings/L%201/transitions").send({ to: "published", acceptDeclaration: 2, payoutWallet: "MxOTHER" });
-    assert.deepEqual(lastCall().body, { to: "published", acceptDeclaration: 2 });
+    assert.deepEqual(lastTransition().body, { to: "published", acceptDeclaration: 2 });
     await request(server).post("/api/marketplace/publisher/listings/L%201/transitions").send({ to: "published", acceptDeclaration: "2" });
-    assert.deepEqual(lastCall().body, { to: "published" });
+    assert.deepEqual(lastTransition().body, { to: "published" });
 
     fetchMock.mockResolvedValue(reply(200, { version: 2, text: "T" }));
     const declaration = await request(server).get("/api/marketplace/publisher/rights-declaration");
@@ -615,5 +620,78 @@ describe("ADR 0046 listing data files", () => {
     fs.rmSync(path.join(service.listingFilesFolder(), sent.file));
     await beat().expect(200);
     assert.deepEqual(lastCall().body, { files: [] });
+  });
+});
+
+// A15: the payout wallet is set from Edge Studio, signed by this node's managed key, which the marketplace pins at the
+// first binding; only that key can change it later.
+describe("A15 payout wallet", () => {
+  const NODE_HEX = `0x${"fe".repeat(32)}`;
+  const CHOSEN = `0x${"ab".repeat(32)}`;
+  let nodeAddress: string;
+  let wallet: { address: string | null };
+  let put: { status: number; body: unknown };
+  beforeAll(async () => {
+    nodeAddress = (await import("../../../src/shared/minima-address.js")).miniMinimaAddress(NODE_HEX)!;
+  });
+  beforeEach(() => {
+    wallet = { address: null };
+    put = { status: 200, body: {} };
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      const plain = decodeURIComponent(url);
+      if (url.endsWith("/keys")) return reply(200, { status: true, response: { keys: [{ publickey: "0xAABB" }] } });
+      if (url.endsWith("/getaddress")) return reply(200, { status: true, response: { address: NODE_HEX, miniaddress: nodeAddress } });
+      if (plain.includes("/sign ")) return reply(200, { status: true, response: "0x5160" });
+      if (url.endsWith("/api/publisher/payout-wallet/challenge")) return reply(201, { challenge: "challenge-1" });
+      if (url.endsWith("/api/publisher/payout-wallet") && init?.method === "PUT") return reply(put.status, put.body);
+      if (url.endsWith("/api/publisher/payout-wallet")) return reply(200, { ...wallet, changedAt: null, payableFrom: null });
+      if (url.endsWith("/transitions")) return reply(200, { id: "L-STREAM" });
+      if (url.includes("/api/publisher/listings")) return reply(200, [{ id: "L-STREAM", type: "stream", sourceId: "SRC-1", state: "draft" }]);
+      return reply(404, {});
+    });
+  });
+  const calls = () => fetchMock.mock.calls.map(([url, init]) => ({ url: decodeURIComponent(String(url)), method: (init as RequestInit | undefined)?.method ?? "GET", body: (init as RequestInit | undefined)?.body }));
+  const puts = () => calls().filter((c) => c.url.endsWith("/api/publisher/payout-wallet") && c.method === "PUT");
+
+  it("reads the payout wallet for any signed-in role", async () => {
+    wallet = { address: CHOSEN };
+    const response = await request(server).get("/api/marketplace/payout-wallet").set("x-test-role", "viewer");
+    assert.equal(response.status, 200);
+    assert.equal(response.body.address, CHOSEN);
+  });
+
+  it("sets the node's own address, or a chosen one, signing the marketplace's challenge with the node key", async () => {
+    assert.equal((await request(server).put("/api/marketplace/payout-wallet").send({})).status, 200);
+    const signCall = calls().find((c) => c.url.includes("/sign "))!;
+    assert.ok(signCall.url.endsWith(`sign publickey:0xAABB data:0x${Buffer.from("challenge-1", "utf8").toString("hex").toUpperCase()}`));
+    assert.deepEqual(JSON.parse(String(puts().at(-1)!.body)), { address: nodeAddress, publicKey: "0xAABB", signature: "0x5160" });
+
+    assert.equal((await request(server).put("/api/marketplace/payout-wallet").send({ address: CHOSEN })).status, 200);
+    assert.equal(JSON.parse(String(puts().at(-1)!.body)).address, CHOSEN);
+  });
+
+  it("refuses a bad address, a non-admin and a node that cannot sign before anything is sent, and passes the marketplace's refusal on", async () => {
+    assert.equal((await request(server).put("/api/marketplace/payout-wallet").send({ address: "not-an-address" })).status, 400);
+    assert.equal((await request(server).put("/api/marketplace/payout-wallet").set("x-test-role", "viewer").send({})).status, 403);
+    fetchMock.mockImplementationOnce(async () => reply(200, { status: true, response: { keys: [] } }));
+    assert.equal((await request(server).put("/api/marketplace/payout-wallet").send({ address: CHOSEN })).status, 503);
+    assert.equal(puts().length, 0);
+
+    put = { status: 403, body: { error: "wallet_signer_mismatch", message: "Only the Edge Studio node that set the payout wallet can change it." } };
+    const refused = await request(server).put("/api/marketplace/payout-wallet").send({ address: CHOSEN });
+    assert.equal(refused.status, 403);
+    assert.equal(refused.body.errorCode, "marketplace_wallet_signer_mismatch");
+  });
+
+  it("after a publish, sets the node's own address when no payout wallet is set, and leaves a set one alone", async () => {
+    const publish = () => request(server).post("/api/marketplace/publisher/listings/L-STREAM/transitions").send({ to: "published", acceptDeclaration: 1 });
+    assert.equal((await publish()).status, 200);
+    await vi.waitFor(() => assert.equal(puts().length, 1));
+    assert.equal(JSON.parse(String(puts()[0].body)).address, nodeAddress);
+
+    wallet = { address: CHOSEN };
+    assert.equal((await publish()).status, 200);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.equal(puts().length, 1);
   });
 });

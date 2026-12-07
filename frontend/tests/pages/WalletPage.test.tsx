@@ -7,6 +7,8 @@ import { sendPayment } from "../../src/features/wallet/walletApi";
 vi.mock("../../src/features/wallet/WalletHistoryPanel", () => ({
   WalletHistoryPanel: ({ loading, onRefresh }: { loading: boolean; onRefresh: () => void }) => <div>{loading ? "History loading" : "History ready"}<button onClick={onRefresh}>Refresh history</button></div>,
 }));
+// The marketplace payout card has its own tests (tests/features/marketplace/MarketplacePayoutWallet.test.tsx).
+vi.mock("../../src/features/marketplace/MarketplacePayoutWallet", () => ({ MarketplacePayoutWallet: () => null }));
 vi.mock("../../src/features/wallet/SendPaymentModal", () => ({
   SendPaymentModal: ({ onClose }: { onClose: () => void }) => <button onClick={async () => { await sendPayment({ address: "Mxrecipient", amount: "1" }); onClose(); }}>Confirm test payment</button>,
 }));

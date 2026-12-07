@@ -25,6 +25,7 @@
 ### Follow-ups from finished work
 
 - [x] Data Marketplace PR [#189](https://github.com/edge-studio-technology/edge-studio/pull/189) merged into `dev` on 2026-12-03 after live acceptance on the Pi (listing lifecycle, catalogue, Integritas evidence, offline recovery, file and stream delivery, Stripe sandbox payments and subscriptions, quests). See `edgeMarketPlace/docs/TESTING-HANDOFF-2026-11-30.md`.
+- [ ] Marketplace: an audited operator action to reset a payout-wallet binding, for a seller who lost the node key that set it (ADR 0047).
 - [ ] Live-check marketplace installation revocation with the shipped publisher (ADR 0046): revoking the installation stops the publisher's relay connection within 60 s, and a new installation key given to the installer restores it. Not run on the development Pi on 2026-12-04, because it replaces the Pi's installation key.
 - [ ] Data Marketplace follow-ups from live testing (`edgeMarketPlace/docs/LIVE-TESTING.md`): payout wallet authorisation has no route or screen (A15, needs a decision on #1381).
 - [ ] Compare candidate Pi readiness/overview timings with the measured 2 s/4 s baseline once approved Docker diagnostic access is restored, and browser-check navigation, restart/resync/payment refresh, logout isolation and first-open settings/backups; wallet live-sync timing remains unmeasured.
