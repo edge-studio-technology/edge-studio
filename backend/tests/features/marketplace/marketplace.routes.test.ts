@@ -231,7 +231,8 @@ describe("delivery service relay", () => {
     assert.equal(call.method, "POST");
     assert.equal(call.headers["X-Edge-Studio-Role"], "publisher");
     assert.equal(call.headers["X-Edge-Studio-User"], "edge-studio");
-    assert.deepEqual(call.body, { lastDataAt: "2026-11-18T10:00:00.000Z" });
+    // A19: with no data file kept here, the heartbeat says so (an empty list), so no file listing shows online.
+    assert.deepEqual(call.body, { lastDataAt: "2026-11-18T10:00:00.000Z", files: [] });
   });
 
   it("forwards an address change as owner, and null clears it", async () => {
@@ -577,5 +578,42 @@ describe("ADR 0046 listing data files", () => {
     service.resetPublisherCredentialForTests();
     const config = await service.getPublisherConfig();
     assert.deepEqual(config.files, { "L-FILE": { path: `/listing-files/${sent.file}`, fingerprint: sent.fingerprint } });
+  });
+  it("A19 refuses to publish a file listing until its data file is uploaded, and checks nothing else", async () => {
+    const publish = (id: string) => request(server).post(`/api/marketplace/publisher/listings/${id}/transitions`).send({ to: "published", acceptDeclaration: 1 });
+    const forwardedTransitions = () => fetchMock.mock.calls.filter(([url]) => String(url).endsWith("/transitions")).length;
+
+    const refused = await publish("L-FILE");
+    assert.equal(refused.status, 422);
+    assert.equal(refused.body.errorCode, "data_file_required");
+    assert.equal(forwardedTransitions(), 0);
+
+    await upload("L-FILE", '{"t":4}\n').expect(201);
+    fetchMock.mockImplementation(async (url: string) => (url.endsWith("/transitions") ? reply(200, { id: "L-FILE" }) : url.includes("/api/publisher/listings") ? reply(200, LISTINGS) : reply(404)));
+    assert.equal((await publish("L-FILE")).status, 200);
+    assert.equal((await publish("L-STREAM")).status, 200); // a stream has no data file
+    assert.equal(forwardedTransitions(), 2);
+    // Pausing or unpublishing a file listing needs no file.
+    fs.rmSync((await import("../../../src/features/marketplace/marketplace.service.js")).listingFilesFolder(), { recursive: true, force: true });
+    assert.equal((await request(server).post("/api/marketplace/publisher/listings/L-FILE/transitions").send({ to: "paused" })).status, 200);
+  });
+
+  it("A19 refuses a publish with 503 when the marketplace cannot say what the listing is", async () => {
+    fetchMock.mockRejectedValue(new TypeError("fetch failed"));
+    const response = await request(server).post("/api/marketplace/publisher/listings/L-FILE/transitions").send({ to: "published" });
+    assert.equal(response.status, 503);
+  });
+
+  it("A19 heartbeats list the file listings whose data file is kept here, and drop one whose file went missing", async () => {
+    const sent = (await upload("L-FILE", '{"t":5}\n').expect(201)).body;
+    fetchMock.mockResolvedValue(reply(200, { ok: true }));
+    const beat = () => request(server).post("/api/marketplace/delivery/sources/SRC-1/heartbeat").set("Authorization", `Bearer ${SECRET}`).send({});
+    await beat().expect(200);
+    assert.deepEqual(lastCall().body, { files: ["L-FILE"] });
+
+    const service = await import("../../../src/features/marketplace/marketplace.service.js");
+    fs.rmSync(path.join(service.listingFilesFolder(), sent.file));
+    await beat().expect(200);
+    assert.deepEqual(lastCall().body, { files: [] });
   });
 });
