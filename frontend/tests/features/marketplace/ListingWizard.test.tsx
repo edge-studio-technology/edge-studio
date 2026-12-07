@@ -5,9 +5,13 @@ import { ListingWizard } from "../../../src/features/marketplace/ListingWizard";
 import type { PublisherSource } from "../../../src/features/marketplace/marketplaceApi";
 
 const createListing = vi.fn();
+const updateListing = vi.fn();
+const getRightsDeclaration = vi.fn();
 vi.mock("../../../src/features/marketplace/marketplaceApi", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../../src/features/marketplace/marketplaceApi")>()),
   createListing: (...args: unknown[]) => createListing(...args),
+  updateListing: (...args: unknown[]) => updateListing(...args),
+  getRightsDeclaration: (...args: unknown[]) => getRightsDeclaration(...args),
 }));
 
 const sources: PublisherSource[] = [
@@ -36,6 +40,8 @@ async function fillRequired() {
 
 beforeEach(() => {
   createListing.mockReset();
+  updateListing.mockReset();
+  getRightsDeclaration.mockReset().mockResolvedValue({ version: 3, text: "I have the right to sell this data." });
 });
 
 describe("ListingWizard", () => {
@@ -105,5 +111,50 @@ describe("ListingWizard", () => {
     const user = await fillRequired();
     await user.click(screen.getByRole("button", { name: "Save draft" }));
     expect(await screen.findByText("Marketplace service unavailable")).toBeInTheDocument();
+  });
+});
+
+describe("A7 country and editing", () => {
+  const onSale = {
+    id: "L-9", sourceId: "SRC-1", type: "file" as const, state: "published" as const, title: "Greenhouse climate", category: "Agriculture and growing conditions",
+    description: "Hourly climate", format: "CSV", licence: "CC-BY-4.0", licenceText: null, price: { cents: 2500, currency: "USD" },
+    availability: "2025 season", deliveryMethod: "Seller-hosted download", verified: true, tags: { country: "SE", region: null },
+  };
+
+  it("a new listing can name its country for the catalogue's country filter", async () => {
+    createListing.mockResolvedValue({ id: "L-1" });
+    renderWizard();
+    const user = await fillRequired();
+    await user.type(screen.getByLabelText(/Country/), "de");
+    await user.click(screen.getByRole("button", { name: "Save draft" }));
+    expect(createListing.mock.calls[0][0]).toMatchObject({ country: "de" });
+  });
+
+  it("edits a listing prefilled, without changing its type or source; a listing on sale needs the rights declaration accepted", async () => {
+    updateListing.mockResolvedValue({ ...onSale, version: 2 });
+    const onCreated = vi.fn();
+    render(<ListingWizard sources={sources} listing={onSale} onClose={vi.fn()} onCreated={onCreated} />);
+    expect(screen.getByRole("dialog", { name: "Edit listing" })).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Product type" })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Source/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/Title/)).toHaveValue("Greenhouse climate");
+    expect(screen.getByLabelText(/Country/)).toHaveValue("SE");
+
+    const user = userEvent.setup();
+    await user.clear(screen.getByLabelText(/Price/));
+    await user.type(screen.getByLabelText(/Price/), "30.00");
+    expect(await screen.findByText("I have the right to sell this data.")).toBeInTheDocument();
+    await user.click(screen.getByRole("checkbox", { name: /I accept this declaration/ }));
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(updateListing).toHaveBeenCalledWith("L-9", expect.objectContaining({ price: "30.00", country: "SE" }), 3);
+    expect(onCreated).toHaveBeenCalled();
+  });
+
+  it("a draft is edited without the declaration (it is declared when published)", async () => {
+    updateListing.mockResolvedValue(onSale);
+    render(<ListingWizard sources={sources} listing={{ ...onSale, state: "draft" }} onClose={vi.fn()} onCreated={vi.fn()} />);
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(updateListing).toHaveBeenCalledWith("L-9", expect.objectContaining({ title: "Greenhouse climate" }), undefined);
+    expect(getRightsDeclaration).not.toHaveBeenCalled();
   });
 });

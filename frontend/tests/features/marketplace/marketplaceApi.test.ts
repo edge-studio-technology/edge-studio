@@ -3,6 +3,7 @@ import {
   canPublish,
   LICENCES,
   getCatalogueListing,
+  editPayload,
   listingPayload,
   nextTransitions,
   priceText,
@@ -31,6 +32,7 @@ const draft: ListingDraft = {
   licenceText: "",
   price: " 25.00 ",
   availability: " 2025 ",
+  country: "",
 };
 
 describe("TC-FR01-04 role visibility", () => {
@@ -106,5 +108,20 @@ describe("requests", () => {
     await transitionListing("a/b", "paused");
     expect(fetchMock.mock.calls[3][0]).toBe("/api/marketplace/publisher/listings/a%2Fb/transitions");
     expect(JSON.parse(fetchMock.mock.calls[3][1].body)).toEqual({ to: "paused" });
+  });
+});
+
+describe("A7 country and edits", () => {
+  it("sends an optional country as an upper-case code, and none when it is left empty", () => {
+    expect(listingPayload({ ...draft, country: " de " })).toMatchObject({ country: "DE" });
+    expect(listingPayload(draft)).not.toHaveProperty("country");
+  });
+
+  it("an edit never changes the source or the type, and an emptied country clears it", () => {
+    const edit = editPayload({ ...draft, country: "" });
+    expect(edit).not.toHaveProperty("sourceId");
+    expect(edit).not.toHaveProperty("type");
+    expect(edit).not.toHaveProperty("billing");
+    expect(edit).toMatchObject({ title: "Soil moisture", country: null, price: { amount: "25.00", currency: "USD" } });
   });
 });

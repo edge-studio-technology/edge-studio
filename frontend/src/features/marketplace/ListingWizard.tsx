@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import { CheckboxField } from "../../components/ui/CheckboxField";
 import { Modal } from "../../components/ui/Modal";
 import { Button } from "../../components/ui/Button";
 import { InputField } from "../../components/ui/InputField";
@@ -10,11 +11,16 @@ import type { ApiError } from "../../lib/api";
 import {
   CATEGORIES,
   createListing,
+  draftFromListing,
   FORMATS,
+  getRightsDeclaration,
   LICENCES,
   PRODUCT_TYPES,
+  updateListing,
+  type Listing,
   type ListingDraft,
   type PublisherSource,
+  type RightsDeclaration,
 } from "./marketplaceApi";
 
 const EMPTY: ListingDraft = {
@@ -28,22 +34,32 @@ const EMPTY: ListingDraft = {
   licenceText: "",
   price: "",
   availability: "",
+  country: "",
 };
 
 /**
- * Creates a draft listing on the marketplace from one of the seller's own sources. The sources come from the
- * marketplace's publisher API, so only this seller's sources are offered; the payout wallet is not part of it.
+ * Creates a draft listing on the marketplace from one of the seller's own sources, or edits one (A7). The sources come
+ * from the marketplace's publisher API, so only this seller's sources are offered. An edit keeps the listing's type and
+ * source; on a listing that is or was on sale, a new version needs the rights declaration accepted again (X-05).
  */
 export function ListingWizard({
   sources,
+  listing,
   onClose,
   onCreated,
 }: {
   sources: PublisherSource[];
+  listing?: Listing;
   onClose: () => void;
   onCreated: () => void;
 }) {
-  const [draft, setDraft] = useState<ListingDraft>(EMPTY);
+  const [draft, setDraft] = useState<ListingDraft>(() => (listing ? draftFromListing(listing) : EMPTY));
+  const onSale = listing !== undefined && listing.state !== "draft";
+  const [declaration, setDeclaration] = useState<RightsDeclaration | null>(null);
+  const [accepted, setAccepted] = useState(false);
+  useEffect(() => {
+    if (onSale) void getRightsDeclaration().then(setDeclaration, () => setDeclaration(null));
+  }, [onSale]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<{ message: string; field?: string } | null>(null);
   const set = (field: keyof ListingDraft) => (value: string) => setDraft((current) => ({ ...current, [field]: value }));
@@ -54,7 +70,8 @@ export function ListingWizard({
     setSaving(true);
     setError(null);
     try {
-      await createListing(draft);
+      if (listing) await updateListing(listing.id, draft, accepted && declaration ? declaration.version : undefined);
+      else await createListing(draft);
       onCreated();
     } catch (failure) {
       const apiError = failure as ApiError;
@@ -67,17 +84,23 @@ export function ListingWizard({
 
   return (
     <Modal
-      title="New listing"
-      description="Saved as a draft on the marketplace. Publish it from your listings when it is ready."
+      title={listing ? "Edit listing" : "New listing"}
+      description={
+        listing
+          ? "A change to the price, licence, format or availability makes a new version. Buyers keep the version they bought."
+          : "Saved as a draft on the marketplace. Publish it from your listings when it is ready."
+      }
       onClose={onClose}
       closeDisabled={saving}
       footer={
         <Button type="submit" form="marketplace-listing-wizard" disabled={saving}>
-          {saving ? "Saving…" : "Save draft"}
+          {saving ? "Saving…" : listing ? "Save changes" : "Save draft"}
         </Button>
       }
     >
       <form id="marketplace-listing-wizard" className="gap-detail-close grid" onSubmit={submit}>
+        {listing ? null : (
+        <>
         <fieldset className="gap-detail-next m-0 grid border-0 p-0">
           <legend className="type-body-em text-text-primary mb-detail-next">Product type</legend>
           {PRODUCT_TYPES.map((option) => (
@@ -104,6 +127,8 @@ export function ListingWizard({
           error={fieldError("sourceId")}
           onChange={(event) => set("sourceId")(event.target.value)}
         />
+        </>
+        )}
         <InputField label="Title" required maxLength={120} value={draft.title} error={fieldError("title")} onChange={(event) => set("title")(event.target.value)} />
         <SelectField
           label="Category"
@@ -169,6 +194,20 @@ export function ListingWizard({
           error={fieldError("availability")}
           onChange={(event) => set("availability")(event.target.value)}
         />
+        <InputField
+          label="Country (optional)"
+          description="Two-letter code, for example DE. Buyers can filter the catalogue by country."
+          maxLength={2}
+          value={draft.country}
+          error={fieldError("country")}
+          onChange={(event) => set("country")(event.target.value)}
+        />
+        {onSale && declaration ? (
+          <>
+            <p className="type-body text-text-primary m-0 whitespace-pre-wrap">{declaration.text}</p>
+            <CheckboxField label="I accept this declaration for a new version" checked={accepted} onChange={(event) => setAccepted(event.target.checked)} />
+          </>
+        ) : null}
         {error && !error.field ? <ErrorText>{error.message}</ErrorText> : null}
       </form>
     </Modal>

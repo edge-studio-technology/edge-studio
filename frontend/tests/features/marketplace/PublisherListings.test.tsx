@@ -13,6 +13,7 @@ const api = vi.hoisted(() => ({
   getRightsDeclaration: vi.fn(),
   getListingFiles: vi.fn(),
   uploadListingFile: vi.fn(),
+  updateListing: vi.fn(),
 }));
 vi.mock("../../../src/features/marketplace/marketplaceApi", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../../src/features/marketplace/marketplaceApi")>()),
@@ -60,7 +61,8 @@ describe("PublisherListings", () => {
     api.getPublisherListings.mockResolvedValue([draft, live]);
     renderListings("viewer");
     expect(await screen.findByText("Soil moisture")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /New listing|Publish|Pause|Unpublish/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /New listing|Publish|Pause|Unpublish|Edit/ })).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Preview" })).toHaveLength(2); // A7: anyone may preview
   });
 
   it("TC-FR01-04 a viewer's empty state offers no wizard", async () => {
@@ -77,8 +79,8 @@ describe("PublisherListings", () => {
 
     const draftRow = (await screen.findByText("Soil moisture")).closest("li")!;
     const liveRow = screen.getByText("Live climate").closest("li")!;
-    expect(within(draftRow).getAllByRole("button").map((b) => b.textContent)).toEqual(["Publish"]);
-    expect(within(liveRow).getAllByRole("button").map((b) => b.textContent)).toEqual(["Pause", "Unpublish"]);
+    expect(within(draftRow).getAllByRole("button").map((b) => b.textContent)).toEqual(["Preview", "Edit", "Publish"]);
+    expect(within(liveRow).getAllByRole("button").map((b) => b.textContent)).toEqual(["Preview", "Edit", "Pause", "Unpublish"]);
     expect(within(liveRow).getByText(/Live Stream · .* · \$5\.00 per month/)).toBeInTheDocument();
 
     await publishWithDeclaration(draftRow);
@@ -181,5 +183,33 @@ describe("listing data files", () => {
     renderListings("viewer");
     expect(await screen.findByText(`Data file fingerprint (SHA3-256): ${FP}`)).toBeInTheDocument();
     expect(screen.queryByLabelText("Upload data file for Soil moisture")).not.toBeInTheDocument();
+  });
+});
+
+describe("A7 preview and edit", () => {
+  const full: Listing = {
+    ...draft, sourceId: "SRC-1", description: "Hourly soil moisture from 12 probes.", format: "CSV", licence: "CC-BY-4.0", licenceText: null,
+    availability: "Every hour, 2025 season", deliveryMethod: "Seller-hosted download", tags: { country: "SE", region: "Skåne" },
+  };
+
+  it("previews a listing as buyers will see it in the catalogue", async () => {
+    api.getPublisherListings.mockResolvedValue([full]);
+    renderListings("viewer");
+    await userEvent.click(await screen.findByRole("button", { name: "Preview" }));
+    const dialog = await screen.findByRole("dialog", { name: "Soil moisture" });
+    for (const text of ["Hourly soil moisture from 12 probes.", "$25.00", "Creative Commons Attribution 4.0 (CC BY 4.0)", "CSV", "Every hour, 2025 season", "Seller-hosted download", "SE, Skåne"]) {
+      expect(within(dialog).getByText(text, { exact: false })).toBeInTheDocument();
+    }
+  });
+
+  it("edits a listing in the wizard and refreshes the list after saving", async () => {
+    api.getPublisherListings.mockResolvedValue([full]);
+    api.updateListing.mockResolvedValue(full);
+    renderListings("owner");
+    await userEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    const dialog = await screen.findByRole("dialog", { name: "Edit listing" });
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
+    expect(api.updateListing).toHaveBeenCalledWith("L-1", expect.objectContaining({ title: "Soil moisture" }), undefined);
+    await vi.waitFor(() => expect(api.getPublisherListings).toHaveBeenCalledTimes(2));
   });
 });
