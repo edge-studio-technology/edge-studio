@@ -15,7 +15,9 @@ import {
   marketplaceRequest,
   marketplaceRoleFor,
   SYSTEM_USER_ID,
+  fileListingLacksDataFile,
   getPublisherConfig,
+  listingIdsWithDataFile,
   readListingFiles,
   saveListingFile,
   type MarketplaceActor,
@@ -100,9 +102,23 @@ marketplaceRouter.get("/publisher/earnings", forward(sessionActor, "GET", () => 
 marketplaceRouter.get("/publisher/rights-declaration", forward(sessionActor, "GET", () => "/api/publisher/rights-declaration"));
 marketplaceRouter.post("/publisher/listings", requireRole("admin"), forward(sessionActor, "POST", () => "/api/publisher/listings", (req) => req.body));
 marketplaceRouter.patch("/publisher/listings/:id", requireRole("admin"), forward(sessionActor, "PATCH", (req) => `/api/publisher/listings/${id(req.params.id)}`, (req) => req.body));
+// A19: a file listing is published only once its data file is uploaded here, so the catalogue never offers a file
+// with nothing to deliver. When the marketplace cannot be asked, the publish goes on to it and it answers itself.
+async function requireDataFileToPublish(req: Request, res: Response, next: () => void) {
+  if (req.body?.to !== "published" || !isMarketplaceConfigured()) return next();
+  let lacking: boolean;
+  try {
+    lacking = await fileListingLacksDataFile(req.params.id);
+  } catch {
+    return next();
+  }
+  if (!lacking) return next();
+  return sendApiError(res, 422, appError({ type: "data_file_required", message: "Upload the listing's data file before publishing it." }), { errorCode: "data_file_required" });
+}
 marketplaceRouter.post(
   "/publisher/listings/:id/transitions",
   requireRole("admin"),
+  requireDataFileToPublish,
   // Only the target state, and for a publish the version of the rights declaration the user accepted (a whole number).
   forward(sessionActor, "POST", (req) => `/api/publisher/listings/${id(req.params.id)}/transitions`, (req) => ({
     to: req.body?.to,
@@ -224,5 +240,6 @@ marketplaceDeliveryRouter.post(
   forward(() => ({ userId: SYSTEM_USER_ID, role: "publisher" }), "POST", (req) => `/api/integration/sources/${id(req.params.id)}/heartbeat`, (req) => ({
     lastDataAt: req.body?.lastDataAt,
     intervalSeconds: req.body?.intervalSeconds,
+    files: listingIdsWithDataFile(), // A19: file listings without a file here show offline in the catalogue
   }))
 );

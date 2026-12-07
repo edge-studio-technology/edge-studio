@@ -302,6 +302,20 @@ export async function saveListingFile(input: { listingId: string; uploadedPath: 
   return { status: 201, body: { listingId: input.listingId, ...entry } };
 }
 
+/** A19: the file listings whose data file is kept here and still on disk, so the publisher can deliver them. */
+export function listingIdsWithDataFile(): string[] {
+  return Object.entries(readListingFiles())
+    .filter(([, kept]) => fs.existsSync(path.join(listingFilesFolder(), kept.file)))
+    .map(([listingId]) => listingId);
+}
+
+/** A19: true when the listing is one of this installation's file listings and has no data file here yet. Throws when
+ * the marketplace cannot be reached. */
+export async function fileListingLacksDataFile(listingId: string): Promise<boolean> {
+  const listing = (await listOwnListings()).find((l) => l.id === listingId);
+  return listing?.type === "file" && !listingIdsWithDataFile().includes(listingId);
+}
+
 export function resetPublisherCredentialForTests(opts: { keepFile?: boolean } = {}) {
   relayCredential = null;
   if (!opts.keepFile) fs.rmSync(publisherCredentialFile(), { force: true });
