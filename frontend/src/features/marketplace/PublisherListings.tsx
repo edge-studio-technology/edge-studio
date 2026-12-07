@@ -10,6 +10,7 @@ import { LoadingState } from "../../components/patterns/LoadingState";
 import { useToast } from "../../components/ToastProvider";
 import type { ApiError } from "../../lib/api";
 import { describeLoadFailure } from "../../lib/errors";
+import { ListingPreview } from "./ListingPreview";
 import { ListingWizard } from "./ListingWizard";
 import {
   canPublish,
@@ -34,6 +35,8 @@ export function PublisherListings({ role }: { role: MarketplaceRole }) {
   const [data, setData] = useState<{ listings: Listing[]; sources: PublisherSource[]; files: Record<string, ListingFile> | null } | null>(null);
   const [error, setError] = useState<{ title: string; description: string } | null>(null);
   const [wizardOpen, setWizardOpen] = useState(false);
+  const [editing, setEditing] = useState<Listing | null>(null); // A7
+  const [previewing, setPreviewing] = useState<Listing | null>(null); // A7
   const [busyId, setBusyId] = useState<string | null>(null);
   const mayPublish = canPublish(role);
 
@@ -99,13 +102,18 @@ export function PublisherListings({ role }: { role: MarketplaceRole }) {
   }
   if (!data) return <LoadingState title="Loading your listings" />;
 
-  const wizard = wizardOpen ? (
+  const wizard = wizardOpen || editing ? (
     <ListingWizard
       sources={data.sources}
-      onClose={() => setWizardOpen(false)}
-      onCreated={() => {
+      listing={editing ?? undefined}
+      onClose={() => {
         setWizardOpen(false);
-        showToast({ tone: "success", title: "Draft listing saved" });
+        setEditing(null);
+      }}
+      onCreated={() => {
+        showToast({ tone: "success", title: editing ? "Listing saved" : "Draft listing saved" });
+        setWizardOpen(false);
+        setEditing(null);
         void load();
       }}
     />
@@ -197,6 +205,14 @@ export function PublisherListings({ role }: { role: MarketplaceRole }) {
               ) : null}
             </div>
             <Pill tone={listing.state === "published" ? "good" : listing.state === "suspended" ? "error" : "neutral"}>{listing.state}</Pill>
+            <Button size="sm" variant="secondary" onClick={() => setPreviewing(listing)}>
+              Preview
+            </Button>
+            {mayPublish && ["draft", "published", "paused"].includes(listing.state) ? (
+              <Button size="sm" variant="secondary" disabled={busyId === listing.id} onClick={() => setEditing(listing)}>
+                Edit
+              </Button>
+            ) : null}
             {mayPublish
               ? nextTransitions(listing.state).map((to) => (
                   <Button key={to} size="sm" variant="secondary" disabled={busyId === listing.id} onClick={() => void (to === "published" ? startPublish(listing) : transition(listing, to))}>
@@ -208,6 +224,7 @@ export function PublisherListings({ role }: { role: MarketplaceRole }) {
         ))}
       </ul>
       {wizard}
+      {previewing ? <ListingPreview listing={previewing} onClose={() => setPreviewing(null)} /> : null}
     </div>
   );
 }

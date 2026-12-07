@@ -1,4 +1,4 @@
-import { getJson, postForm, postJson, putJson } from "../../lib/api";
+import { getJson, patchJson, postForm, postJson, putJson } from "../../lib/api";
 
 // The browser only talks to Edge Studio's backend; the backend holds the marketplace installation key.
 
@@ -15,6 +15,15 @@ export type Listing = {
   category: string | null;
   price: { cents: number; currency: string } | null;
   verified: boolean;
+  // The rest of what the marketplace returns for a seller's own listing; used to edit and preview it (A7).
+  sourceId?: string;
+  description?: string | null;
+  format?: string | null;
+  licence?: string | null;
+  licenceText?: string | null;
+  availability?: string | null;
+  deliveryMethod?: string | null;
+  tags?: { country: string | null; region: string | null };
 };
 export type CatalogueListing = Listing & {
   description: string | null;
@@ -64,6 +73,8 @@ export type ListingDraft = {
   licenceText: string;
   price: string;
   availability: string;
+  /** ISO 3166-1 alpha-2, optional: the catalogue's country filter (A7). */
+  country: string;
 };
 
 export function listingPayload(draft: ListingDraft) {
@@ -79,6 +90,30 @@ export function listingPayload(draft: ListingDraft) {
     ...(draft.licence === "Custom" && { licenceText: draft.licenceText }),
     price: { amount: draft.price.trim(), currency: "USD" },
     availability: draft.availability.trim(),
+    ...(draft.country.trim() && { country: draft.country.trim().toUpperCase() }),
+  };
+}
+
+/** An edit (A7): never the source or the type, which the listing keeps; an emptied country clears it. */
+export function editPayload(draft: ListingDraft) {
+  const { sourceId: _source, type: _type, billing: _billing, deliveryMethod: _delivery, ...fields } = listingPayload(draft);
+  return { ...fields, country: draft.country.trim() ? draft.country.trim().toUpperCase() : null };
+}
+
+/** The wizard's fields, filled from a listing that is being edited. */
+export function draftFromListing(listing: Listing): ListingDraft {
+  return {
+    sourceId: listing.sourceId ?? "",
+    type: listing.type,
+    title: listing.title ?? "",
+    category: listing.category ?? "",
+    description: listing.description ?? "",
+    format: listing.format ?? "",
+    licence: listing.licence ?? "",
+    licenceText: listing.licenceText ?? "",
+    price: listing.price ? (listing.price.cents / 100).toFixed(2) : "",
+    availability: listing.availability ?? "",
+    country: listing.tags?.country ?? "",
   };
 }
 
@@ -114,6 +149,9 @@ export function uploadListingFile(listingId: string, file: File) {
   return postForm<{ listingId: string } & ListingFile>(`/api/marketplace/publisher/listings/${encodeURIComponent(listingId)}/file`, form);
 }
 export const createListing = (draft: ListingDraft) => postJson<Listing>("/api/marketplace/publisher/listings", listingPayload(draft));
+/** A change to a listing on sale that makes a new version needs the rights declaration accepted again (X-05). */
+export const updateListing = (id: string, draft: ListingDraft, acceptDeclaration?: number) =>
+  patchJson<Listing>(`/api/marketplace/publisher/listings/${encodeURIComponent(id)}`, { ...editPayload(draft), ...(acceptDeclaration !== undefined && { acceptDeclaration }) });
 /** acceptDeclaration: the version of the rights declaration the user accepted; the marketplace requires it to publish. */
 export const transitionListing = (id: string, to: "published" | "paused" | "unpublished", acceptDeclaration?: number) =>
   postJson<Listing>(`/api/marketplace/publisher/listings/${encodeURIComponent(id)}/transitions`, { to, ...(acceptDeclaration !== undefined && { acceptDeclaration }) });
