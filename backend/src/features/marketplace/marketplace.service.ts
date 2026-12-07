@@ -217,11 +217,15 @@ export const publisherCredentialFile = () => path.join(env.dataDir, "marketplace
 const isCredential = (v: unknown): v is RelayCredential =>
   !!v && typeof v === "object" && ["url", "publisherId", "secret"].every((k) => typeof (v as Record<string, unknown>)[k] === "string" && (v as Record<string, string>)[k] !== "");
 
+// A credential belongs to the installation that asked for it: after a new installation key (a revoked one replaced),
+// the relay refuses the old one. The file names the key it was issued for by a hash, never the key itself.
+const installationKeyId = () => crypto.createHash("sha256").update(env.marketplaceInstallationKey).digest("hex").slice(0, 16);
+
 async function relayCredentialForPublisher(): Promise<RelayCredential | null> {
   if (relayCredential) return relayCredential;
   try {
-    const saved = JSON.parse(fs.readFileSync(publisherCredentialFile(), "utf8")) as unknown;
-    if (isCredential(saved)) return (relayCredential = saved);
+    const saved = JSON.parse(fs.readFileSync(publisherCredentialFile(), "utf8")) as { forKey?: unknown; credential?: unknown };
+    if (saved.forKey === installationKeyId() && isCredential(saved.credential)) return (relayCredential = saved.credential);
   } catch {
     // none kept yet
   }
@@ -231,7 +235,7 @@ async function relayCredentialForPublisher(): Promise<RelayCredential | null> {
   // A marketplace without relay credentials (404) or without a relay: the publisher runs without one.
   if (result.status !== 201 || !isCredential(issued)) return null;
   fs.mkdirSync(path.dirname(publisherCredentialFile()), { recursive: true });
-  fs.writeFileSync(publisherCredentialFile(), `${JSON.stringify(issued)}\n`, { mode: 0o600 });
+  fs.writeFileSync(publisherCredentialFile(), `${JSON.stringify({ forKey: installationKeyId(), credential: issued })}\n`, { mode: 0o600 });
   fs.chmodSync(publisherCredentialFile(), 0o600);
   return (relayCredential = issued);
 }

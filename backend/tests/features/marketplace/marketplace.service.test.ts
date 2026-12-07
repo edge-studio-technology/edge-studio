@@ -337,6 +337,21 @@ describe("ADR 0046 publisher configuration", () => {
     if (process.platform !== "win32") assert.equal(fs.statSync(file).mode & 0o777, 0o600);
   });
 
+  it("asks again after the installation key changes, because the relay refuses a revoked installation's credential", async () => {
+    marketplace();
+    await service.getPublisherConfig();
+    assert.equal(fs.readFileSync(service.publisherCredentialFile(), "utf8").includes(KEY), false); // never the key itself
+    const NEW = { ...CREDENTIAL, secret: "relay-secret-for-the-new-installation-0123" };
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) =>
+      url.endsWith("/api/integration/relay-credential") && init?.method === "POST" ? reply(201, NEW) : reply(200, []),
+    );
+    env.marketplaceInstallationKey = "esk_the-new-installation-key";
+    service.resetPublisherCredentialForTests({ keepFile: true }); // the installer restarts Edge Studio with the new key
+    const config = await service.getPublisherConfig();
+    assert.equal(config.relay?.secret, NEW.secret);
+    assert.equal(calls().filter((c) => c.url.endsWith("/api/integration/relay-credential")).length, 2);
+  });
+
   it("serves the rest without a relay when the marketplace has no relay credentials yet", async () => {
     marketplace(404);
     const config = await service.getPublisherConfig();
