@@ -13,10 +13,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { env } from "../../config/env.js";
 import { sha3HashHex } from "../../shared/crypto.js";
-import { runMinimaPathCommand } from "../minima/minima.rpc.js";
 import {
   marketplaceRequest,
   readNodePublicKey,
+  signTextWithNodeKey,
   type MarketplaceActor,
   type MarketplaceResult,
 } from "./marketplace.service.js";
@@ -134,20 +134,9 @@ export async function submitQuestDelivery(
     fingerprint,
     counts,
   });
-  let signature: unknown;
-  try {
-    const publicKey = await readNodePublicKey();
-    if (!publicKey) throw new Error("The node has no managed signing key");
-    const signed = await runMinimaPathCommand(
-      `sign publickey:${publicKey} data:0x${Buffer.from(text, "utf8").toString("hex").toUpperCase()}`,
-    );
-    // The node answers `sign` with the signature itself as `response` (checked live on Minima 1.1.2.6 and 1.1.2.31).
-    const body = signed.body as { status?: unknown; response?: unknown } | null;
-    signature = body?.status === true ? body.response : undefined;
-  } catch {
-    signature = undefined;
-  }
-  if (typeof signature !== "string" || !signature)
+  const publicKey = await readNodePublicKey();
+  const signature = publicKey ? await signTextWithNodeKey(text, publicKey) : null;
+  if (!signature)
     return {
       status: 503,
       error: "This node could not sign the delivery with its managed Minima key. Nothing was submitted.",

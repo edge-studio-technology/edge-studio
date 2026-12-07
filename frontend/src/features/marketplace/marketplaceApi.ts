@@ -1,4 +1,4 @@
-import { getJson, postForm, postJson } from "../../lib/api";
+import { getJson, postForm, postJson, putJson } from "../../lib/api";
 
 // The browser only talks to Edge Studio's backend; the backend holds the marketplace installation key.
 
@@ -117,6 +117,12 @@ export const createListing = (draft: ListingDraft) => postJson<Listing>("/api/ma
 /** acceptDeclaration: the version of the rights declaration the user accepted; the marketplace requires it to publish. */
 export const transitionListing = (id: string, to: "published" | "paused" | "unpublished", acceptDeclaration?: number) =>
   postJson<Listing>(`/api/marketplace/publisher/listings/${encodeURIComponent(id)}/transitions`, { to, ...(acceptDeclaration !== undefined && { acceptDeclaration }) });
+
+/** A15: where marketplace earnings are paid. payableFrom: when a changed address starts being paid (24 hours later). */
+export type PayoutWallet = { address: string | null; changedAt: string | null; payableFrom: string | null };
+export const getPayoutWallet = () => getJson<PayoutWallet>("/api/marketplace/payout-wallet");
+/** No address: this node's own. Edge Studio signs the change with this node's key. */
+export const setPayoutWallet = (address?: string) => putJson<{ address: string }>("/api/marketplace/payout-wallet", address ? { address } : {});
 
 /** The marketplace's rights-to-sell declaration: its wording and version, accepted before each publish. */
 export type RightsDeclaration = { version: number; text: string };
