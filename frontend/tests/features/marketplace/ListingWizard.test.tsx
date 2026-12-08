@@ -7,11 +7,13 @@ import type { PublisherSource } from "../../../src/features/marketplace/marketpl
 const createListing = vi.fn();
 const updateListing = vi.fn();
 const getRightsDeclaration = vi.fn();
+const attachNewestReading = vi.fn();
 vi.mock("../../../src/features/marketplace/marketplaceApi", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../../src/features/marketplace/marketplaceApi")>()),
   createListing: (...args: unknown[]) => createListing(...args),
   updateListing: (...args: unknown[]) => updateListing(...args),
   getRightsDeclaration: (...args: unknown[]) => getRightsDeclaration(...args),
+  attachNewestReading: (...args: unknown[]) => attachNewestReading(...args),
 }));
 
 const sources: PublisherSource[] = [
@@ -41,6 +43,7 @@ async function fillRequired() {
 beforeEach(() => {
   createListing.mockReset();
   updateListing.mockReset();
+  attachNewestReading.mockReset().mockResolvedValue({});
   getRightsDeclaration.mockReset().mockResolvedValue({ version: 3, text: "I have the right to sell this data." });
 });
 
@@ -72,6 +75,16 @@ describe("ListingWizard", () => {
     expect(saved).toMatchObject({ type: "file", billing: "one_off", deliveryMethod: "Seller-hosted download" });
     expect(JSON.stringify(saved)).not.toMatch(/monthly|stream/i);
     expect(onCreated).toHaveBeenCalledOnce();
+  });
+
+  it("A20 a new file draft gets the newest stamped reading of its source at once; failing that, the draft is still saved", async () => {
+    createListing.mockResolvedValue({ id: "L-1" });
+    attachNewestReading.mockRejectedValue(new Error("This source has no Integritas-stamped reading yet."));
+    const { onCreated } = renderWizard();
+    const user = await fillRequired();
+    await user.click(screen.getByRole("button", { name: "Save draft" }));
+    expect(attachNewestReading).toHaveBeenCalledWith("L-1");
+    expect(onCreated).toHaveBeenCalledOnce(); // publishing attaches one, or says why it cannot
   });
 
   it("a custom licence asks for its text and sends it; the other licences have none", async () => {

@@ -111,6 +111,12 @@ export function deleteProofRecords(ids: string[]) {
   tx(ids);
 }
 
+/** A20: the newest ready proofs stamped from one data source's reads, newest first. */
+export function listNewestReadyProofsForDataSource(dataSourceId: string, limit: number) {
+  return db.prepare(`SELECT DISTINCT p.* FROM integritas_proofs p JOIN data_source_reads r ON r.integritas_proof_id = p.id
+    WHERE r.data_source_id = ? AND p.proof_status = 'ready' ORDER BY p.created_at DESC LIMIT ?`).all(dataSourceId, limit) as IntegritasProofRecord[];
+}
+
 /** Ready proofs stamped from one data source's reads: how many, and the newest. */
 export function getReadyProofsForDataSource(dataSourceId: string) {
   const from = `FROM integritas_proofs p JOIN data_source_reads r ON r.integritas_proof_id = p.id

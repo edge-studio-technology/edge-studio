@@ -21,7 +21,7 @@ import {
   getPublisherConfig,
   listingIdsWithDataFile,
   readListingFiles,
-  saveListingFile,
+  attachNewestStampedReading,
   type MarketplaceActor,
   type MarketplaceResult,
 } from "./marketplace.service.js";
@@ -104,8 +104,9 @@ marketplaceRouter.get("/publisher/earnings", forward(sessionActor, "GET", () => 
 marketplaceRouter.get("/publisher/rights-declaration", forward(sessionActor, "GET", () => "/api/publisher/rights-declaration"));
 marketplaceRouter.post("/publisher/listings", requireRole("admin"), forward(sessionActor, "POST", () => "/api/publisher/listings", (req) => req.body));
 marketplaceRouter.patch("/publisher/listings/:id", requireRole("admin"), forward(sessionActor, "PATCH", (req) => `/api/publisher/listings/${id(req.params.id)}`, (req) => req.body));
-// A19: a file listing is published only once its data file is uploaded here, so the catalogue never offers a file
-// with nothing to deliver. When the marketplace cannot be asked, the publish goes on to it and it answers itself.
+// A19: a file listing is published only once it has a data file here, so the catalogue never offers a file with nothing
+// to deliver; A20: one is attached first, the newest stamped reading of its source. When the marketplace cannot be
+// asked, the publish goes on to it and it answers itself.
 async function requireDataFileToPublish(req: Request, res: Response, next: () => void) {
   if (req.body?.to !== "published" || !isMarketplaceConfigured()) return next();
   let lacking: boolean;
@@ -115,7 +116,13 @@ async function requireDataFileToPublish(req: Request, res: Response, next: () =>
     return next();
   }
   if (!lacking) return next();
-  return sendApiError(res, 422, appError({ type: "data_file_required", message: "Upload the listing's data file before publishing it." }), { errorCode: "data_file_required" });
+  const attached = await attachNewestStampedReading(req.params.id).catch((error: unknown) => {
+    console.error("Marketplace: attaching a listing's data file failed", error instanceof Error ? error.message : error);
+    return null;
+  });
+  if (attached?.status === 201) return next();
+  const message = attached?.error ?? "The listing's data file could not be attached. Try again.";
+  return sendApiError(res, 422, appError({ type: "data_file_required", message }), { errorCode: "data_file_required" });
 }
 // A15: once something is published, earnings need a payout wallet; the first one is this node's own address.
 function setPayoutWalletAfterPublish(req: Request, res: Response, next: () => void) {
@@ -179,19 +186,16 @@ marketplaceRouter.post(
   requireRole("admin"),
   forward(sessionActor, "POST", (req) => `/api/quests/${id(req.params.id)}/slots/${req.params.slot}/collection`)
 );
-// ADR 0046 step 6: a file listing's data file, kept here and served by the publisher that ships with Edge Studio.
+// ADR 0046 step 6, A20: a file listing's data file, kept here and served by the publisher that ships with Edge Studio.
+// It is never uploaded: Edge Studio attaches the newest reading of the listing's source confirmed on chain.
 marketplaceRouter.get("/publisher/listing-files", (_req, res) => res.json(readListingFiles()));
-marketplaceRouter.post("/publisher/listings/:id/file", requireRole("admin"), fileOperationRateLimiter, upload.single("file"), async (req, res, next) => {
-  const uploaded = req.file;
+marketplaceRouter.post("/publisher/listings/:id/file", requireRole("admin"), fileOperationRateLimiter, async (req, res, next) => {
   try {
-    if (!uploaded) return badRequest(res, "A data file is required", { field: "file" });
-    const outcome = await saveListingFile({ listingId: req.params.id, uploadedPath: uploaded.path, fileName: uploaded.originalname, size: uploaded.size });
+    const outcome = await attachNewestStampedReading(req.params.id);
     if (outcome.status === 201) return res.status(201).json(outcome.body);
-    return sendApiError(res, outcome.status, appError({ type: "invalid_listing_file", message: outcome.error }), { errorCode: "marketplace_invalid_listing_file" });
+    return sendApiError(res, outcome.status, appError({ type: "invalid_listing_file", message: outcome.error }), { errorCode: outcome.errorCode });
   } catch (error) {
     next(error);
-  } finally {
-    if (uploaded) fs.rmSync(uploaded.path, { force: true }); // the upload's temporary copy
   }
 });
 
