@@ -1,5 +1,4 @@
 import { Router, type Request, type RequestParamHandler, type Response } from "express";
-import { env } from "../../config/env.js";
 import { badRequest, sendApiError, unauthorized } from "../../shared/api-error.js";
 import { appError, systemError } from "../../shared/structured-error.js";
 import { requireRole } from "../auth/auth.middleware.js";
@@ -7,6 +6,7 @@ import fs from "node:fs";
 import { deliveryReadRateLimiter, fileOperationRateLimiter, webhookRateLimiter } from "../auth/rate-limit.middleware.js";
 import { upload } from "../integritas/upload.middleware.js";
 import { submitQuestDelivery } from "./questDelivery.service.js";
+import { getMarketplaceConnection, isAllowedMarketplaceUrl } from "./marketplaceConnection.service.js";
 import { listSourceReadingsAfter } from "../data-reads/dataReads.repository.js";
 import { getDataSource } from "../data-sources/dataSources.repository.js";
 import {
@@ -22,6 +22,11 @@ import {
   listingIdsWithDataFile,
   readListingFiles,
   attachNewestStampedReading,
+  connectMarketplace,
+  disconnectMarketplace,
+  IDLE_PUBLISHER_CONFIG,
+  knownSellerId,
+  marketplaceBaseUrl,
   type MarketplaceActor,
   type MarketplaceResult,
 } from "./marketplace.service.js";
@@ -90,9 +95,38 @@ function forward(actor: (req: Request) => MarketplaceActor, method: string, path
 const sessionActor = (req: Request): MarketplaceActor => ({ userId: req.user!.id, role: marketplaceRoleFor(req.user!.role) });
 
 // The URL is public (Buy opens the marketplace website); the key and delivery secret never leave the backend.
-marketplaceRouter.get("/status", (req, res) => {
+// source: "env" (set by the installation, read-only here), "app" (connected in the app) or "none".
+function marketplaceStatus(req: Request) {
   const configured = isMarketplaceConfigured();
-  res.json({ configured, url: configured ? env.marketplaceUrl.replace(/\/+$/, "") : null, role: marketplaceRoleFor(req.user!.role) });
+  return {
+    configured,
+    url: configured ? marketplaceBaseUrl() : null,
+    role: marketplaceRoleFor(req.user!.role),
+    source: getMarketplaceConnection().source,
+    sellerId: knownSellerId(),
+  };
+}
+marketplaceRouter.get("/status", (req, res) => res.json(marketplaceStatus(req)));
+
+// ADR 0049: an admin connects this installation with the key the marketplace operator issued. The key is checked
+// with the marketplace before it is saved (encrypted), and never sent back.
+marketplaceRouter.put("/connection", requireRole("admin"), async (req, res, next) => {
+  const url = typeof req.body?.url === "string" ? req.body.url.trim().replace(/\/+$/, "") : "";
+  const key = typeof req.body?.key === "string" ? req.body.key.trim() : "";
+  if (!isAllowedMarketplaceUrl(url)) return badRequest(res, "Enter the marketplace's https address", { field: "url" });
+  if (!/^\S{1,512}$/.test(key)) return badRequest(res, "Paste the installation key the marketplace operator gave you", { field: "key" });
+  try {
+    const outcome = await connectMarketplace(url, key);
+    if (outcome.status !== 200) return sendApiError(res, outcome.status, appError({ type: "marketplace_connection", message: outcome.error }), { errorCode: outcome.errorCode });
+    return res.json(marketplaceStatus(req));
+  } catch (error) {
+    next(error);
+  }
+});
+marketplaceRouter.delete("/connection", requireRole("admin"), (req, res) => {
+  const outcome = disconnectMarketplace();
+  if (outcome.status !== 200) return sendApiError(res, outcome.status, appError({ type: "marketplace_connection", message: outcome.error }), { errorCode: outcome.errorCode });
+  return res.json(marketplaceStatus(req));
 });
 
 // The marketplace answers lists in pages; these read them whole (forwardList).
@@ -237,7 +271,8 @@ marketplaceDeliveryRouter.use((req, res, next) => (isDeliveryAuthorized(req.head
 
 // ADR 0046: the publisher that ships with Edge Studio reads what to serve, and its relay credential, from here.
 marketplaceDeliveryRouter.get("/publisher-config", async (_req, res) => {
-  if (!isMarketplaceConfigured()) return res.status(503).json({ error: "marketplace_not_configured" });
+  // Not connected: the publisher runs idle (ADR 0049) and asks again every minute.
+  if (!isMarketplaceConfigured()) return res.json(IDLE_PUBLISHER_CONFIG);
   try {
     return res.json(await getPublisherConfig());
   } catch {

@@ -11,6 +11,13 @@ import { isMinimaAddress } from "../../shared/minima-address.js";
 import { parseAddressResponse } from "../wallet/wallet.parse.js";
 import { stampedSourceFile } from "../integritas/integritas.service.js";
 import { sha3HashHex } from "../../shared/crypto.js";
+import {
+  clearMarketplaceConnection,
+  getMarketplaceConnection,
+  isAllowedMarketplaceUrl,
+  saveMarketplaceConnection,
+  type MarketplaceConnection,
+} from "./marketplaceConnection.service.js";
 
 // The Data Marketplace is a separate service. Edge Studio's backend is its only client here: it holds the
 // installation key, states the acting user and role on every call, and pushes this installation's data sources.
@@ -34,24 +41,22 @@ export function marketplaceRoleFor(role: UserRole | string): MarketplaceRole {
 }
 
 export function isMarketplaceConfigured() {
-  if (!env.marketplaceInstallationKey) return false;
-  try {
-    const url = new URL(env.marketplaceUrl);
-    // The key travels in a header, so plain HTTP is only for a marketplace on this machine (development).
-    return url.protocol === "https:" || (url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname));
-  } catch {
-    return false;
-  }
+  const connection = getMarketplaceConnection();
+  return !!connection.key && isAllowedMarketplaceUrl(connection.url);
 }
 
-export async function marketplaceRequest(method: string, path: string, actor: MarketplaceActor, body?: unknown): Promise<MarketplaceResult> {
+/** The marketplace's address without a trailing slash; "" while not connected. */
+export const marketplaceBaseUrl = () => getMarketplaceConnection().url.replace(/\/+$/, "");
+
+// connection: the one in use, or one to be checked before it is saved (connectMarketplace).
+export async function marketplaceRequest(method: string, path: string, actor: MarketplaceActor, body?: unknown, connection: MarketplaceConnection = getMarketplaceConnection()): Promise<MarketplaceResult> {
   try {
     const { response, body: parsed } = await fetchJsonWithTimeout(
-      `${env.marketplaceUrl.replace(/\/+$/, "")}${path}`,
+      `${connection.url.replace(/\/+$/, "")}${path}`,
       {
         method,
         headers: {
-          Authorization: `Bearer ${env.marketplaceInstallationKey}`,
+          Authorization: `Bearer ${connection.key}`,
           "X-Edge-Studio-User": actor.userId,
           "X-Edge-Studio-Role": actor.role,
           ...(body === undefined ? {} : { "Content-Type": "application/json" }),
@@ -166,6 +171,7 @@ export function queueMarketplaceSourceSync(...ids: string[]) {
 }
 
 export async function flushMarketplaceSync() {
+  if (!isMarketplaceConfigured()) return queued.clear(); // disconnected meanwhile: nothing to push, no retries
   if (running) return; // the running flush, or the push it schedules, picks up what was queued meanwhile
   running = true;
   if (timer) clearTimeout(timer);
@@ -209,6 +215,7 @@ export type PublisherConfig = {
   sources: string[];
   streams: Record<string, string>;
   files: Record<string, { path: string; fingerprint: string }>;
+  marketplaceUrl: string | null; // the publisher checks buyers' access here; null while not connected
 };
 type RelayCredential = NonNullable<PublisherConfig["relay"]>;
 
@@ -220,9 +227,9 @@ const isCredential = (v: unknown): v is RelayCredential =>
 
 // A credential belongs to the installation that asked for it: after a new installation key (a revoked one replaced),
 // the relay refuses the old one. The file names the key it was issued for by a hash, never the key itself.
-const installationKeyId = () => crypto.createHash("sha256").update(env.marketplaceInstallationKey).digest("hex").slice(0, 16);
+const installationKeyId = () => crypto.createHash("sha256").update(getMarketplaceConnection().key).digest("hex").slice(0, 16);
 
-async function relayCredentialForPublisher(): Promise<RelayCredential | null> {
+function keptRelayCredential(): RelayCredential | null {
   if (relayCredential) return relayCredential;
   try {
     const saved = JSON.parse(fs.readFileSync(publisherCredentialFile(), "utf8")) as { forKey?: unknown; credential?: unknown };
@@ -230,7 +237,19 @@ async function relayCredentialForPublisher(): Promise<RelayCredential | null> {
   } catch {
     // none kept yet
   }
+  return null;
+}
+
+/** The seller this installation publishes as, once the marketplace has issued the relay credential (it names it). */
+export const knownSellerId = () => (isMarketplaceConfigured() ? keptRelayCredential()?.publisherId ?? null : null);
+
+async function relayCredentialForPublisher(): Promise<RelayCredential | null> {
+  const kept = keptRelayCredential();
+  if (kept) return kept;
+  const askedFor = installationKeyId();
   const result = await marketplaceRequest("POST", "/api/integration/relay-credential", system, {});
+  // Connected with another key (or disconnected) while asking: this credential is the previous seller's.
+  if (installationKeyId() !== askedFor) return null;
   const body = result.body as { relayUrl?: unknown; publisherId?: unknown; secret?: unknown } | null;
   const issued = { url: body?.relayUrl, publisherId: body?.publisherId, secret: body?.secret };
   // A marketplace without relay credentials (404) or without a relay: the publisher runs without one.
@@ -255,6 +274,9 @@ async function listOwnListings(): Promise<{ id: string; type: string; sourceId: 
   return all;
 }
 
+/** What the publisher gets while Edge Studio is not connected: nothing to serve, and no marketplace to ask. */
+export const IDLE_PUBLISHER_CONFIG: PublisherConfig = { relay: null, sources: [], streams: {}, files: {}, marketplaceUrl: null };
+
 export async function getPublisherConfig(): Promise<PublisherConfig> {
   const sources = listDataSources().filter((source) => !isOutputTarget(source)).map((source) => source.id);
   const listings = await listOwnListings();
@@ -270,7 +292,7 @@ export async function getPublisherConfig(): Promise<PublisherConfig> {
       .filter((l) => l.type === "file" && (l.state === "published" || l.state === "paused") && Object.hasOwn(kept, l.id))
       .map((l) => [l.id, { path: `${PUBLISHER_LISTING_FILES_DIR}/${kept[l.id].file}`, fingerprint: kept[l.id].fingerprint }]),
   );
-  return { relay, sources, streams, files };
+  return { relay, sources, streams, files, marketplaceUrl: marketplaceBaseUrl() };
 }
 
 // ---- ADR 0046 step 6, A20: a file listing's data file, attached by Edge Studio. Kept under DATA_DIR/marketplace-files
@@ -385,4 +407,36 @@ export async function ensurePayoutWallet() {
 export function resetPublisherCredentialForTests(opts: { keepFile?: boolean } = {}) {
   relayCredential = null;
   if (!opts.keepFile) fs.rmSync(publisherCredentialFile(), { force: true });
+}
+
+// ---- Connecting in the app (ADR 0049). The marketplace confirms the key before it is saved. A new key or a disconnect
+// drops the relay credential, so the publisher gets the new seller's credential (or none) with its next refresh.
+type ConnectionRefusal = { status: 409 | 422 | 502 | 503; error: string; errorCode: string };
+const SET_BY_INSTALLATION: ConnectionRefusal = { status: 409, error: "This installation's marketplace connection is set by its environment file, so it cannot be changed here.", errorCode: "marketplace_connection_from_env" };
+
+function forgetRelayCredential() {
+  relayCredential = null;
+  fs.rmSync(publisherCredentialFile(), { force: true });
+}
+
+export async function connectMarketplace(url: string, key: string): Promise<{ status: 200 } | ConnectionRefusal> {
+  if (getMarketplaceConnection().source === "env") return SET_BY_INSTALLATION;
+  const candidate: MarketplaceConnection = { url, key, source: "app" };
+  const result = await marketplaceRequest("GET", "/api/publisher/listings?limit=1", system, undefined, candidate);
+  if (result.status === 0) return { status: 503, error: "The marketplace could not be reached at this address. Nothing was saved.", errorCode: "marketplace_unavailable" };
+  if (result.status === 401 || result.status === 403) return { status: 422, error: "The marketplace refused this installation key. Check that it was copied in full and has not been revoked.", errorCode: "marketplace_key_refused" };
+  if (result.status !== 200) return { status: 502, error: `The marketplace answered HTTP ${result.status}. Nothing was saved.`, errorCode: "marketplace_unexpected_answer" };
+  saveMarketplaceConnection(url, key);
+  forgetRelayCredential();
+  startMarketplaceSourceSync();
+  return { status: 200 };
+}
+
+export function disconnectMarketplace(): { status: 200 } | ConnectionRefusal {
+  if (getMarketplaceConnection().source === "env") return SET_BY_INSTALLATION;
+  clearMarketplaceConnection();
+  forgetRelayCredential();
+  stopMarketplaceSourceSync();
+  queued.clear();
+  return { status: 200 };
 }

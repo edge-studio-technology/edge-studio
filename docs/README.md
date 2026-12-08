@@ -87,6 +87,7 @@ per-topic rules in `.agents/rules/`, `.claude/rules/`, and `.cursor/rules/`.
 | [0046](./adr/0046-ship-the-marketplace-publisher-with-edge-studio.md) | The publisher ships with Edge Studio as a pinned image; Edge Studio configures it; the marketplace issues relay credentials |
 | [0047](./adr/0047-set-the-marketplace-payout-wallet-from-edge-studio.md) | Edge Studio sets the marketplace payout wallet, signed by its node key; the marketplace pins that key for later changes |
 | [0048](./adr/0048-attach-a-stamped-reading-as-a-file-listings-data-file.md) | A file listing's data file is the newest stamped reading of its source, attached by Edge Studio; no manual upload |
+| [0049](./adr/0049-connect-to-the-marketplace-in-the-app.md) | An admin connects to the marketplace in the app; the key is stored encrypted, the environment wins, the publisher always runs |
 
 ### Retired ADRs
 
