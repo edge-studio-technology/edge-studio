@@ -5,11 +5,12 @@ import { env } from "../../config/env.js";
 import { fetchJsonWithTimeout } from "../../shared/http.js";
 import type { UserRole } from "../auth/auth.types.js";
 import { getDataSource, listDataSources, type DataSourceRecord } from "../data-sources/dataSources.repository.js";
-import { getReadyProofsForDataSource } from "../integritas/integritas.repository.js";
+import { getReadyProofsForDataSource, listNewestReadyProofsForDataSource } from "../integritas/integritas.repository.js";
 import { runMinimaPathCommand } from "../minima/minima.rpc.js";
 import { isMinimaAddress } from "../../shared/minima-address.js";
 import { parseAddressResponse } from "../wallet/wallet.parse.js";
-import { sha3HashFile } from "../integritas/integritas.service.js";
+import { stampedSourceFile } from "../integritas/integritas.service.js";
+import { sha3HashHex } from "../../shared/crypto.js";
 
 // The Data Marketplace is a separate service. Edge Studio's backend is its only client here: it holds the
 // installation key, states the acting user and role on every call, and pushes this installation's data sources.
@@ -262,7 +263,7 @@ export async function getPublisherConfig(): Promise<PublisherConfig> {
   const streams = Object.fromEntries(
     listings.filter((l) => l.type === "stream" && (l.state === "published" || l.state === "paused") && sources.includes(l.sourceId)).map((l) => [l.id, l.sourceId]),
   );
-  // Files: live file listings whose data file was uploaded here (step 6), at the path where the publisher mounts them.
+  // Files: live file listings whose data file is kept here (step 6, A20), at the path where the publisher mounts them.
   const kept = readListingFiles();
   const files = Object.fromEntries(
     listings
@@ -272,11 +273,12 @@ export async function getPublisherConfig(): Promise<PublisherConfig> {
   return { relay, sources, streams, files };
 }
 
-// ---- ADR 0046 step 6: a file listing's data file, uploaded in Edge Studio. Kept under DATA_DIR/marketplace-files
+// ---- ADR 0046 step 6, A20: a file listing's data file, attached by Edge Studio. Kept under DATA_DIR/marketplace-files
 // with an index the backend reads; the publisher shipped with Edge Studio mounts the folder read-only here:
 export const PUBLISHER_LISTING_FILES_DIR = "/listing-files";
 const MAX_LISTING_FILE_BYTES = 100 * 1024 * 1024; // the publisher serves files up to 100 MB (TC-FR16-08)
-export type ListingFile = { file: string; fingerprint: string; size: number; uploadedAt: string };
+// readingAt and proofUid: the stamped reading it is (A20). A file uploaded by hand before A20 has uploadedAt instead.
+export type ListingFile = { file: string; fingerprint: string; size: number; attachedAt?: string; uploadedAt?: string; readingAt?: string; proofUid?: string | null };
 export const listingFilesFolder = () => path.join(env.dataDir, "marketplace-files");
 const listingFilesIndex = () => path.join(listingFilesFolder(), "listing-files.json");
 
@@ -295,29 +297,42 @@ function writeListingFiles(index: Record<string, ListingFile>) {
   fs.renameSync(temporary, listingFilesIndex());
 }
 
-/** Keeps an uploaded data file for one of this installation's file listings, replacing the previous one. */
-export async function saveListingFile(input: { listingId: string; uploadedPath: string; fileName: string; size: number }):
-  Promise<{ status: 201; body: { listingId: string } & ListingFile } | { status: 404 | 413 | 422 | 503; error: string }> {
-  if (input.size > MAX_LISTING_FILE_BYTES) return { status: 413, error: "A listing's data file can be at most 100 MB." };
-  let listing: { id: string; type: string } | undefined;
+const READINGS_TRIED = 20; // a reading that cannot be rebuilt (a camera image deleted since) is skipped for the next
+export const NO_STAMPED_READING = "This source has no Integritas-stamped reading yet. Publish once its first stamp is confirmed.";
+type AttachRefusal = { status: 404 | 422 | 503; error: string; errorCode: string };
+
+/** A20: keeps the newest reading of the listing's source that is confirmed on chain as its data file, byte for byte as
+ * stamped, so a buyer can verify what they download. Replaces the previous file. */
+export async function attachNewestStampedReading(listingId: string): Promise<{ status: 201; body: { listingId: string } & ListingFile } | AttachRefusal> {
+  let listing: { id: string; type: string; sourceId: string } | undefined;
   try {
-    listing = (await listOwnListings()).find((l) => l.id === input.listingId);
+    listing = (await listOwnListings()).find((l) => l.id === listingId);
   } catch {
-    return { status: 503, error: "The marketplace could not be reached, so the listing could not be checked. Nothing was stored." };
+    return { status: 503, error: "The marketplace could not be reached, so the listing could not be checked. Nothing was attached.", errorCode: "marketplace_unavailable" };
   }
-  if (!listing) return { status: 404, error: "No listing of this installation has that id." };
-  if (listing.type !== "file") return { status: 422, error: "Only a Dataset/File listing has a data file." };
-  const fingerprint = await sha3HashFile(input.uploadedPath);
+  if (!listing) return { status: 404, error: "No listing of this installation has that id.", errorCode: "marketplace_invalid_listing_file" };
+  if (listing.type !== "file") return { status: 422, error: "Only a Dataset/File listing has a data file.", errorCode: "marketplace_invalid_listing_file" };
+  for (const proof of listNewestReadyProofsForDataSource(listing.sourceId, READINGS_TRIED)) {
+    const source = await stampedSourceFile(proof).catch(() => null);
+    if (!source || source.bytes.length > MAX_LISTING_FILE_BYTES || sha3HashHex(source.bytes) !== proof.hash) continue;
+    const entry = storeListingFile(listingId, source.bytes, path.extname(source.name), { readingAt: proof.created_at, proofUid: proof.proof_uid });
+    return { status: 201, body: { listingId, ...entry } };
+  }
+  return { status: 422, error: NO_STAMPED_READING, errorCode: "marketplace_no_stamped_reading" };
+}
+
+function storeListingFile(listingId: string, bytes: Buffer, extension: string, reading: { readingAt: string; proofUid: string | null }): ListingFile {
+  const fingerprint = sha3HashHex(bytes);
   const folder = listingFilesFolder();
   fs.mkdirSync(folder, { recursive: true });
-  const name = `${input.listingId.replace(/[^\w-]/g, "_")}-${fingerprint}${path.extname(input.fileName).replace(/[^\w.]/g, "")}`;
-  fs.copyFileSync(input.uploadedPath, path.join(folder, name));
+  const name = `${listingId.replace(/[^\w-]/g, "_")}-${fingerprint}${extension.replace(/[^\w.]/g, "")}`;
+  fs.writeFileSync(path.join(folder, name), bytes);
   const index = readListingFiles();
-  const previous = index[input.listingId]?.file;
-  const entry: ListingFile = { file: name, fingerprint, size: input.size, uploadedAt: new Date().toISOString() };
-  writeListingFiles({ ...index, [input.listingId]: entry });
+  const previous = index[listingId]?.file;
+  const entry: ListingFile = { file: name, fingerprint, size: bytes.length, attachedAt: new Date().toISOString(), ...reading };
+  writeListingFiles({ ...index, [listingId]: entry });
   if (previous && previous !== name) fs.rmSync(path.join(folder, previous), { force: true });
-  return { status: 201, body: { listingId: input.listingId, ...entry } };
+  return entry;
 }
 
 /** A19: the file listings whose data file is kept here and still on disk, so the publisher can deliver them. */

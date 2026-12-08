@@ -361,7 +361,9 @@ export async function writeProofSourceZip(record: IntegritasProofRecord) {
   return filePath;
 }
 
-async function stampedSourceFile(record: IntegritasProofRecord) {
+/** The bytes a proof stamped, rebuilt from its reading, for the proof ZIP and a marketplace listing's data file (A20).
+ * Throws when the reading is gone or was not a success. The caller compares the bytes with the stamped hash. */
+export async function stampedSourceFile(record: IntegritasProofRecord) {
   const read = getDataSourceReadByProofId(record.id);
   if (!read || read.status !== "success" || !read.preview_json) throw new Error(ZIP_SOURCE_UNAVAILABLE);
 

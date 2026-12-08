@@ -24,7 +24,7 @@ import {
   type Listing,
   type MarketplaceRole,
   type PublisherSource,
-  type RightsDeclaration, getListingFiles, uploadListingFile, type ListingFile
+  type RightsDeclaration, getListingFiles, attachNewestReading, type ListingFile
 } from "./marketplaceApi";
 
 const ACTION_LABEL = { published: "Publish", paused: "Pause", unpublished: "Unpublish" } as const;
@@ -71,15 +71,14 @@ export function PublisherListings({ role }: { role: MarketplaceRole }) {
     }
   }
 
-  async function uploadFile(listing: Listing, file: File | undefined) {
-    if (!file) return;
+  async function attachReading(listing: Listing) {
     setBusyId(listing.id);
     try {
-      await uploadListingFile(listing.id, file);
-      showToast({ tone: "success", title: "Data file uploaded", message: "Buyers download this file through your publisher." });
+      await attachNewestReading(listing.id);
+      showToast({ tone: "success", title: "Newest stamped reading attached", message: "Buyers download this reading through your publisher and can verify it with Integritas." });
       await load();
     } catch (failure) {
-      showToast({ tone: "error", title: "Upload failed", message: failure instanceof Error ? failure.message : undefined });
+      showToast({ tone: "error", title: "Could not attach a reading", message: failure instanceof Error ? failure.message : undefined });
     } finally {
       setBusyId(null);
     }
@@ -185,26 +184,27 @@ export function PublisherListings({ role }: { role: MarketplaceRole }) {
               <span className="type-meta text-text-secondary">
                 {PRODUCT_TYPES.find((type) => type.value === listing.type)?.label} · {listing.category ?? "No category"} · {priceText(listing)}
               </span>
+              {listing.type === "file" && data.files?.[listing.id]?.readingAt ? (
+                <span className="type-meta text-text-secondary">
+                  {`Data file: stamped reading of ${new Date(data.files[listing.id].readingAt!).toLocaleString()}`}
+                </span>
+              ) : null}
               {listing.type === "file" ? (
                 <span className="type-meta text-text-secondary break-all">
                   {data.files === null
                     ? "Data file: could not be read."
                     : data.files[listing.id]
                       ? `Data file fingerprint (SHA3-256): ${data.files[listing.id].fingerprint}`
-                      : "No data file yet: buyers cannot download until you upload it."}
+                      : "No data file yet: the newest Integritas-stamped reading of the source is attached when you publish."}
                 </span>
-              ) : null}
-              {listing.type === "file" && mayPublish ? (
-                <input
-                  type="file"
-                  className="type-meta"
-                  aria-label={`Upload data file for ${listing.title || "Untitled draft"}`}
-                  disabled={busyId === listing.id}
-                  onChange={(event) => void uploadFile(listing, event.target.files?.[0])}
-                />
               ) : null}
             </div>
             <Pill tone={listing.state === "published" ? "good" : listing.state === "suspended" ? "error" : "neutral"}>{listing.state}</Pill>
+            {listing.type === "file" && mayPublish ? (
+              <Button size="sm" variant="secondary" disabled={busyId === listing.id} onClick={() => void attachReading(listing)}>
+                Use newest reading
+              </Button>
+            ) : null}
             <Button size="sm" variant="secondary" onClick={() => setPreviewing(listing)}>
               Preview
             </Button>

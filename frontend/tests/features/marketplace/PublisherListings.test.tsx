@@ -12,7 +12,7 @@ const api = vi.hoisted(() => ({
   createListing: vi.fn(),
   getRightsDeclaration: vi.fn(),
   getListingFiles: vi.fn(),
-  uploadListingFile: vi.fn(),
+  attachNewestReading: vi.fn(),
   updateListing: vi.fn(),
 }));
 vi.mock("../../../src/features/marketplace/marketplaceApi", async (importOriginal) => ({
@@ -36,6 +36,7 @@ beforeEach(() => {
   api.getPublisherSources.mockResolvedValue([{ id: "SRC-1", name: "Greenhouse", attestations: 2, selectable: true }]);
   api.getRightsDeclaration.mockResolvedValue({ version: 2, text: "I have the right to sell this data." });
   api.getListingFiles.mockResolvedValue({});
+  api.attachNewestReading.mockResolvedValue({});
 });
 
 // Publishing asks for the marketplace's rights declaration first (X-05 in the marketplace repository).
@@ -79,7 +80,7 @@ describe("PublisherListings", () => {
 
     const draftRow = (await screen.findByText("Soil moisture")).closest("li")!;
     const liveRow = screen.getByText("Live climate").closest("li")!;
-    expect(within(draftRow).getAllByRole("button").map((b) => b.textContent)).toEqual(["Preview", "Edit", "Publish"]);
+    expect(within(draftRow).getAllByRole("button").map((b) => b.textContent)).toEqual(["Use newest reading", "Preview", "Edit", "Publish"]);
     expect(within(liveRow).getAllByRole("button").map((b) => b.textContent)).toEqual(["Preview", "Edit", "Pause", "Unpublish"]);
     expect(within(liveRow).getByText(/Live Stream · .* · \$5\.00 per month/)).toBeInTheDocument();
 
@@ -150,23 +151,39 @@ describe("PublisherListings", () => {
   });
 });
 
-// ADR 0046 step 6: a file listing's data file is uploaded here; the publisher that ships with Edge Studio serves it.
+// ADR 0046 step 6, A20: a file listing's data file is the newest stamped reading of its source, attached by Edge Studio;
+// the publisher that ships with Edge Studio serves it. Nothing is uploaded by hand.
 describe("listing data files", () => {
   const FP = "ab12cd34".repeat(8);
-  it("an owner sees that a file listing has no data file yet, uploads one, and sees its fingerprint", async () => {
+  const READING_AT = "2026-12-08T11:00:00.000Z";
+  const attached = { file: `L-1-${FP}.json`, fingerprint: FP, size: 8, attachedAt: "2026-12-08T12:00:00Z", readingAt: READING_AT, proofUid: "0xUID" };
+  it("an owner sees that a file listing gets its reading at publish, attaches the newest one, and sees which reading it is", async () => {
     api.getPublisherListings.mockResolvedValue([draft, live]);
-    api.uploadListingFile.mockResolvedValue({ listingId: "L-1", file: `L-1-${FP}.json`, fingerprint: FP, size: 8, uploadedAt: "2026-12-04T10:00:00Z" });
+    api.attachNewestReading.mockResolvedValue({ listingId: "L-1", ...attached });
     renderListings();
     const row = (await screen.findByText("Soil moisture")).closest("li")!;
-    expect(within(row).getByText(/No data file yet/)).toBeInTheDocument();
-    api.getListingFiles.mockResolvedValue({ "L-1": { file: `L-1-${FP}.json`, fingerprint: FP, size: 8, uploadedAt: "2026-12-04T10:00:00Z" } });
-    const file = new File(['{"t":1}\n'], "readings.json", { type: "application/json" });
-    await userEvent.upload(within(row).getByLabelText("Upload data file for Soil moisture"), file);
-    expect(api.uploadListingFile).toHaveBeenCalledWith("L-1", file);
+    expect(within(row).getByText(/No data file yet: the newest Integritas-stamped reading of the source is attached when you publish/)).toBeInTheDocument();
+    expect(within(row).queryByLabelText(/Upload data file/)).not.toBeInTheDocument();
+    api.getListingFiles.mockResolvedValue({ "L-1": attached });
+    await userEvent.click(within(row).getByRole("button", { name: "Use newest reading" }));
+    expect(api.attachNewestReading).toHaveBeenCalledWith("L-1");
+    expect(await screen.findByText("Newest stamped reading attached")).toBeInTheDocument();
     const updated = (await screen.findByText("Soil moisture")).closest("li")!;
-    expect(await within(updated).findByText(`Data file fingerprint (SHA3-256): ${FP}`)).toBeInTheDocument();
+    expect(await within(updated).findByText(`Data file: stamped reading of ${new Date(READING_AT).toLocaleString()}`)).toBeInTheDocument();
+    expect(within(updated).getByText(`Data file fingerprint (SHA3-256): ${FP}`)).toBeInTheDocument();
     const stream = screen.getByText("Live climate").closest("li")!;
     expect(within(stream).queryByText(/data file/i)).not.toBeInTheDocument();
+    expect(within(stream).queryByRole("button", { name: "Use newest reading" })).not.toBeInTheDocument();
+  });
+
+  it("says why no reading could be attached", async () => {
+    api.getPublisherListings.mockResolvedValue([draft]);
+    api.attachNewestReading.mockRejectedValue(new Error("This source has no Integritas-stamped reading yet. Publish once its first stamp is confirmed."));
+    renderListings();
+    const row = (await screen.findByText("Soil moisture")).closest("li")!;
+    await userEvent.click(within(row).getByRole("button", { name: "Use newest reading" }));
+    expect(await screen.findByText("Could not attach a reading")).toBeInTheDocument();
+    expect(screen.getByText(/no Integritas-stamped reading yet/)).toBeInTheDocument();
   });
 
   it("still shows the listings when the data files cannot be read", async () => {
@@ -177,12 +194,12 @@ describe("listing data files", () => {
     expect(within(row).getByText("Data file: could not be read.")).toBeInTheDocument();
   });
 
-  it("a viewer sees the data file but cannot upload", async () => {
+  it("a viewer sees the data file but cannot attach another", async () => {
     api.getPublisherListings.mockResolvedValue([draft]);
-    api.getListingFiles.mockResolvedValue({ "L-1": { file: `L-1-${FP}.json`, fingerprint: FP, size: 8, uploadedAt: "2026-12-04T10:00:00Z" } });
+    api.getListingFiles.mockResolvedValue({ "L-1": attached });
     renderListings("viewer");
     expect(await screen.findByText(`Data file fingerprint (SHA3-256): ${FP}`)).toBeInTheDocument();
-    expect(screen.queryByLabelText("Upload data file for Soil moisture")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Use newest reading" })).not.toBeInTheDocument();
   });
 });
 

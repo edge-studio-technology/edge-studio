@@ -140,14 +140,13 @@ export function priceText(listing: Pick<Listing, "price" | "type">) {
 export const getMarketplaceStatus = () => getJson<MarketplaceStatus>("/api/marketplace/status");
 export const getPublisherSources = () => getJson<PublisherSource[]>("/api/marketplace/publisher/sources");
 export const getPublisherListings = () => getJson<Listing[]>("/api/marketplace/publisher/listings");
-/** A file listing's data file, kept by Edge Studio and served by its publisher (ADR 0046). */
-export type ListingFile = { file: string; fingerprint: string; size: number; uploadedAt: string };
+/** A file listing's data file, kept by Edge Studio and served by its publisher (ADR 0046): the stamped reading it is
+ * (A20), or uploadedAt for a file uploaded by hand before A20. */
+export type ListingFile = { file: string; fingerprint: string; size: number; attachedAt?: string; uploadedAt?: string; readingAt?: string; proofUid?: string | null };
 export const getListingFiles = () => getJson<Record<string, ListingFile>>("/api/marketplace/publisher/listing-files");
-export function uploadListingFile(listingId: string, file: File) {
-  const form = new FormData();
-  form.append("file", file);
-  return postForm<{ listingId: string } & ListingFile>(`/api/marketplace/publisher/listings/${encodeURIComponent(listingId)}/file`, form);
-}
+/** A20: attaches the newest reading of the listing's source confirmed on chain as its data file. */
+export const attachNewestReading = (listingId: string) =>
+  postJson<{ listingId: string } & ListingFile>(`/api/marketplace/publisher/listings/${encodeURIComponent(listingId)}/file`);
 export const createListing = (draft: ListingDraft) => postJson<Listing>("/api/marketplace/publisher/listings", listingPayload(draft));
 /** A change to a listing on sale that makes a new version needs the rights declaration accepted again (X-05). */
 export const updateListing = (id: string, draft: ListingDraft, acceptDeclaration?: number) =>

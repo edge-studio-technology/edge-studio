@@ -10,6 +10,7 @@ import { ErrorText } from "../../components/ui/ErrorText";
 import type { ApiError } from "../../lib/api";
 import {
   CATEGORIES,
+  attachNewestReading,
   createListing,
   draftFromListing,
   FORMATS,
@@ -71,7 +72,11 @@ export function ListingWizard({
     setError(null);
     try {
       if (listing) await updateListing(listing.id, draft, accepted && declaration ? declaration.version : undefined);
-      else await createListing(draft);
+      else {
+        const created = await createListing(draft);
+        // A20: a file draft gets its data file at once; if none can be attached yet, publishing tries again and says why.
+        if (draft.type === "file") await attachNewestReading(created.id).catch(() => undefined);
+      }
       onCreated();
     } catch (failure) {
       const apiError = failure as ApiError;

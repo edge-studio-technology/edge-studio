@@ -221,3 +221,27 @@ describe("deleteProofRecords", () => {
     assert.notEqual(repo.getProofRecord(c.id), undefined);
   });
 });
+
+describe("listNewestReadyProofsForDataSource", () => {
+  it("lists one source's ready proofs newest first, up to the limit, without pending ones or another source's", async () => {
+    const reads = await import("../../../src/features/data-reads/dataReads.repository.js");
+    const { createDataSource } = await import("../../../src/features/data-sources/dataSources.repository.js");
+    const own = (createDataSource({ name: "Own", type: "webhook", config: {} }) as { id: string }).id;
+    const other = (createDataSource({ name: "Other", type: "webhook", config: {} }) as { id: string }).id;
+    const stamp = (sourceId: string, proofUid: string, status: string, at: string) => {
+      const read = reads.createDataSourceRead({ dataSourceId: sourceId, sourceName: "s", sourceUrl: "u", triggerType: "manual", status: "success", hash: proofUid });
+      const proof = createRecord({ proofUid, proofStatus: status, hash: proofUid });
+      reads.linkDataSourceReadProof(read.id, proof.id);
+      db.prepare("UPDATE integritas_proofs SET created_at = ? WHERE id = ?").run(at, proof.id);
+    };
+    stamp(own, "old", "ready", "2026-12-08T10:00:00.000Z");
+    stamp(own, "new", "ready", "2026-12-08T12:00:00.000Z");
+    stamp(own, "middle", "ready", "2026-12-08T11:00:00.000Z");
+    stamp(own, "pending", "pending", "2026-12-08T13:00:00.000Z");
+    stamp(other, "elsewhere", "ready", "2026-12-08T14:00:00.000Z");
+
+    assert.deepEqual(repo.listNewestReadyProofsForDataSource(own, 10).map((p) => p.proof_uid), ["new", "middle", "old"]);
+    assert.deepEqual(repo.listNewestReadyProofsForDataSource(own, 2).map((p) => p.proof_uid), ["new", "middle"]);
+    assert.deepEqual(repo.listNewestReadyProofsForDataSource("none", 10), []);
+  });
+});

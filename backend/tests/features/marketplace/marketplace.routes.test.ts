@@ -533,69 +533,103 @@ describe("stream feed review (2026-11-19)", () => {
   });
 });
 
-// ADR 0046 step 6: a file listing's data file is uploaded in Edge Studio, kept beside Edge Studio's data and served
-// by the publisher that ships with it, so nobody copies files or writes the publisher's file list by hand.
-describe("ADR 0046 listing data files", () => {
-  const LISTINGS = [
-    { id: "L-FILE", type: "file", sourceId: "SRC-1", state: "published" },
-    { id: "L-STREAM", type: "stream", sourceId: "SRC-1", state: "published" },
-  ];
+// ADR 0046 step 6, A20: a file listing's data file is the newest Integritas-stamped reading of its source, attached by
+// Edge Studio itself and served by the publisher that ships with it, so a buyer can verify what they get.
+describe("ADR 0046 A20 listing data files", () => {
+  let sourceId: string;
+  let listings: { id: string; type: string; sourceId: string; state: string }[];
   const sha3 = (text: string) => crypto.createHash("sha3-256").update(text).digest("hex") as string;
-  beforeEach(() => {
-    fetchMock.mockImplementation(async (url: string) => (url.includes("/api/publisher/listings") ? reply(200, LISTINGS) : reply(404)));
+  const pretty = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
+  // A reading of the source and its proof: ready = confirmed on chain. at orders them (the newest wins).
+  async function stamp(preview: unknown, at: string, status = "ready", hash = sha3(pretty(preview))) {
+    const reads = await import("../../../src/features/data-reads/dataReads.repository.js");
+    const proofs = await import("../../../src/features/integritas/integritas.repository.js");
+    const { db } = await import("../../../src/db/database.js");
+    const read = reads.createDataSourceRead({ dataSourceId: sourceId, sourceName: "Greenhouse", sourceUrl: "sensor://greenhouse", triggerType: "schedule", status: "success", hash, preview });
+    const proof = proofs.createProofRecord({ hash, proofUid: `0xUID-${at}`, proofStatus: status });
+    reads.linkDataSourceReadProof(read.id, proof.id);
+    db.prepare("UPDATE integritas_proofs SET created_at = ? WHERE id = ?").run(at, proof.id);
+    return proof;
+  }
+  const attach = (id: string) => request(server).post(`/api/marketplace/publisher/listings/${id}/file`);
+  beforeEach(async () => {
+    const { createDataSource } = await import("../../../src/features/data-sources/dataSources.repository.js");
+    sourceId = (createDataSource({ name: "Greenhouse", type: "webhook", config: {} }) as { id: string }).id;
+    listings = [
+      { id: "L-FILE", type: "file", sourceId, state: "draft" },
+      { id: "L-STREAM", type: "stream", sourceId, state: "published" },
+    ];
+    fetchMock.mockImplementation(async (url: string) => (url.includes("/api/publisher/listings") ? reply(200, listings) : reply(404)));
   });
   afterEach(async () => {
     const service = await import("../../../src/features/marketplace/marketplace.service.js");
     fs.rmSync(service.listingFilesFolder(), { recursive: true, force: true });
   });
-  const upload = (id: string, body: string, name = "readings.json") =>
-    request(server).post(`/api/marketplace/publisher/listings/${id}/file`).attach("file", Buffer.from(body), name);
 
-  it("keeps the uploaded file under its fingerprint, lists it, and replaces it on a new upload", async () => {
-    const first = await upload("L-FILE", '{"t":1}\n');
+  it("attaches the newest reading confirmed on chain, byte for byte as stamped, and replaces it on the next attach", async () => {
+    await stamp({ t: 1 }, "2026-12-08T10:00:00.000Z");
+    await stamp({ t: 2 }, "2026-12-08T11:00:00.000Z");
+    await stamp({ t: 3 }, "2026-12-08T12:00:00.000Z", "pending"); // not on chain yet: never attached
+    const first = await attach("L-FILE");
     assert.equal(first.status, 201);
-    assert.deepEqual({ ...first.body, uploadedAt: undefined }, { listingId: "L-FILE", file: `L-FILE-${sha3('{"t":1}\n')}.json`, fingerprint: sha3('{"t":1}\n'), size: 8, uploadedAt: undefined });
+    assert.deepEqual(
+      { ...first.body, attachedAt: undefined },
+      { listingId: "L-FILE", file: `L-FILE-${sha3(pretty({ t: 2 }))}.json`, fingerprint: sha3(pretty({ t: 2 })), size: pretty({ t: 2 }).length, readingAt: "2026-12-08T11:00:00.000Z", proofUid: "0xUID-2026-12-08T11:00:00.000Z", attachedAt: undefined },
+    );
     const service = await import("../../../src/features/marketplace/marketplace.service.js");
     const stored = path.join(service.listingFilesFolder(), first.body.file);
-    assert.equal(fs.readFileSync(stored, "utf8"), '{"t":1}\n');
-    const listed = await request(server).get("/api/marketplace/publisher/listing-files");
-    assert.equal(listed.body["L-FILE"].fingerprint, sha3('{"t":1}\n'));
+    assert.equal(fs.readFileSync(stored, "utf8"), pretty({ t: 2 }));
+    assert.equal((await request(server).get("/api/marketplace/publisher/listing-files")).body["L-FILE"].fingerprint, sha3(pretty({ t: 2 })));
 
-    const second = await upload("L-FILE", '{"t":2}\n');
-    assert.equal(second.status, 201);
+    await stamp({ t: 4 }, "2026-12-08T13:00:00.000Z");
+    const second = await attach("L-FILE");
+    assert.equal(second.body.fingerprint, sha3(pretty({ t: 4 })));
     assert.equal(fs.existsSync(stored), false); // the replaced file is gone
-    assert.equal((await request(server).get("/api/marketplace/publisher/listing-files")).body["L-FILE"].fingerprint, sha3('{"t":2}\n'));
   });
 
-  it("refuses a stream listing, a listing of another installation, a missing file and a non-admin", async () => {
-    assert.equal((await upload("L-STREAM", "x")).status, 422);
-    assert.equal((await upload("L-OTHER", "x")).status, 404);
-    assert.equal((await request(server).post("/api/marketplace/publisher/listings/L-FILE/file")).status, 400);
-    assert.equal((await upload("L-FILE", "x").set("x-test-role", "viewer")).status, 403);
+  it("skips a reading whose rebuilt bytes do not match its stamped hash", async () => {
+    await stamp({ t: 1 }, "2026-12-08T10:00:00.000Z");
+    await stamp({ t: 2 }, "2026-12-08T11:00:00.000Z", "ready", "f".repeat(64)); // the stored reading no longer matches
+    assert.equal((await attach("L-FILE")).body.fingerprint, sha3(pretty({ t: 1 })));
+  });
+
+  it("refuses a source without a stamped reading, a stream listing, a listing of another installation and a non-admin", async () => {
+    const none = await attach("L-FILE");
+    assert.equal(none.status, 422);
+    assert.equal(none.body.errorCode, "marketplace_no_stamped_reading");
+    await stamp({ t: 1 }, "2026-12-08T10:00:00.000Z");
+    assert.equal((await attach("L-STREAM")).status, 422);
+    assert.equal((await attach("L-OTHER")).status, 404);
+    assert.equal((await attach("L-FILE").set("x-test-role", "viewer")).status, 403);
+    fetchMock.mockRejectedValue(new TypeError("fetch failed"));
+    assert.equal((await attach("L-FILE")).status, 503);
   });
 
   it("gives the publisher the file of a live file listing, at its path inside the publisher", async () => {
     const service = await import("../../../src/features/marketplace/marketplace.service.js");
-    const sent = (await upload("L-FILE", '{"t":3}\n').expect(201)).body;
-    fetchMock.mockImplementation(async (url: string) =>
-      url.includes("/api/publisher/listings") ? reply(200, LISTINGS) : url.endsWith("/relay-credential") ? reply(404) : reply(404),
-    );
+    await stamp({ t: 3 }, "2026-12-08T10:00:00.000Z");
+    const sent = (await attach("L-FILE").expect(201)).body;
+    listings[0].state = "published";
+    fetchMock.mockImplementation(async (url: string) => (url.includes("/api/publisher/listings") ? reply(200, listings) : reply(404)));
     service.resetPublisherCredentialForTests();
     const config = await service.getPublisherConfig();
     assert.deepEqual(config.files, { "L-FILE": { path: `/listing-files/${sent.file}`, fingerprint: sent.fingerprint } });
   });
-  it("A19 refuses to publish a file listing until its data file is uploaded, and checks nothing else", async () => {
+
+  it("A20 publishing a file listing without a data file attaches the newest stamped reading first, and refuses only when there is none", async () => {
     const publish = (id: string) => request(server).post(`/api/marketplace/publisher/listings/${id}/transitions`).send({ to: "published", acceptDeclaration: 1 });
     const forwardedTransitions = () => fetchMock.mock.calls.filter(([url]) => String(url).endsWith("/transitions")).length;
+    fetchMock.mockImplementation(async (url: string) => (url.endsWith("/transitions") ? reply(200, { id: "L-FILE" }) : url.includes("/api/publisher/listings") ? reply(200, listings) : reply(404)));
 
     const refused = await publish("L-FILE");
     assert.equal(refused.status, 422);
     assert.equal(refused.body.errorCode, "data_file_required");
+    assert.match(refused.body.error, /no Integritas-stamped reading yet/);
     assert.equal(forwardedTransitions(), 0);
 
-    await upload("L-FILE", '{"t":4}\n').expect(201);
-    fetchMock.mockImplementation(async (url: string) => (url.endsWith("/transitions") ? reply(200, { id: "L-FILE" }) : url.includes("/api/publisher/listings") ? reply(200, LISTINGS) : reply(404)));
+    await stamp({ t: 4 }, "2026-12-08T10:00:00.000Z");
     assert.equal((await publish("L-FILE")).status, 200);
+    assert.equal((await request(server).get("/api/marketplace/publisher/listing-files")).body["L-FILE"].fingerprint, sha3(pretty({ t: 4 })));
     assert.equal((await publish("L-STREAM")).status, 200); // a stream has no data file
     assert.equal(forwardedTransitions(), 2);
     // Pausing or unpublishing a file listing needs no file.
@@ -610,9 +644,10 @@ describe("ADR 0046 listing data files", () => {
   });
 
   it("A19 heartbeats list the file listings whose data file is kept here, and drop one whose file went missing", async () => {
-    const sent = (await upload("L-FILE", '{"t":5}\n').expect(201)).body;
+    await stamp({ t: 5 }, "2026-12-08T10:00:00.000Z");
+    const sent = (await attach("L-FILE").expect(201)).body;
     fetchMock.mockResolvedValue(reply(200, { ok: true }));
-    const beat = () => request(server).post("/api/marketplace/delivery/sources/SRC-1/heartbeat").set("Authorization", `Bearer ${SECRET}`).send({});
+    const beat = () => request(server).post(`/api/marketplace/delivery/sources/${sourceId}/heartbeat`).set("Authorization", `Bearer ${SECRET}`).send({});
     await beat().expect(200);
     assert.deepEqual(lastCall().body, { files: ["L-FILE"] });
 
