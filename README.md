@@ -592,9 +592,13 @@ The CLI does not send session cookies in V1. Operational CLI commands that call 
 
 ## Data Marketplace
 
-**Marketplace** in the sidebar connects this installation to the Edge Studio Data Marketplace, a separate service where data from Integritas-verified devices is sold. It is off until configured.
+**Marketplace** in the sidebar connects this installation to the Edge Studio Data Marketplace, a separate service where data from Integritas-verified devices is sold. It is off until connected.
 
-1. Ask the marketplace operator for this installation's key (`esk_...`). Set it with the marketplace address in `.env`:
+**Connect in the app (ADR 0049).** Ask the marketplace operator for this installation's key (`esk_...`). Open **Marketplace**, check the address (`https://market.edgestudio.technology` by default), paste the key and choose **Connect**. The marketplace checks the key before Edge Studio saves it, encrypted with `APP_SECRET`; it is never shown again. The page then shows the seller this installation publishes as, once the marketplace has named it, and **Disconnect**. The marketplace publisher picks up the connection within a minute; nothing needs a restart.
+
+**Or set it in the environment** (headless installs). The environment wins over a connection made in the app, which the page then shows read-only:
+
+1. Set the key with the marketplace address in `.env`:
 
    ```env
    MARKETPLACE_URL=https://marketplace.example
@@ -608,7 +612,7 @@ The CLI does not send session cookies in V1. Operational CLI commands that call 
    with publicly trusted HTTPS; never copy a CA private key into Edge Studio.
 
 2. Recreate the backend container (`docker compose up -d backend`) so it reads the new values. A reinstall keeps them. `MARKETPLACE_URL` must be `https`; plain `http` is accepted only for `localhost`/`127.0.0.1` during development.
-3. Open **Marketplace**. The page says whether the marketplace is configured and where it points.
+3. Open **Marketplace**. The page says where it is connected.
 
 The page has two tabs:
 
@@ -621,7 +625,7 @@ If the marketplace cannot be reached, the page shows "Marketplace service unavai
 
 **Roles.** Edge Studio has one local role, `admin`, which acts on the marketplace as the installation's `owner` (may create and publish listings). The marketplace's read-only `viewer` role is supported by the page, but no Edge Studio role maps to it yet, and the marketplace's delegated `publisher` role is not used.
 
-**Marketplace publisher.** The publisher (delivery service) serves buyers your files, streams and accepted quest deliveries. It ships with Edge Studio as the `publisher` service (Compose profile `marketplace`, an image pinned by digest; ADR 0046): the installer enables it when `MARKETPLACE_URL` and `MARKETPLACE_INSTALLATION_KEY` are set, and generates `MARKETPLACE_DELIVERY_SECRET`. It shares the backend's network, reads its configuration from `GET /api/marketplace/delivery/publisher-config` (files, streams, sources, and the relay credential the marketplace issues to this installation) every minute, and reports to the marketplace through Edge Studio, because only Edge Studio holds the installation key. It sees only `DATA_DIR/marketplace-files`, `DATA_DIR/marketplace-deliveries` and `DATA_DIR/marketplace-trust` (a private marketplace CA copied there by the installer), read-only. Buyers reach it through the marketplace relay. See [Backend API](#backend-api) for its endpoints.
+**Marketplace publisher.** The publisher (delivery service) serves buyers your files, streams and accepted quest deliveries. It ships with Edge Studio as the `publisher` service (Compose profile `marketplace`, an image pinned by digest; ADR 0046): the installer always enables it and generates `MARKETPLACE_DELIVERY_SECRET`; it waits idle until Edge Studio is connected (ADR 0049). It shares the backend's network, reads its configuration from `GET /api/marketplace/delivery/publisher-config` (files, streams, sources, and the relay credential the marketplace issues to this installation) every minute, and reports to the marketplace through Edge Studio, because only Edge Studio holds the installation key. It sees only `DATA_DIR/marketplace-files`, `DATA_DIR/marketplace-deliveries` and `DATA_DIR/marketplace-trust` (a private marketplace CA copied there by the installer), read-only. Buyers reach it through the marketplace relay. See [Backend API](#backend-api) for its endpoints.
 
 ## CLI
 
@@ -956,7 +960,7 @@ GET   /api/marketplace/catalogue?q=&category=&type=
 GET   /api/marketplace/catalogue/:id
 ```
 
-`GET /api/marketplace/status` returns `{ configured, url, role }`; it never returns the installation key or delivery secret. The other routes call the marketplace route of the same name with the installation key, the signed-in user's ID and the mapped role (`admin` → `owner`). A transition forwards only `{ to }`. When the marketplace is not configured the backend answers `503` with `errorCode: "marketplace_not_configured"`; when it cannot be reached or answers 5xx, `503` with `errorCode: "marketplace_unavailable"`. Marketplace `401/403/404/409/422` answers pass through with their status, a readable `error`, `field` when the marketplace named one, and `errorCode: "marketplace_<marketplace error>"`.
+`GET /api/marketplace/status` returns `{ configured, url, role, source, sellerId }` (`source`: `env`, `app` or `none`); it never returns the installation key or delivery secret. `PUT /api/marketplace/connection` with `{ url, key }` (admin) checks the key with the marketplace and saves it: `422 marketplace_key_refused` when the marketplace refuses it, `503` when it cannot be reached, `409` when the environment sets the key. `DELETE /api/marketplace/connection` (admin) disconnects. The other routes call the marketplace route of the same name with the installation key, the signed-in user's ID and the mapped role (`admin` → `owner`). A transition forwards only `{ to }`. When the marketplace is not configured the backend answers `503` with `errorCode: "marketplace_not_configured"`; when it cannot be reached or answers 5xx, `503` with `errorCode: "marketplace_unavailable"`. Marketplace `401/403/404/409/422` answers pass through with their status, a readable `error`, `field` when the marketplace named one, and `errorCode: "marketplace_<marketplace error>"`.
 
 Data Marketplace delivery service (no session; `Authorization: Bearer <MARKETPLACE_DELIVERY_SECRET>`):
 

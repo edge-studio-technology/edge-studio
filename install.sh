@@ -735,13 +735,11 @@ ensure_sensor_helper_token() {
   SENSOR_HELPER_TOKEN="$(openssl rand -hex 32)"
 }
 
-# ADR 0046: the marketplace publisher ships with Edge Studio (Compose profile "marketplace").
-marketplace_publisher_enabled() {
-  [ -n "$MARKETPLACE_URL" ] && [ -n "$MARKETPLACE_INSTALLATION_KEY" ]
-}
-
+# ADR 0046: the marketplace publisher ships with Edge Studio (Compose profile "marketplace"). ADR 0049: it always runs,
+# idle until Edge Studio is connected to a marketplace, in the app or with MARKETPLACE_URL and
+# MARKETPLACE_INSTALLATION_KEY here.
 ensure_marketplace_delivery_secret() {
-  if ! marketplace_publisher_enabled || [ -n "$MARKETPLACE_DELIVERY_SECRET" ]; then
+  if [ -n "$MARKETPLACE_DELIVERY_SECRET" ]; then
     return
   fi
 
@@ -754,7 +752,6 @@ ensure_marketplace_delivery_secret() {
 # Every folder the publisher mounts is created here, owned by the backend's user: a mount source Docker has to create
 # itself is owned by root, and the backend could then not store data files there.
 prepare_marketplace_trust() {
-  marketplace_publisher_enabled || return 0
   local folder
   for folder in marketplace-files marketplace-deliveries; do
     mkdir -p "$(resolved_data_dir)/$folder"
@@ -1143,7 +1140,7 @@ write_env_file() {
   local compose_profiles=()
   [ "$enable_mqtt_broker_runtime" = "true" ] && compose_profiles+=(mqtt)
   is_truthy "$DEV_MODE" || compose_profiles+=(update-agent)
-  marketplace_publisher_enabled && compose_profiles+=(marketplace)
+  compose_profiles+=(marketplace)
   local compose_profiles_joined
   compose_profiles_joined="$(IFS=,; echo "${compose_profiles[*]:-}")"
 

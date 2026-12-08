@@ -80,7 +80,7 @@ Impact: Listing tampering, misleading live status, or buyers sent to an attacker
 
 Controls (V1):
 
-- Both values are `.env` deployment configuration read only by the backend; neither is returned to the browser or written to logs.
+- The installation key is `.env` deployment configuration, or connected in the app by an admin (ADR 0049): the marketplace checks it first, and the backend stores it in the `settings` table encrypted with `APP_SECRET` (AES-256-GCM). The delivery secret is `.env` only. Neither is returned to the browser or written to logs.
 - Marketplace calls use a fixed route allowlist; payout-wallet changes are not exposed. Listing mutations require an admin session.
 - The delivery relay compares the secret in constant time and refuses every call while it is unset. The delivery service never holds the installation key.
 - The operator can rotate or revoke the installation key on the marketplace.

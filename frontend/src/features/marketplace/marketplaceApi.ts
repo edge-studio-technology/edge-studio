@@ -1,9 +1,10 @@
-import { getJson, patchJson, postForm, postJson, putJson } from "../../lib/api";
+import { deleteJson, getJson, patchJson, postForm, postJson, putJson } from "../../lib/api";
 
 // The browser only talks to Edge Studio's backend; the backend holds the marketplace installation key.
 
 export type MarketplaceRole = "owner" | "publisher" | "viewer";
-export type MarketplaceStatus = { configured: boolean; url: string | null; role: MarketplaceRole };
+// source: "env" = set by the installation's environment (read-only here), "app" = connected in the app (ADR 0049).
+export type MarketplaceStatus = { configured: boolean; url: string | null; role: MarketplaceRole; source?: "env" | "app" | "none"; sellerId?: string | null };
 export type PublisherSource = { id: string; name: string; attestations: number; selectable: boolean; reason?: string };
 export type ListingType = "file" | "stream";
 export type ListingState = "draft" | "published" | "paused" | "unpublished" | "suspended";
@@ -138,6 +139,9 @@ export function priceText(listing: Pick<Listing, "price" | "type">) {
 }
 
 export const getMarketplaceStatus = () => getJson<MarketplaceStatus>("/api/marketplace/status");
+/** The marketplace checks the key before Edge Studio saves it; the key is never sent back. */
+export const connectMarketplace = (url: string, key: string) => putJson<MarketplaceStatus>("/api/marketplace/connection", { url, key });
+export const disconnectMarketplace = () => deleteJson<MarketplaceStatus>("/api/marketplace/connection");
 export const getPublisherSources = () => getJson<PublisherSource[]>("/api/marketplace/publisher/sources");
 export const getPublisherListings = () => getJson<Listing[]>("/api/marketplace/publisher/listings");
 /** A file listing's data file, kept by Edge Studio and served by its publisher (ADR 0046): the stamped reading it is

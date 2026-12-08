@@ -319,6 +319,7 @@ describe("ADR 0046 publisher configuration", () => {
       sources: [streamSource.id], // an output target is not data
       streams: { "L-STREAM": streamSource.id, "L-PAUSED": streamSource.id },
       files: {},
+      marketplaceUrl: "https://market.example",
     });
     const asked = calls().find((c) => c.url.endsWith("/api/integration/relay-credential"))!;
     assert.equal(asked.headers["X-Edge-Studio-Role"], "owner");

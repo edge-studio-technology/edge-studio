@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
-import { Store } from "lucide-react";
 import { Page } from "../components/patterns/Page";
 import { Card } from "../components/ui/Card";
 import { TabList } from "../components/ui/TabList";
-import { EmptyContentState } from "../components/patterns/EmptyContentState";
 import { ErrorContentState } from "../components/patterns/ErrorContentState";
 import { LoadingState } from "../components/patterns/LoadingState";
 import { describeLoadFailure } from "../lib/errors";
 import { MarketplaceCatalogue } from "../features/marketplace/MarketplaceCatalogue";
+import { MarketplaceConnection } from "../features/marketplace/MarketplaceConnection";
 import { PublisherEarnings } from "../features/marketplace/PublisherEarnings";
 import { PublisherListings } from "../features/marketplace/PublisherListings";
 import { PublisherQuests } from "../features/marketplace/PublisherQuests";
@@ -45,13 +44,10 @@ export function MarketplacePage() {
       ) : !status ? (
         <LoadingState />
       ) : !status.configured || !status.url ? (
-        <EmptyContentState
-          icon={Store}
-          title="Marketplace not configured"
-          description="Set MARKETPLACE_URL and the installation key from the marketplace operator (MARKETPLACE_INSTALLATION_KEY) in this installation's .env, then restart Edge Studio."
-        />
+        <MarketplaceConnection status={status} onChange={setStatus} />
       ) : (
         <Card className="gap-detail-close flex w-full flex-col">
+          <MarketplaceConnection status={status} onChange={setStatus} />
           <TabList
             label="Marketplace views"
             value={tab}

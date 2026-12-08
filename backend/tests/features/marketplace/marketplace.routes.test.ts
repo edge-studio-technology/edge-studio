@@ -66,12 +66,109 @@ function lastCall() {
 describe("status", () => {
   it("says whether the marketplace is configured and the mapped role, never the key or secret", async () => {
     const response = await request(server).get("/api/marketplace/status");
-    assert.deepEqual(response.body, { configured: true, url: "https://market.example", role: "owner" });
+    assert.deepEqual(response.body, { configured: true, url: "https://market.example", role: "owner", source: "env", sellerId: null });
     assert.equal(JSON.stringify(response.body).includes(KEY), false);
     assert.equal(JSON.stringify(response.body).includes(SECRET), false);
 
     env.marketplaceInstallationKey = "";
-    assert.deepEqual((await request(server).get("/api/marketplace/status")).body, { configured: false, url: null, role: "owner" });
+    assert.deepEqual((await request(server).get("/api/marketplace/status")).body, { configured: false, url: null, role: "owner", source: "none", sellerId: null });
+  });
+});
+
+// Connecting Edge Studio to the marketplace from the app: the admin pastes the installation key; the marketplace
+// confirms it before anything is saved. An installation whose environment sets the key keeps it (read-only here).
+describe("connect to the marketplace in the app", () => {
+  const APP_KEY = "esk_pasted-in-the-app-0123456789";
+  const connect = (body: unknown) => request(server).put("/api/marketplace/connection").send(body as object);
+  const status = async () => (await request(server).get("/api/marketplace/status")).body;
+  beforeEach(() => {
+    env.marketplaceUrl = "";
+    env.marketplaceInstallationKey = "";
+  });
+  afterEach(async () => {
+    (await import("../../../src/features/marketplace/marketplaceConnection.service.js")).clearMarketplaceConnection();
+    (await import("../../../src/features/marketplace/marketplace.service.js")).resetPublisherCredentialForTests();
+  });
+
+  it("checks the key with the marketplace, saves it, and uses it from then on without ever returning it", async () => {
+    fetchMock.mockResolvedValue(reply(200, []));
+    const response = await connect({ url: "https://market.example/", key: ` ${APP_KEY} ` });
+    assert.equal(response.status, 200);
+    assert.deepEqual(response.body, { configured: true, url: "https://market.example", role: "owner", source: "app", sellerId: null });
+    assert.equal(JSON.stringify(response.body).includes(APP_KEY), false);
+    const checked = lastCall();
+    assert.match(checked.url, /^https:\/\/market\.example\/api\/publisher\/listings/);
+    assert.equal(checked.headers.Authorization, `Bearer ${APP_KEY}`);
+    await request(server).get("/api/marketplace/publisher/listings").expect(200);
+    assert.equal(lastCall().headers.Authorization, `Bearer ${APP_KEY}`);
+  });
+
+  it("saves nothing when the marketplace refuses the key or cannot be reached", async () => {
+    fetchMock.mockResolvedValue(reply(401, { error: "unauthenticated" }));
+    const refused = await connect({ url: "https://market.example", key: APP_KEY });
+    assert.equal(refused.status, 422);
+    assert.equal(refused.body.errorCode, "marketplace_key_refused");
+    fetchMock.mockRejectedValue(new TypeError("fetch failed"));
+    assert.equal((await connect({ url: "https://market.example", key: APP_KEY })).status, 503);
+    assert.equal((await status()).source, "none");
+  });
+
+  it("refuses a bad address or key, a non-admin, and a change to a key the installation sets", async () => {
+    fetchMock.mockResolvedValue(reply(200, []));
+    for (const body of [{ url: "http://market.example", key: APP_KEY }, { url: "nonsense", key: APP_KEY }, { url: "https://market.example", key: "" }, { url: "https://market.example", key: "two words" }, { url: "https://market.example", key: "x".repeat(513) }, {}]) {
+      assert.equal((await connect(body)).status, 400, JSON.stringify(body).slice(0, 60));
+    }
+    assert.equal((await connect({ url: "https://market.example", key: APP_KEY }).set("x-test-role", "viewer")).status, 403);
+    assert.equal((await request(server).delete("/api/marketplace/connection").set("x-test-role", "viewer")).status, 403);
+    assert.equal(fetchMock.mock.calls.length, 0);
+    env.marketplaceUrl = "https://market.example";
+    env.marketplaceInstallationKey = KEY;
+    assert.equal((await connect({ url: "https://market.example", key: APP_KEY })).status, 409);
+    assert.equal((await request(server).delete("/api/marketplace/connection")).status, 409);
+  });
+
+  it("never keeps a relay credential that arrives after the key changed", async () => {
+    const service = await import("../../../src/features/marketplace/marketplace.service.js");
+    fetchMock.mockResolvedValue(reply(200, []));
+    await connect({ url: "https://market.example", key: APP_KEY }).expect(200);
+    let answerCredential: (value: unknown) => void = () => {};
+    fetchMock.mockImplementation(async (url: string) =>
+      url.endsWith("/api/integration/relay-credential")
+        ? new Promise((resolve) => (answerCredential = resolve))
+        : reply(200, []),
+    );
+    const pending = service.getPublisherConfig();
+    await vi.waitFor(() => assert.ok(fetchMock.mock.calls.some(([url]) => String(url).endsWith("/relay-credential"))));
+    await connect({ url: "https://market.example", key: "esk_another-seller-key" }).expect(200);
+    answerCredential(reply(201, { relayUrl: "https://relay.example", publisherId: "OldSeller", secret: "relay-secret-0123456789abcdef0123456789" }));
+    assert.equal((await pending).relay, null);
+    assert.equal(fs.existsSync(service.publisherCredentialFile()), false);
+    assert.equal((await status()).sellerId, null);
+  });
+
+  it("drops the relay credential of the previous key, names the seller once the publisher has one, and disconnects", async () => {
+    const service = await import("../../../src/features/marketplace/marketplace.service.js");
+    fs.mkdirSync(path.dirname(service.publisherCredentialFile()), { recursive: true });
+    fs.writeFileSync(service.publisherCredentialFile(), "{}\n");
+    fetchMock.mockImplementation(async (url: string) =>
+      url.endsWith("/api/integration/relay-credential")
+        ? reply(201, { relayUrl: "https://relay.example", publisherId: "PrimeData", secret: "relay-secret-0123456789abcdef0123456789" })
+        : reply(200, []),
+    );
+    await connect({ url: "https://market.example", key: APP_KEY }).expect(200);
+    assert.equal(fs.existsSync(service.publisherCredentialFile()), false);
+
+    const config = await request(server).get("/api/marketplace/delivery/publisher-config").set("Authorization", `Bearer ${SECRET}`).expect(200);
+    assert.equal(config.body.marketplaceUrl, "https://market.example");
+    assert.equal(config.body.relay.publisherId, "PrimeData");
+    assert.equal((await status()).sellerId, "PrimeData");
+
+    const gone = await request(server).delete("/api/marketplace/connection");
+    assert.equal(gone.status, 200);
+    assert.deepEqual(gone.body, { configured: false, url: null, role: "owner", source: "none", sellerId: null });
+    // The publisher keeps running, idle: nothing to serve and no marketplace, so every access check fails.
+    const idle = await request(server).get("/api/marketplace/delivery/publisher-config").set("Authorization", `Bearer ${SECRET}`);
+    assert.deepEqual([idle.status, idle.body], [200, { relay: null, sources: [], streams: {}, files: {}, marketplaceUrl: null }]);
   });
 });
 
@@ -218,7 +315,7 @@ describe("delivery service relay", () => {
     assert.equal((await request(server).get("/api/marketplace/delivery/publisher-config")).status, 401);
     const ok = await request(server).get("/api/marketplace/delivery/publisher-config").set("Authorization", auth);
     assert.equal(ok.status, 200);
-    assert.deepEqual(Object.keys(ok.body).sort(), ["files", "relay", "sources", "streams"]);
+    assert.deepEqual(Object.keys(ok.body).sort(), ["files", "marketplaceUrl", "relay", "sources", "streams"]);
     fetchMock.mockResolvedValue(reply(502, {}));
     assert.equal((await request(server).get("/api/marketplace/delivery/publisher-config").set("Authorization", auth)).status, 503);
     (await import("../../../src/features/marketplace/marketplace.service.js")).resetPublisherCredentialForTests();

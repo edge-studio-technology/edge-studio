@@ -180,12 +180,12 @@ services:
     networks:
       - integritas
 
-  # ADR 0046: the marketplace publisher (delivery service) ships with Edge Studio. Enabled by the installer with the
-  # "marketplace" profile when the marketplace is configured. It shares the backend's network, so it reaches the
+  # ADR 0046: the marketplace publisher (delivery service) ships with Edge Studio. Always enabled by the installer with the
+  # "marketplace" profile; idle until Edge Studio is connected (ADR 0049). It shares the backend's network, so it reaches the
   # backend on 127.0.0.1:3000 and its own port stays private; buyers reach it through the marketplace relay. It reads
   # its files, streams and relay credential from the backend, and sees only these read-only folders.
   publisher:
-    image: ghcr.io/edge-studio-technology/edge-marketplace-publisher@sha256:eba09538cdd3e749cecfbf2bfcdcb18619068f2ceae70adff3a4d8a272094a0a
+    image: ghcr.io/edge-studio-technology/edge-marketplace-publisher@sha256:a32ab8f2d65fef6063548f84c340d4aa9ac9454a149bf5ec4fcc2926a5e248e5
     profiles:
       - marketplace
     network_mode: service:backend
@@ -227,8 +227,8 @@ services:
     networks:
       - integritas
 
-  # ADR 0046: the marketplace publisher (delivery service) ships with Edge Studio. Enabled by the installer with the
-  # "marketplace" profile when the marketplace is configured. It shares the backend's network, so it reaches the
+  # ADR 0046: the marketplace publisher (delivery service) ships with Edge Studio. Always enabled by the installer with the
+  # "marketplace" profile; idle until Edge Studio is connected (ADR 0049). It shares the backend's network, so it reaches the
   # backend on 127.0.0.1:3000 and its own port stays private; buyers reach it through the marketplace relay. It reads
   # its files, streams and relay credential from the backend, and sees only these read-only folders.
 networks:
