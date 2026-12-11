@@ -42,7 +42,9 @@ image (ADR 0046), and on the node's `keys`, `sign`, `verify` and `getaddress` RP
   Runtime data lives in the OS application data folder.
 - **Same sign-in.** The local admin PIN login and Integritas Connect work as on the Pi.
 - **Automation runs on desktop.** Pi hardware sources and blocks (GPIO, Raspberry Pi Camera, BME280/BME680, BH1750,
-  PIM576) are unavailable. The Webhook Receiver accepts calls only from the same machine.
+  PIM576) are unavailable: the backend reports the device types its platform supports with its capabilities and
+  refuses the others, and the Devices page offers only those types and hides Hardware support. The Webhook Receiver
+  accepts calls only from the same machine.
 - **Device System Data gains battery, GPU, temperature and network statistics** on both platforms. A field the OS
   does not provide is reported as unavailable. The data-source rule against stable identifiers (MAC addresses, Wi-Fi
   SSIDs, serial numbers) still applies.
@@ -102,3 +104,5 @@ image (ADR 0046), and on the node's `keys`, `sign`, `verify` and `getaddress` RP
   separator so Minima's RPC responses are valid HTTP.
 - 2026-12-11: The desktop publisher comes from the Pi's pinned image instead of a separate build from the delivery
   repository.
+- 2026-12-11: The device catalogue is chosen per platform; Device System Data adds CPU load, GPU, disk, battery and
+  network link readings from `systeminformation`.
