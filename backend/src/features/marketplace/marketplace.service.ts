@@ -290,14 +290,13 @@ export async function getPublisherConfig(): Promise<PublisherConfig> {
   const files = Object.fromEntries(
     listings
       .filter((l) => l.type === "file" && (l.state === "published" || l.state === "paused") && Object.hasOwn(kept, l.id))
-      .map((l) => [l.id, { path: `${PUBLISHER_LISTING_FILES_DIR}/${kept[l.id].file}`, fingerprint: kept[l.id].fingerprint }]),
+      .map((l) => [l.id, { path: path.join(env.publisherListingFilesDir, kept[l.id].file), fingerprint: kept[l.id].fingerprint }]),
   );
   return { relay, sources, streams, files, marketplaceUrl: marketplaceBaseUrl() };
 }
 
 // ---- ADR 0046 step 6, A20: a file listing's data file, attached by Edge Studio. Kept under DATA_DIR/marketplace-files
-// with an index the backend reads; the publisher shipped with Edge Studio mounts the folder read-only here:
-export const PUBLISHER_LISTING_FILES_DIR = "/listing-files";
+// with an index the backend reads; the publisher sees the folder at env.publisherListingFilesDir.
 const MAX_LISTING_FILE_BYTES = 100 * 1024 * 1024; // the publisher serves files up to 100 MB (TC-FR16-08)
 // readingAt and proofUid: the stamped reading it is (A20). A file uploaded by hand before A20 has uploadedAt instead.
 export type ListingFile = { file: string; fingerprint: string; size: number; attachedAt?: string; uploadedAt?: string; readingAt?: string; proofUid?: string | null };

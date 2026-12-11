@@ -9,8 +9,15 @@ export type MinimaRpcResult = {
   body: unknown;
 };
 
+// Minima checks its rpcpassword as HTTP Basic auth for the fixed user "minima".
+function minimaRpcRequestOptions(): RequestInit {
+  if (!env.minimaRpcPassword) return {};
+  const credentials = Buffer.from(`minima:${env.minimaRpcPassword}`).toString("base64");
+  return { headers: { Authorization: `Basic ${credentials}` } };
+}
+
 export async function fetchMinimaStatus(timeoutMs = 5000): Promise<MinimaRpcResult> {
-  const { response, body } = await fetchJsonWithTimeout(env.minimaStatusUrl, {}, timeoutMs);
+  const { response, body } = await fetchJsonWithTimeout(env.minimaStatusUrl, minimaRpcRequestOptions(), timeoutMs);
   return {
     ok: response.ok,
     status: response.status,
@@ -27,7 +34,7 @@ export async function runMinimaPathCommand(command: string, timeoutMs = 5000): P
   url.search = "";
 
   try {
-    const { response, body } = await fetchJsonWithTimeout(url.toString(), {}, timeoutMs);
+    const { response, body } = await fetchJsonWithTimeout(url.toString(), minimaRpcRequestOptions(), timeoutMs);
     return {
       ok: response.ok,
       status: response.status,

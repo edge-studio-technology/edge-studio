@@ -1,8 +1,8 @@
 import nodeCrypto from "node:crypto";
 import assert from "node:assert/strict";
-import { describe, it } from "vitest";
+import { afterEach, describe, it, vi } from "vitest";
 import { env } from "../../src/config/env.js";
-import { decryptSecret, encryptSecret, sha256Hex, sha3HashHex } from "../../src/shared/crypto.js";
+import { createSha3Hasher, decryptSecret, encryptSecret, sha256Hex, sha3HashHex } from "../../src/shared/crypto.js";
 
 describe("sha3HashHex", () => {
   it("matches node:crypto's sha3-256 digest for the same input", () => {
@@ -15,6 +15,59 @@ describe("sha3HashHex", () => {
 
   it("produces different digests for different input", () => {
     assert.notEqual(sha3HashHex("a"), sha3HashHex("b"));
+  });
+});
+
+// FIPS 202 SHA3-256 test vector for "abc".
+const SHA3_256_ABC = "3a985da74fe225b2045c172d6bd390bd855f086e3e9d525b46bfe24511431532";
+
+describe("SHA3-256 without native support (Electron's BoringSSL)", () => {
+  afterEach(() => {
+    vi.doUnmock("node:crypto");
+    vi.resetModules();
+  });
+
+  async function loadCryptoWithoutNativeSha3() {
+    vi.resetModules();
+    vi.doMock("node:crypto", async (importOriginal) => {
+      const actual = await importOriginal<typeof import("node:crypto")>();
+      const withoutSha3 = {
+        ...actual,
+        getHashes: () => actual.getHashes().filter((name) => !name.startsWith("sha3")),
+        createHash: (algorithm: string, options?: nodeCrypto.HashOptions) => {
+          if (algorithm.startsWith("sha3")) throw new Error("Digest method not supported");
+          return actual.createHash(algorithm, options);
+        },
+      };
+      return { ...withoutSha3, default: withoutSha3 };
+    });
+    return import("../../src/shared/crypto.js");
+  }
+
+  it("hashes with the fallback and matches the native digest", async () => {
+    const fallback = await loadCryptoWithoutNativeSha3();
+
+    assert.equal(fallback.sha3HashHex("abc"), SHA3_256_ABC);
+    assert.equal(fallback.sha3HashHex(Buffer.from("hello")), sha3HashHex("hello"));
+  });
+
+  it("gives the same digest when input arrives in chunks", async () => {
+    const fallback = await loadCryptoWithoutNativeSha3();
+    const hasher = fallback.createSha3Hasher();
+    hasher.update(Buffer.from("a"));
+    hasher.update(Buffer.from("bc"));
+
+    assert.equal(hasher.digestHex(), SHA3_256_ABC);
+  });
+});
+
+describe("createSha3Hasher with native support", () => {
+  it("matches the FIPS 202 test vector", () => {
+    const hasher = createSha3Hasher();
+    hasher.update(Buffer.from("ab"));
+    hasher.update(Buffer.from("c"));
+
+    assert.equal(hasher.digestHex(), SHA3_256_ABC);
   });
 });
 
