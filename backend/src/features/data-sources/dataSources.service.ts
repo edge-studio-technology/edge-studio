@@ -7,6 +7,7 @@ import { fetchExternalJson, ResponseTooLargeError } from "../../shared/http.js";
 import { assertAllowedEgressUrl, EgressUrlError } from "../../shared/url-policy.js";
 import { errorMessage, parseStoredError } from "../../shared/structured-error.js";
 import type { DataSourceRecord } from "./dataSources.repository.js";
+import { readSystemHardware } from "./systemHardware.service.js";
 
 export type JsonApiConfig = {
   url: string;
@@ -299,11 +300,12 @@ export async function readJsonApiSource(config: JsonApiConfig) {
 
 export async function readDeviceSystemDataSource(config: DeviceSystemDataConfig) {
   const capturedAt = new Date().toISOString();
+  const hardware = config.includePerformance || config.includeNetwork ? await readSystemHardware() : null;
   const preview = {
     capturedAt,
     ...(config.includeSpecs ? { specs: systemSpecs() } : {}),
-    ...(config.includePerformance ? { performance: await systemPerformance() } : {}),
-    ...(config.includeNetwork ? { network: systemNetwork() } : {}),
+    ...(hardware && config.includePerformance ? { performance: await systemPerformance(hardware) } : {}),
+    ...(hardware && config.includeNetwork ? { network: systemNetwork(hardware) } : {}),
     ...(config.includeLocation ? { location: systemLocation() } : {})
   };
   const canonical = `${JSON.stringify(preview, null, 2)}\n`;
@@ -368,18 +370,26 @@ function systemSpecs() {
   };
 }
 
-async function systemPerformance() {
+type SystemHardware = Awaited<ReturnType<typeof readSystemHardware>>;
+
+async function systemPerformance(hardware: SystemHardware) {
   return {
     uptimeSeconds: os.uptime(),
-    loadAverage: os.loadavg(),
+    // Windows has no load average; Node reports zeros there.
+    loadAverage: os.platform() === "win32" ? null : os.loadavg(),
+    cpuLoadPercent: hardware.cpuLoadPercent,
     freeMemoryBytes: os.freemem(),
     totalMemoryBytes: os.totalmem(),
-    cpuTemperatureC: await readCpuTemperatureC()
+    cpuTemperatureC: (await readCpuTemperatureC()) ?? hardware.cpuTemperatureC,
+    gpus: hardware.gpus,
+    disks: hardware.disks,
+    battery: hardware.battery
   };
 }
 
-function systemNetwork() {
+function systemNetwork(hardware: SystemHardware) {
   return {
+    links: hardware.links,
     interfaces: Object.entries(os.networkInterfaces()).map(([name, addresses]) => ({
       name,
       addresses: (addresses ?? []).map((address) => ({

@@ -35,6 +35,12 @@ import type {
 import type { DataSourceRecord } from "../../../src/features/data-sources/dataSources.repository.js";
 import { env } from "../../../src/config/env.js";
 
+const hardwareReading = vi.hoisted(() => ({
+  cpuLoadPercent: 12.5, cpuTemperatureC: null, gpus: [], disks: [], battery: { present: false },
+  links: [{ name: "Ethernet", type: "wired", state: "up", speedMbps: 100, isDefault: true, rxBytes: 1, txBytes: 2 }]
+}));
+vi.mock("../../../src/features/data-sources/systemHardware.service.js", () => ({ readSystemHardware: vi.fn().mockResolvedValue(hardwareReading) }));
+
 function makeRecord(overrides: Partial<DataSourceRecord> = {}): DataSourceRecord {
   return {
     id: "src-1",
@@ -361,6 +367,14 @@ describe("readDeviceSystemDataSource", () => {
     assert.ok("performance" in preview);
     assert.ok("network" in preview);
     assert.ok("location" in preview);
+  });
+
+  it("adds CPU load, GPU, disk, battery and network link readings", async () => {
+    const result = await readDeviceSystemDataSource({ includeSpecs: false, includePerformance: true, includeNetwork: true, includeLocation: false });
+    const preview = result.preview as { performance: Record<string, unknown>; network: Record<string, unknown> };
+    assert.equal(preview.performance.cpuLoadPercent, 12.5);
+    assert.deepEqual(preview.performance.battery, { present: false });
+    assert.deepEqual(preview.network.links, hardwareReading.links);
   });
 });
 
