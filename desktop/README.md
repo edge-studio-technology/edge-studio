@@ -23,7 +23,8 @@ npm start
 - `fetch-runtime` downloads the Temurin Java runtime and the Minima Core jar into `runtime/` and checks each against
   `runtime.lock.json`. The jar comes from a pinned commit of
   [spartacusrex-minima/minima-core](https://github.com/spartacusrex-minima/minima-core) and is the same file as in the
-  `minimaglobal/minimacore` image the Pi runs.
+  `minimaglobal/minimacore` image the Pi runs. It also extracts the marketplace publisher from the image that
+  `docker-compose.yml` pins, verifying every digest.
 - `stage` copies the built backend and frontend into `staged/` and installs the backend's production dependencies.
   Run it again after rebuilding either.
 
@@ -35,8 +36,8 @@ Everything the app writes is in `%APPDATA%\Edge Studio`:
 | --- | --- |
 | `data\` | Edge Studio database and files |
 | `minima\` | Minima node data, including the wallet keys |
-| `logs\backend.log`, `logs\minima.log` | Process output |
-| `app-secret.bin`, `minima-rpc-password.bin` | Generated secrets, encrypted with the OS credential store |
+| `logs\backend.log`, `logs\minima.log`, `logs\publisher.log` | Process output |
+| `app-secret.bin`, `minima-rpc-password.bin`, `marketplace-delivery-secret.bin` | Generated secrets, encrypted with the OS credential store |
 
 Deleting `minima\` deletes the node's wallet. Back it up first.
 
@@ -47,4 +48,8 @@ Deleting `minima\` deletes the node's wallet. Back it up first.
   that port is taken.
 - Minima Core uses its default ports: P2P `9001` and RPC `9005`. RPC requires a generated password
   (`MINIMA_RPC_PASSWORD`), because the node listens on every interface.
-- Quitting asks the backend to stop, then sends Minima `quit` and waits up to 60 seconds before killing it.
+- The marketplace publisher runs in managed mode on `127.0.0.1` and reads its configuration from the backend with the
+  delivery secret. As on the Pi, it is idle until Edge Studio is connected to the marketplace; buyers reach it through
+  the marketplace relay.
+- Quitting stops the publisher, asks the backend to stop, then sends Minima `quit` and waits up to 60 seconds before
+  killing it.

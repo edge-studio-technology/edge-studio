@@ -33,7 +33,10 @@ image (ADR 0046), and on the node's `keys`, `sign`, `verify` and `getaddress` RP
     runtime per platform pinned by checksum. The node has no setting to keep RPC on `127.0.0.1` and answers on every
     interface, so the app always sets a random RPC password (`MINIMA_RPC_PASSWORD`) that the backend sends as HTTP
     Basic auth;
-  - the publisher as a Node child process, from a non-Docker build that the delivery repository publishes;
+  - the publisher in managed mode as a Node child process on `127.0.0.1`, with a generated delivery secret. Its
+    code is the `/app` folder of the publisher image `docker-compose.yml` pins, checked against that digest, so the Pi
+    and desktop share one pin. The backend tells it the listing-files folder (`PUBLISHER_LISTING_FILES_DIR`), which
+    on desktop is the backend's own folder rather than the Pi's container mount;
   - a window that loads the frontend build.
 
   Runtime data lives in the OS application data folder.
@@ -62,13 +65,16 @@ image (ADR 0046), and on the node's `keys`, `sign`, `verify` and `getaddress` RP
 - **Tauri.** Smaller binaries, but the backend is Node.js, so it would need a bundled Node sidecar anyway.
 - **The C++ Minima node.** Not chosen: the Java node matches the Pi's Minima Core RPC surface, which publishing,
   backups and resync depend on.
+- **A separate desktop publisher build from the delivery repository's CI.** Not chosen: the repository is private, so
+  a public build of Edge Studio cannot fetch it anonymously, and a second artifact needs a second pin to keep in step
+  with the Pi's image.
 - **Platform checks throughout feature code.** Spreads the difference across the codebase instead of a few
   adapters.
 
 ## Consequences
 
-- The delivery repository must publish a non-Docker publisher build with each release, and Edge Studio pins it as it
-  pins the image.
+- The desktop depends on the publisher image's layout: the publisher's code and production dependencies in `/app`,
+  copied by `COPY ... /app/...` steps, and no native modules. The fetch script fails if that changes.
 - The backend uses `better-sqlite3` 13 or later, whose bundled N-API binaries load in any Electron version without a
   rebuild.
 - Electron's Node uses BoringSSL, which has no SHA3. The backend hashes with native SHA3-256 where the runtime has it
@@ -94,3 +100,5 @@ image (ADR 0046), and on the node's `keys`, `sign`, `verify` and `getaddress` RP
   jar comes from a pinned `minima-core` commit; `better-sqlite3` 13 removes the per-platform rebuild.
 - 2026-12-11: Windows spike testing: SHA3 falls back to `@noble/hashes` under Electron; Java runs with a `\n` line
   separator so Minima's RPC responses are valid HTTP.
+- 2026-12-11: The desktop publisher comes from the Pi's pinned image instead of a separate build from the delivery
+  repository.
