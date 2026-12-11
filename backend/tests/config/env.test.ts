@@ -99,3 +99,16 @@ describe("desktop serving configuration", () => {
     assert.equal(env.frontendDistDir, "/opt/edge-studio/frontend");
   });
 });
+
+describe("publisher listing files folder", () => {
+  it("defaults to the publisher container's mount point", async () => {
+    vi.stubEnv("PUBLISHER_LISTING_FILES_DIR", undefined);
+    const env = await loadEnv({});
+    assert.equal(env.publisherListingFilesDir, "/listing-files");
+  });
+
+  it("uses the configured folder when the publisher shares the backend's filesystem", async () => {
+    const env = await loadEnv({ PUBLISHER_LISTING_FILES_DIR: "/srv/edge-studio/data/marketplace-files" });
+    assert.equal(env.publisherListingFilesDir, "/srv/edge-studio/data/marketplace-files");
+  });
+});

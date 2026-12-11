@@ -89,6 +89,8 @@ export const env = {
   marketplaceUrl: process.env.MARKETPLACE_URL ?? "",
   marketplaceInstallationKey: process.env.MARKETPLACE_INSTALLATION_KEY ?? "",
   marketplaceDeliverySecret: process.env.MARKETPLACE_DELIVERY_SECRET ?? "",
+  // Where the publisher sees DATA_DIR/marketplace-files: its read-only mount on the Pi, the folder itself on desktop.
+  publisherListingFilesDir: process.env.PUBLISHER_LISTING_FILES_DIR ?? "/listing-files",
   databasePath,
   dataDir: resolveDataDir(databasePath),
   appSecret: process.env.APP_SECRET ?? "",
