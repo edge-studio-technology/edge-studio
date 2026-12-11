@@ -12,13 +12,14 @@ type BackendOptions = {
   appSecret: string;
   minimaRpcPort: number;
   minimaRpcPassword: string;
+  marketplaceDeliverySecret: string;
   logFile: string;
 };
 
 export type RunningBackend = { process: UtilityProcess; url: string };
 
 /** Resolves the port the OS bound on 127.0.0.1 (0 asks for any free one), or null when the port is taken. */
-function tryLoopbackPort(port: number): Promise<number | null> {
+export function tryLoopbackPort(port: number): Promise<number | null> {
   return new Promise((resolve) => {
     const server = net.createServer();
     server.once("error", () => resolve(null));
@@ -85,6 +86,9 @@ export async function startBackend(options: BackendOptions): Promise<RunningBack
       APP_SECRET: options.appSecret,
       MINIMA_RPC_PORT: String(options.minimaRpcPort),
       MINIMA_RPC_PASSWORD: options.minimaRpcPassword,
+      MARKETPLACE_DELIVERY_SECRET: options.marketplaceDeliverySecret,
+      // The publisher runs on this machine, so it reads listing files from the backend's own folder.
+      PUBLISHER_LISTING_FILES_DIR: path.join(options.dataDir, "marketplace-files"),
       COOKIE_SECURE: "true",
     },
   });

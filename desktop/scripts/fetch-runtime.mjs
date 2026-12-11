@@ -1,5 +1,6 @@
-// Downloads the Java runtime and the Minima Core jar that the desktop app bundles, verifying each against
-// runtime.lock.json. Output: desktop/runtime/<platform>-<arch>/java and desktop/runtime/minima/minima.jar.
+// Downloads what the desktop app bundles: the Java runtime and the Minima Core jar, verified against runtime.lock.json,
+// and the marketplace publisher, taken from the image docker-compose.yml pins. Output: desktop/runtime/<platform>-<arch>/java,
+// desktop/runtime/minima/minima.jar and desktop/runtime/publisher.
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -85,6 +86,79 @@ async function fetchMinimaJar() {
   console.log(`Minima Core ready in ${jarFile}`);
 }
 
+const PUBLISHER_IMAGE = "edge-studio-technology/edge-marketplace-publisher";
+const MANIFEST_TYPES = [
+  "application/vnd.oci.image.index.v1+json",
+  "application/vnd.docker.distribution.manifest.list.v2+json",
+  "application/vnd.oci.image.manifest.v1+json",
+  "application/vnd.docker.distribution.manifest.v2+json",
+].join(",");
+
+/** Fetches a registry object by digest and refuses it unless its bytes hash to that digest. */
+async function fetchVerified(url, digest, headers) {
+  const response = await fetch(url, { headers, redirect: "follow" });
+  if (!response.ok) throw new Error(`Download failed (${response.status}): ${url}`);
+  const bytes = Buffer.from(await response.arrayBuffer());
+  const actual = `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
+  if (actual !== digest) throw new Error(`Digest mismatch for ${url}: expected ${digest}, got ${actual}`);
+  return bytes;
+}
+
+// The publisher is pure JavaScript, so the image's /app (built code and production dependencies) runs on any OS. Using
+// the image the Pi pins keeps one pin for both (ADR 0050). Its layers are the Dockerfile's `COPY ... /app/...` steps.
+async function fetchPublisher() {
+  const compose = fs.readFileSync(path.join(desktopDir, "..", "docker-compose.yml"), "utf8");
+  const indexDigest = compose.match(new RegExp(`${PUBLISHER_IMAGE}@(sha256:[0-9a-f]{64})`))?.[1];
+  if (!indexDigest) throw new Error(`docker-compose.yml does not pin ${PUBLISHER_IMAGE} by digest`);
+
+  const publisherDir = path.join(runtimeDir, "publisher");
+  const marker = path.join(publisherDir, ".image-digest");
+  if (fs.existsSync(marker) && fs.readFileSync(marker, "utf8") === indexDigest) {
+    console.log("Marketplace publisher: already present");
+    return;
+  }
+
+  console.log(`Downloading the marketplace publisher (${indexDigest.slice(0, 19)})...`);
+  const tokenResponse = await fetch(`https://ghcr.io/token?scope=repository:${PUBLISHER_IMAGE}:pull`);
+  if (!tokenResponse.ok) throw new Error(`Registry token request failed (${tokenResponse.status})`);
+  const headers = { Authorization: `Bearer ${(await tokenResponse.json()).token}`, Accept: MANIFEST_TYPES };
+  const registry = `https://ghcr.io/v2/${PUBLISHER_IMAGE}`;
+
+  const index = JSON.parse(await fetchVerified(`${registry}/manifests/${indexDigest}`, indexDigest, headers));
+  const amd64 = index.manifests.find((m) => m.platform?.os === "linux" && m.platform?.architecture === "amd64");
+  if (!amd64) throw new Error("The publisher image has no linux/amd64 manifest");
+  const manifest = JSON.parse(await fetchVerified(`${registry}/manifests/${amd64.digest}`, amd64.digest, headers));
+  const imageConfig = JSON.parse(
+    await fetchVerified(`${registry}/blobs/${manifest.config.digest}`, manifest.config.digest, headers),
+  );
+
+  // History steps that created a layer line up, in order, with the manifest's layers.
+  const layers = [...manifest.layers];
+  const appLayers = imageConfig.history
+    .filter((step) => !step.empty_layer)
+    .map((step) => ({ step, layer: layers.shift() }))
+    .filter(({ step }) => /^COPY .*\/app\//.test(step.created_by ?? ""))
+    .map(({ layer }) => layer);
+  if (appLayers.length === 0) throw new Error("No /app layers found in the publisher image");
+
+  const workDir = fs.mkdtempSync(path.join(runtimeDir, ".publisher-"));
+  const extracted = path.join(workDir, "extracted");
+  fs.mkdirSync(extracted);
+  for (const layer of appLayers) {
+    const archive = path.join(workDir, `${layer.digest.slice(7)}.tar.gz`);
+    fs.writeFileSync(archive, await fetchVerified(`${registry}/blobs/${layer.digest}`, layer.digest, headers));
+    // node_modules/.bin holds symlinks, which Windows cannot create without extra rights; nothing here runs them.
+    execFileSync("tar", ["-xzf", archive, "-C", extracted, "--exclude", "app/node_modules/.bin"]);
+  }
+
+  fs.rmSync(publisherDir, { recursive: true, force: true });
+  fs.renameSync(path.join(extracted, "app"), publisherDir);
+  fs.writeFileSync(marker, indexDigest);
+  fs.rmSync(workDir, { recursive: true, force: true });
+  console.log(`Marketplace publisher ready in ${publisherDir}`);
+}
+
 fs.mkdirSync(runtimeDir, { recursive: true });
 await fetchJava();
 await fetchMinimaJar();
+await fetchPublisher();

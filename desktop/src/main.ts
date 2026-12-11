@@ -4,6 +4,7 @@ import { app, BrowserWindow, dialog, shell } from "electron";
 import { openAppLink, secureWebPreferences } from "./appLinks.js";
 import { startBackend, stopBackend, type RunningBackend } from "./backendService.js";
 import { MINIMA_RPC_PORT, startMinimaNode, stopMinimaNode } from "./minimaNode.js";
+import { startPublisher, stopPublisher } from "./publisherService.js";
 import { loadOrCreateStoredSecret } from "./storedSecret.js";
 
 app.setName("Edge Studio");
@@ -16,6 +17,7 @@ const logsDir = path.join(userDataDir, "logs");
 let minimaNode: ChildProcess | undefined;
 let minimaRpcPassword = "";
 let backend: RunningBackend | undefined;
+let publisher: Electron.UtilityProcess | undefined;
 let stopping = false;
 
 function isAppUrl(url: string) {
@@ -55,19 +57,32 @@ async function startEdgeStudio() {
     rpcPassword: minimaRpcPassword,
   });
 
+  const dataDir = path.join(userDataDir, "data");
+  const marketplaceDeliverySecret = loadOrCreateStoredSecret(userDataDir, "marketplace-delivery-secret");
   backend = await startBackend({
     stagedDir: path.join(resourcesRoot, "staged"),
-    dataDir: path.join(userDataDir, "data"),
+    dataDir,
     appSecret: loadOrCreateStoredSecret(userDataDir, "app-secret"),
     minimaRpcPort: MINIMA_RPC_PORT,
     minimaRpcPassword,
+    marketplaceDeliverySecret,
     logFile: path.join(logsDir, "backend.log"),
+  });
+
+  // Like the Pi (ADR 0049), the publisher always runs and stays idle until Edge Studio is connected to the marketplace.
+  publisher = await startPublisher({
+    publisherDir: path.join(resourcesRoot, "runtime", "publisher"),
+    backendUrl: backend.url,
+    deliverySecret: marketplaceDeliverySecret,
+    dataDir,
+    logFile: path.join(logsDir, "publisher.log"),
   });
 
   openMainWindow(backend.url);
 }
 
 async function stopEdgeStudio() {
+  if (publisher) await stopPublisher(publisher);
   if (backend) await stopBackend(backend.process);
   if (minimaNode) await stopMinimaNode(minimaNode, minimaRpcPassword);
 }
