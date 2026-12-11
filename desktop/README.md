@@ -21,7 +21,9 @@ npm start
 - If `node_modules\electron\dist` is missing after `npm install` (npm can skip dependency install scripts), run
   `node node_modules\electron\install.js`.
 - `fetch-runtime` downloads the Temurin Java runtime and the Minima Core jar into `runtime/` and checks each against
-  `runtime.lock.json`. The jar comes from the layer of the pinned `minimaglobal/minimacore` image that the Pi runs.
+  `runtime.lock.json`. The jar comes from a pinned commit of
+  [spartacusrex-minima/minima-core](https://github.com/spartacusrex-minima/minima-core) and is the same file as in the
+  `minimaglobal/minimacore` image the Pi runs.
 - `stage` copies the built backend and frontend into `staged/` and installs the backend's production dependencies.
   Run it again after rebuilding either.
 

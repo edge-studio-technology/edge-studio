@@ -68,35 +68,20 @@ async function fetchJava() {
   console.log(`Java ready in ${javaDir}`);
 }
 
-// The Minima Core jar is taken from the same pinned image layer the Pi runs; registry blobs are content-addressed.
 async function fetchMinimaJar() {
   const minima = lock.minima;
   const jarFile = path.join(runtimeDir, "minima", "minima.jar");
-  if (fs.existsSync(jarFile) && sha256File(jarFile) === minima.jarSha256) {
+  if (fs.existsSync(jarFile) && sha256File(jarFile) === minima.sha256) {
     console.log(`Minima Core ${minima.version}: already present`);
     return;
   }
 
-  console.log(`Downloading Minima Core ${minima.version} from ${minima.image}...`);
-  const tokenResponse = await fetch(
-    `https://auth.docker.io/token?service=registry.docker.io&scope=repository:${minima.image}:pull`,
-  );
-  if (!tokenResponse.ok) throw new Error(`Registry token request failed (${tokenResponse.status})`);
-  const { token } = await tokenResponse.json();
-
-  const workDir = fs.mkdtempSync(path.join(runtimeDir, ".minima-"));
-  const layer = path.join(workDir, "layer.tar.gz");
-  await download(`https://registry-1.docker.io/v2/${minima.image}/blobs/${minima.jarLayerDigest}`, layer, {
-    Authorization: `Bearer ${token}`,
-  });
-  assertChecksum(layer, minima.jarLayerDigest.replace(/^sha256:/, ""));
-
-  execFileSync("tar", ["-xzf", layer, "-C", workDir, minima.jarPathInLayer]);
-  const extractedJar = path.join(workDir, ...minima.jarPathInLayer.split("/"));
-  assertChecksum(extractedJar, minima.jarSha256);
+  console.log(`Downloading Minima Core ${minima.version}...`);
   fs.mkdirSync(path.dirname(jarFile), { recursive: true });
-  fs.copyFileSync(extractedJar, jarFile);
-  fs.rmSync(workDir, { recursive: true, force: true });
+  const partialFile = `${jarFile}.download`;
+  await download(minima.url, partialFile);
+  assertChecksum(partialFile, minima.sha256);
+  fs.renameSync(partialFile, jarFile);
   console.log(`Minima Core ready in ${jarFile}`);
 }
 

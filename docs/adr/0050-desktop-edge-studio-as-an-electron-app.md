@@ -28,7 +28,8 @@ image (ADR 0046), and on the node's `keys`, `sign`, `verify` and `getaddress` RP
   or hides them. Feature code does not branch on the platform.
 - **Desktop processes.** The Electron main process starts:
   - the backend as a Node child process, listening only on `127.0.0.1` on a port Electron picks;
-  - the Java Minima Core node, the same version the Pi pins, taken from that image's jar layer, with a Temurin Java
+  - the Java Minima Core node, the same version the Pi pins, downloaded from the `spartacusrex-minima/minima-core`
+    repository at a pinned commit and checked by sha256 (the same file as in the Pi's image), with a Temurin Java
     runtime per platform pinned by checksum. The node has no setting to keep RPC on `127.0.0.1` and answers on every
     interface, so the app always sets a random RPC password (`MINIMA_RPC_PASSWORD`) that the backend sends as HTTP
     Basic auth;
@@ -71,8 +72,9 @@ image (ADR 0046), and on the node's `keys`, `sign`, `verify` and `getaddress` RP
 - The backend uses `better-sqlite3` 13 or later, whose bundled N-API binaries load in any Electron version without a
   rebuild.
 - Each installer carries a Java runtime for its platform (mac-arm64, mac-x64, win-x64).
-- Minima Core 1.1.2.31 is not published as a release jar, so each Minima version bump updates the image digest in both
-  `docker-compose.yml` and `desktop/runtime.lock.json`.
+- Minima Core has no tagged releases; its jar is committed to the repository. Each Minima version bump updates the
+  image digest in `docker-compose.yml` and the commit and sha256 in `desktop/runtime.lock.json`, which must name the
+  same jar. The jar is Apache-2.0, so the installer must include its licence notice.
 - Code signing needs an Apple Developer ID and a Windows signing certificate; both are paid and approved separately.
 - The `Secure` session cookie needs the window to reach the backend from a secure origin; the first spike settles
   how.
@@ -85,4 +87,4 @@ image (ADR 0046), and on the node's `keys`, `sign`, `verify` and `getaddress` RP
 ## History
 
 - 2026-12-11: Windows spike: Minima RPC is protected by a generated password instead of a loopback binding; the Minima
-  jar comes from the pinned image; `better-sqlite3` 13 removes the per-platform rebuild.
+  jar comes from a pinned `minima-core` commit; `better-sqlite3` 13 removes the per-platform rebuild.
