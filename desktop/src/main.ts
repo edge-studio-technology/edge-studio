@@ -1,6 +1,7 @@
 import type { ChildProcess } from "node:child_process";
 import path from "node:path";
 import { app, BrowserWindow, dialog, shell } from "electron";
+import { openAppLink, secureWebPreferences } from "./appLinks.js";
 import { startBackend, stopBackend, type RunningBackend } from "./backendService.js";
 import { MINIMA_RPC_PORT, startMinimaNode, stopMinimaNode } from "./minimaNode.js";
 import { loadOrCreateStoredSecret } from "./storedSecret.js";
@@ -17,8 +18,6 @@ let minimaRpcPassword = "";
 let backend: RunningBackend | undefined;
 let stopping = false;
 
-const secureWebPreferences = { contextIsolation: true, sandbox: true, nodeIntegration: false };
-
 function isAppUrl(url: string) {
   if (!backend) return false;
   try {
@@ -28,20 +27,15 @@ function isAppUrl(url: string) {
   }
 }
 
-// Every window, including report windows the app opens, stays on the backend's origin, where the session cookie
-// applies; other web links go to the system browser.
+// Every app window stays on the backend's origin, where the session cookie applies; links to the backend open through
+// openAppLink and other web links go to the system browser.
 function restrictToAppOrigin(contents: Electron.WebContents) {
   contents.on("will-navigate", (event, url) => {
     if (!isAppUrl(url)) event.preventDefault();
   });
   contents.setWindowOpenHandler(({ url }) => {
-    if (isAppUrl(url)) {
-      return {
-        action: "allow",
-        overrideBrowserWindowOptions: { width: 1000, height: 800, webPreferences: secureWebPreferences },
-      };
-    }
-    if (url.startsWith("https://") || url.startsWith("http://")) void shell.openExternal(url);
+    if (isAppUrl(url)) void openAppLink(url, contents.session);
+    else if (url.startsWith("https://") || url.startsWith("http://")) void shell.openExternal(url);
     return { action: "deny" };
   });
 }
