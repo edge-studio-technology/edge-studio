@@ -28,8 +28,10 @@ image (ADR 0046), and on the node's `keys`, `sign`, `verify` and `getaddress` RP
   or hides them. Feature code does not branch on the platform.
 - **Desktop processes.** The Electron main process starts:
   - the backend as a Node child process, listening only on `127.0.0.1` on a port Electron picks;
-  - the Java Minima Core node, the same version the Pi pins, with a `jlink` Java runtime per platform and its RPC on
-    `127.0.0.1`;
+  - the Java Minima Core node, the same version the Pi pins, taken from that image's jar layer, with a Temurin Java
+    runtime per platform pinned by checksum. The node has no setting to keep RPC on `127.0.0.1` and answers on every
+    interface, so the app always sets a random RPC password (`MINIMA_RPC_PASSWORD`) that the backend sends as HTTP
+    Basic auth;
   - the publisher as a Node child process, from a non-Docker build that the delivery repository publishes;
   - a window that loads the frontend build.
 
@@ -66,8 +68,11 @@ image (ADR 0046), and on the node's `keys`, `sign`, `verify` and `getaddress` RP
 
 - The delivery repository must publish a non-Docker publisher build with each release, and Edge Studio pins it as it
   pins the image.
-- `better-sqlite3` is a native module and must be rebuilt for each Electron platform and architecture in CI.
+- The backend uses `better-sqlite3` 13 or later, whose bundled N-API binaries load in any Electron version without a
+  rebuild.
 - Each installer carries a Java runtime for its platform (mac-arm64, mac-x64, win-x64).
+- Minima Core 1.1.2.31 is not published as a release jar, so each Minima version bump updates the image digest in both
+  `docker-compose.yml` and `desktop/runtime.lock.json`.
 - Code signing needs an Apple Developer ID and a Windows signing certificate; both are paid and approved separately.
 - The `Secure` session cookie needs the window to reach the backend from a secure origin; the first spike settles
   how.
@@ -76,3 +81,8 @@ image (ADR 0046), and on the node's `keys`, `sign`, `verify` and `getaddress` RP
 - Some device data is unavailable without extra privileges, such as temperature on Apple Silicon and on Windows
   without administrator rights.
 - A Minima node already running on the user's machine can clash with the bundled node's ports.
+
+## History
+
+- 2026-12-11: Windows spike: Minima RPC is protected by a generated password instead of a loopback binding; the Minima
+  jar comes from the pinned image; `better-sqlite3` 13 removes the per-platform rebuild.

@@ -79,6 +79,8 @@ The installer's `--advanced` mode changes host port numbers without changing bin
 
 The optional MQTT broker publishes TCP `1883` when enabled. This connection is not TLS-encrypted; keep it on a trusted network. Do not forward the web interface or MQTT broker through an internet-facing router. Minima peer traffic is distinct from administrative RPC access and does not justify exposing RPC, the Docker socket, or host helpers. Publishing a Docker port does not itself configure router port forwarding.
 
+The desktop app in development ([desktop/README.md](./desktop/README.md)) listens for the UI and API only on `127.0.0.1`. Its bundled Minima node listens for RPC on TCP `9005` on every interface, so the app sets a random RPC password, stored encrypted with the OS credential store, and the backend authenticates with it. Minima peer traffic uses TCP `9001`. The OS firewall may ask whether to allow Java network access; allowing private networks is enough for peer traffic.
+
 The user-facing [Advanced networking guide](https://github.com/edge-studio-technology/edge-studio/wiki/Advanced-Networking) explains these defaults and the self-signed certificate warning. These details do not extend supported use beyond the trusted-LAN deployment described above.
 
 ## Uninstallation

@@ -397,6 +397,8 @@ cp .env.example .env
 
 For local development on a non-Pi machine, change `HOST_FILES_DIR` to a directory that exists on your machine.
 
+The Windows/macOS desktop app is in development; see [desktop/README.md](./desktop/README.md) to run it.
+
 ### Local Pi SSH access for development
 
 The `pi-ssh` agent skill uses `scripts/dev/pi-ssh.sh` to access a development Pi. Add these entries to the gitignored `.env.local`, preserving any existing OpenProject credentials:
