@@ -9,6 +9,8 @@ function fields(overrides: Partial<DeviceFormFields> = {}): DeviceFormFields {
   return {
     displayRotation: 0,
     setDisplayRotation: vi.fn(),
+    includeIdentifiers: false,
+    setIncludeIdentifiers: vi.fn(),
     name: "My device",
     setName: vi.fn(),
     description: "",
@@ -159,6 +161,15 @@ describe("AltDeviceForm", () => {
     render(<AltDeviceForm template={template} fields={fields({ type: "webhook" })} currentStep="setup" />);
     expect(screen.queryByLabelText("URL")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Broker URL")).not.toBeInTheDocument();
+  });
+
+  it("offers to include device identifiers for device-system-data, unchecked by default", async () => {
+    const setIncludeIdentifiers = vi.fn();
+    render(<AltDeviceForm template={template} fields={fields({ type: "device-system-data", setIncludeIdentifiers })} currentStep="setup" />);
+    const checkbox = screen.getByRole("checkbox", { name: /Include device identifiers/ });
+    expect(checkbox).not.toBeChecked();
+    await userEvent.click(checkbox);
+    expect(setIncludeIdentifiers).toHaveBeenCalledWith(true);
   });
 
   it("shows a review summary", () => {

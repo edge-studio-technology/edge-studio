@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { readFile } from "node:fs/promises";
+import { BlockList } from "node:net";
 import * as os from "node:os";
 import { sha3HashHex } from "../../shared/crypto.js";
 import { EgressQueueFullError } from "../../shared/egress-limiter.js";
@@ -7,6 +8,7 @@ import { fetchExternalJson, ResponseTooLargeError } from "../../shared/http.js";
 import { assertAllowedEgressUrl, EgressUrlError } from "../../shared/url-policy.js";
 import { errorMessage, parseStoredError } from "../../shared/structured-error.js";
 import type { DataSourceRecord } from "./dataSources.repository.js";
+import { readSystemHardware } from "./systemHardware.service.js";
 
 export type JsonApiConfig = {
   url: string;
@@ -83,6 +85,8 @@ export type DeviceSystemDataConfig = {
   includePerformance: boolean;
   includeNetwork: boolean;
   includeLocation: boolean;
+  /** Hostname and local IP addresses; public addresses are never included. */
+  includeIdentifiers: boolean;
 };
 
 export function serializeDataSource(record: DataSourceRecord) {
@@ -263,7 +267,8 @@ export function parseDeviceSystemDataConfig(value: unknown): DeviceSystemDataCon
     includeSpecs: config?.includeSpecs !== false,
     includePerformance: config?.includePerformance !== false,
     includeNetwork: config?.includeNetwork !== false,
-    includeLocation: config?.includeLocation !== false
+    includeLocation: config?.includeLocation !== false,
+    includeIdentifiers: config?.includeIdentifiers === true
   };
 }
 
@@ -299,11 +304,12 @@ export async function readJsonApiSource(config: JsonApiConfig) {
 
 export async function readDeviceSystemDataSource(config: DeviceSystemDataConfig) {
   const capturedAt = new Date().toISOString();
+  const hardware = config.includePerformance || config.includeNetwork ? await readSystemHardware() : null;
   const preview = {
     capturedAt,
-    ...(config.includeSpecs ? { specs: systemSpecs() } : {}),
-    ...(config.includePerformance ? { performance: await systemPerformance() } : {}),
-    ...(config.includeNetwork ? { network: systemNetwork() } : {}),
+    ...(config.includeSpecs ? { specs: systemSpecs(config.includeIdentifiers) } : {}),
+    ...(hardware && config.includePerformance ? { performance: await systemPerformance(hardware) } : {}),
+    ...(hardware && config.includeNetwork ? { network: systemNetwork(hardware, config.includeIdentifiers) } : {}),
     ...(config.includeLocation ? { location: systemLocation() } : {})
   };
   const canonical = `${JSON.stringify(preview, null, 2)}\n`;
@@ -355,9 +361,9 @@ export function processGpioPayload(payload: unknown) {
   return { contentType: "application/json", bytesHash: sha3HashHex(canonical), canonicalBytes: canonical, preview: payload, receivedAt: new Date().toISOString() };
 }
 
-function systemSpecs() {
+function systemSpecs(includeIdentifiers: boolean) {
   return {
-    hostname: os.hostname(),
+    ...(includeIdentifiers ? { hostname: os.hostname() } : {}),
     platform: os.platform(),
     release: os.release(),
     arch: os.arch(),
@@ -368,21 +374,46 @@ function systemSpecs() {
   };
 }
 
-async function systemPerformance() {
+type SystemHardware = Awaited<ReturnType<typeof readSystemHardware>>;
+
+async function systemPerformance(hardware: SystemHardware) {
   return {
     uptimeSeconds: os.uptime(),
-    loadAverage: os.loadavg(),
+    // Windows has no load average; Node reports zeros there.
+    loadAverage: os.platform() === "win32" ? null : os.loadavg(),
+    cpuLoadPercent: hardware.cpuLoadPercent,
     freeMemoryBytes: os.freemem(),
     totalMemoryBytes: os.totalmem(),
-    cpuTemperatureC: await readCpuTemperatureC()
+    cpuTemperatureC: (await readCpuTemperatureC()) ?? hardware.cpuTemperatureC,
+    gpus: hardware.gpus,
+    disks: hardware.disks,
+    battery: hardware.battery
   };
 }
 
-function systemNetwork() {
+// Private, link-local and loopback ranges. Any other address is reachable from the internet and identifies the
+// household's connection, so it is never collected.
+const localAddressRanges = new BlockList();
+localAddressRanges.addSubnet("10.0.0.0", 8, "ipv4");
+localAddressRanges.addSubnet("172.16.0.0", 12, "ipv4");
+localAddressRanges.addSubnet("192.168.0.0", 16, "ipv4");
+localAddressRanges.addSubnet("169.254.0.0", 16, "ipv4");
+localAddressRanges.addSubnet("127.0.0.0", 8, "ipv4");
+localAddressRanges.addSubnet("fc00::", 7, "ipv6");
+localAddressRanges.addSubnet("fe80::", 10, "ipv6");
+localAddressRanges.addAddress("::1", "ipv6");
+
+function isLocalAddress(address: os.NetworkInterfaceInfo) {
+  return localAddressRanges.check(address.address, address.family === "IPv6" ? "ipv6" : "ipv4");
+}
+
+function systemNetwork(hardware: SystemHardware, includeIdentifiers: boolean) {
+  if (!includeIdentifiers) return { links: hardware.links };
   return {
+    links: hardware.links,
     interfaces: Object.entries(os.networkInterfaces()).map(([name, addresses]) => ({
       name,
-      addresses: (addresses ?? []).map((address) => ({
+      addresses: (addresses ?? []).filter(isLocalAddress).map((address) => ({
         family: address.family,
         address: address.address,
         internal: address.internal,

@@ -86,6 +86,7 @@ export async function startBackend(options: BackendOptions): Promise<RunningBack
       APP_SECRET: options.appSecret,
       MINIMA_RPC_PORT: String(options.minimaRpcPort),
       MINIMA_RPC_PASSWORD: options.minimaRpcPassword,
+      EDGE_STUDIO_PLATFORM: "desktop",
       MARKETPLACE_DELIVERY_SECRET: options.marketplaceDeliverySecret,
       // The publisher runs on this machine, so it reads listing files from the backend's own folder.
       PUBLISHER_LISTING_FILES_DIR: path.join(options.dataDir, "marketplace-files"),

@@ -7,6 +7,8 @@ function fields(overrides: Partial<DeviceFormFields> = {}): DeviceFormFields {
   return {
     displayRotation: 0,
     setDisplayRotation: vi.fn(),
+    includeIdentifiers: false,
+    setIncludeIdentifiers: vi.fn(),
     name: "My device",
     setName: vi.fn(),
     description: "",
@@ -214,7 +216,9 @@ describe("buildDeviceConfigInput", () => {
       includePerformance: true,
       includeNetwork: true,
       includeLocation: true,
+      includeIdentifiers: false,
     });
+    expect(buildDeviceConfigInput(fields({ type: "device-system-data", includeIdentifiers: true }), {})).toMatchObject({ includeIdentifiers: true });
   });
 
   it("json-api (default) keeps GET and headers", () => {
