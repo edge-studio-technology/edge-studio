@@ -17,15 +17,30 @@ type BackendOptions = {
 
 export type RunningBackend = { process: UtilityProcess; url: string };
 
-function findFreeLoopbackPort(): Promise<number> {
-  return new Promise((resolve, reject) => {
+/** Resolves the port the OS bound on 127.0.0.1 (0 asks for any free one), or null when the port is taken. */
+function tryLoopbackPort(port: number): Promise<number | null> {
+  return new Promise((resolve) => {
     const server = net.createServer();
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", () => {
-      const { port } = server.address() as net.AddressInfo;
-      server.close(() => resolve(port));
+    server.once("error", () => resolve(null));
+    server.listen(port, "127.0.0.1", () => {
+      const bound = (server.address() as net.AddressInfo).port;
+      server.close(() => resolve(bound));
     });
   });
+}
+
+// The UI keeps preferences such as the guided tour's "seen" flag in localStorage, which is scoped to the page's
+// origin, so the backend reuses the port of the previous launch whenever it is still free.
+async function chooseBackendPort(portFile: string): Promise<number> {
+  const savedPort = fs.existsSync(portFile) ? Number(fs.readFileSync(portFile, "utf8")) : NaN;
+  if (Number.isInteger(savedPort) && savedPort > 0 && savedPort < 65536 && (await tryLoopbackPort(savedPort))) {
+    return savedPort;
+  }
+
+  const port = await tryLoopbackPort(0);
+  if (port === null) throw new Error("No free port on 127.0.0.1 for the backend.");
+  fs.writeFileSync(portFile, String(port));
+  return port;
 }
 
 async function waitForHealthy(url: string, backend: UtilityProcess): Promise<void> {
@@ -48,9 +63,9 @@ async function waitForHealthy(url: string, backend: UtilityProcess): Promise<voi
 
 /** Runs the shared Edge Studio backend in an Electron utility process, reachable only from this machine. */
 export async function startBackend(options: BackendOptions): Promise<RunningBackend> {
-  const port = await findFreeLoopbackPort();
-  const backendRoot = path.join(options.stagedDir, "backend");
   fs.mkdirSync(options.dataDir, { recursive: true });
+  const port = await chooseBackendPort(path.join(options.dataDir, "backend-port"));
+  const backendRoot = path.join(options.stagedDir, "backend");
   fs.mkdirSync(path.dirname(options.logFile), { recursive: true });
   const log = fs.createWriteStream(options.logFile, { flags: "a" });
 

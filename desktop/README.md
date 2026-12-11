@@ -42,7 +42,9 @@ Deleting `minima\` deletes the node's wallet. Back it up first.
 
 ## How it runs
 
-- The backend listens on `127.0.0.1` on a free port and also serves the frontend (`FRONTEND_DIST_DIR`).
+- The backend listens on `127.0.0.1` and also serves the frontend (`FRONTEND_DIST_DIR`). It keeps the port of its
+  first launch (`data\backend-port`), so UI preferences in browser storage survive restarts; it picks a new one only if
+  that port is taken.
 - Minima Core uses its default ports: P2P `9001` and RPC `9005`. RPC requires a generated password
   (`MINIMA_RPC_PASSWORD`), because the node listens on every interface.
 - Quitting asks the backend to stop, then sends Minima `quit` and waits up to 60 seconds before killing it.
