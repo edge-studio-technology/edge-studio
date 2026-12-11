@@ -106,3 +106,5 @@ image (ADR 0046), and on the node's `keys`, `sign`, `verify` and `getaddress` RP
   repository.
 - 2026-12-11: The device catalogue is chosen per platform; Device System Data adds CPU load, GPU, disk, battery and
   network link readings from `systeminformation`.
+- 2026-12-11: On desktop the backend sees the PC's real addresses, including public IPv6; Device System Data never
+  collects public IP addresses, and adds the hostname and local addresses only when a source opts in.
