@@ -115,6 +115,46 @@ describe("runMinimaPathCommand", () => {
   });
 });
 
+describe("RPC password (MINIMA_RPC_PASSWORD)", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  async function loadRpcWithPassword(password: string | undefined) {
+    vi.stubEnv("MINIMA_RPC_PASSWORD", password);
+    vi.resetModules();
+    return import("../../../src/features/minima/minima.rpc.js");
+  }
+
+  function requestHeaders(callIndex = 0) {
+    return new Headers((fetchMock.mock.calls[callIndex][1] as RequestInit | undefined)?.headers);
+  }
+
+  it("sends no Authorization header when no password is configured", async () => {
+    fetchMock.mockResolvedValue(mockResponse(200, JSON.stringify({ status: true })));
+    const rpc = await loadRpcWithPassword(undefined);
+
+    await rpc.fetchMinimaStatus();
+    await rpc.runMinimaPathCommand("peers");
+
+    assert.equal(requestHeaders(0).get("authorization"), null);
+    assert.equal(requestHeaders(1).get("authorization"), null);
+  });
+
+  it("authenticates every command as the minima user when a password is configured", async () => {
+    fetchMock.mockResolvedValue(mockResponse(200, JSON.stringify({ status: true })));
+    const rpc = await loadRpcWithPassword("node-password");
+    const expected = `Basic ${Buffer.from("minima:node-password").toString("base64")}`;
+
+    await rpc.fetchMinimaStatus();
+    await rpc.runMinimaPathCommand("balance");
+
+    assert.equal(requestHeaders(0).get("authorization"), expected);
+    assert.equal(requestHeaders(1).get("authorization"), expected);
+  });
+});
+
 // The feature-level wallet/token suites mock minima.rpc.js wholesale, so nothing there ever
 // runs the redaction the RPC layer applies to a response body. These pipe a recorded Minima
 // body through the real runMinimaPathCommand and into the real parsers, which is where a

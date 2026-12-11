@@ -68,10 +68,15 @@ export const env = {
   displayHelperUrl: process.env.DISPLAY_HELPER_URL ?? "http://host.docker.internal:38183",
   displayHelperToken: process.env.DISPLAY_HELPER_TOKEN ?? "",
   port: Number(process.env.PORT ?? 3000),
+  listenHost: process.env.LISTEN_HOST ?? "0.0.0.0",
+  // Desktop builds serve the built frontend from the backend; on the Pi nginx serves it (ADR 0050).
+  frontendDistDir: process.env.FRONTEND_DIST_DIR ? resolveConfigPath(process.env.FRONTEND_DIST_DIR) : "",
   buildVersion: process.env.EDGE_STUDIO_BUILD_VERSION ?? "unknown",
   buildCommit: process.env.EDGE_STUDIO_BUILD_COMMIT ?? "unknown",
   hostFilesRoot: resolveHostFilesRoot(),
   minimaStatusUrl: resolveMinimaStatusUrl(),
+  // Set on desktop, where nothing outside the node limits who can reach its RPC port (ADR 0050).
+  minimaRpcPassword: process.env.MINIMA_RPC_PASSWORD ?? "",
   integritasConnectBaseUrl: process.env.INTEGRITAS_CONNECT_BASE_URL ?? "https://integritas.technology",
   integritasBaseUrl: process.env.INTEGRITAS_BASE_URL ?? "https://integritas.technology/core",
   integritasRequestId: process.env.INTEGRITAS_REQUEST_ID ?? "edge-studio",
