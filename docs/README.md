@@ -88,6 +88,7 @@ per-topic rules in `.agents/rules/`, `.claude/rules/`, and `.cursor/rules/`.
 | [0047](./adr/0047-set-the-marketplace-payout-wallet-from-edge-studio.md) | Edge Studio sets the marketplace payout wallet, signed by its node key; the marketplace pins that key for later changes |
 | [0048](./adr/0048-attach-a-stamped-reading-as-a-file-listings-data-file.md) | A file listing's data file is the newest stamped reading of its source, attached by Edge Studio; no manual upload |
 | [0049](./adr/0049-connect-to-the-marketplace-in-the-app.md) | An admin connects to the marketplace in the app; the key is stored encrypted, the environment wins, the publisher always runs |
+| [0050](./adr/0050-desktop-edge-studio-as-an-electron-app.md) | Windows/macOS Edge Studio is one Electron app in this repository, sharing the backend and frontend; the platform is chosen at start-up |
 
 ### Retired ADRs
 
