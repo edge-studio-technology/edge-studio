@@ -29,7 +29,9 @@ export function startMinimaNode({ javaHome, jarFile, dataDir, logFile, rpcPasswo
 
   const node = spawn(
     javaBinary,
-    ["-jar", jarFile, "-data", path.join(dataDir, ".minima"), "-basefolder", dataDir],
+    // With rpccrlf, Minima ends RPC header lines with "\r" plus println's separator; on Windows that gives "\r\r\n",
+    // which Node 24's HTTP parser rejects. A "\n" separator gives the "\r\n" the node produces on Linux.
+    ["-Dline.separator=\n", "-jar", jarFile, "-data", path.join(dataDir, ".minima"), "-basefolder", dataDir],
     {
       cwd: dataDir,
       windowsHide: true,
