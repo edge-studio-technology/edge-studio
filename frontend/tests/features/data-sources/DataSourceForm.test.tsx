@@ -201,7 +201,7 @@ describe("DataSourceForm", () => {
 
   it("shows the device-system-data description with no configurable fields", () => {
     render(<DataSourceForm template={null} {...fields({ type: "device-system-data" })} />);
-    expect(screen.getByText(/reads local OS facts from this Pi/)).toBeInTheDocument();
+    expect(screen.getByText(/reads local OS facts from this device/)).toBeInTheDocument();
     expect(screen.queryByLabelText("URL")).not.toBeInTheDocument();
   });
 

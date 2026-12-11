@@ -19,6 +19,9 @@ type WizardOption = {
   description: string;
   icon: LucideIcon;
   action: () => void;
+  /** The device type the option creates, or the step it opens; used to hide what the backend does not offer. */
+  deviceType?: DataSource["type"];
+  opens?: WizardStep;
 };
 
 const setupDeviceModalClassName = "h-[min(90vh,760px)]";
@@ -108,7 +111,14 @@ export function AltAddDeviceFlow({
     setStep(parentStep(step));
   }
 
-  const options = stepOptions(step, setStep, selectTemplate).filter((option) => (option.title !== "BH1750 Light Sensor" || capabilities?.sensors?.enabled) && (option.title !== "PIM576 SPI LCD" || capabilities?.displays?.enabled));
+  const platform = capabilities?.platform ?? "pi";
+  const isOffered = (option: WizardOption): boolean => {
+    if (option.deviceType) return !capabilities?.deviceTypes || capabilities.deviceTypes.includes(option.deviceType);
+    if (option.opens) return stepOptions(option.opens, platform, setStep, selectTemplate).some(isOffered);
+    return true;
+  };
+  const offersType = (type: DataSource["type"]) => !capabilities?.deviceTypes || capabilities.deviceTypes.includes(type);
+  const options = stepOptions(step, platform, setStep, selectTemplate).filter((option) => isOffered(option) && (option.title !== "BH1750 Light Sensor" || capabilities?.sensors?.enabled) && (option.title !== "PIM576 SPI LCD" || capabilities?.displays?.enabled));
   const provisioningSteps = altDeviceProvisioningSteps(fields);
   const provisioningStep = provisioningSteps[provisioningStepIndex];
   const isFinalProvisioningStep = provisioningStepIndex === provisioningSteps.length - 1;
@@ -237,18 +247,18 @@ export function AltAddDeviceFlow({
       }
     >
       {step === "sensor-templates" && !capabilities?.sensors?.enabled && <p className="type-body text-text-secondary">Enable I2C sensors in Devices → Hardware support to add a BH1750 light sensor.</p>}
-      <SetupDevicePicker step={step} options={options} />
-      {step === "root" && !capabilities?.displays?.enabled && <p className="type-body text-text-secondary">Enable SPI displays in Devices → Hardware support to add a PIM576 LCD.</p>}
+      <SetupDevicePicker step={step} platform={platform} options={options} />
+      {step === "root" && offersType("spi-display") && !capabilities?.displays?.enabled && <p className="type-body text-text-secondary">Enable SPI displays in Devices → Hardware support to add a PIM576 LCD.</p>}
     </Modal>
   );
 }
 
-function SetupDevicePicker({ step, options }: { step: WizardStep; options: WizardOption[] }) {
+function SetupDevicePicker({ step, platform, options }: { step: WizardStep; platform: Platform; options: WizardOption[] }) {
   return (
     <div className="gap-detail-near grid">
       <div>
-        <h3 className="type-title text-text-primary m-0">{stepIntro(step).title}</h3>
-        <p className="type-body text-text-secondary mt-detail-tight m-0">{stepIntro(step).description}</p>
+        <h3 className="type-title text-text-primary m-0">{stepIntro(step, platform).title}</h3>
+        <p className="type-body text-text-secondary mt-detail-tight m-0">{stepIntro(step, platform).description}</p>
       </div>
       <div className="gap-detail-close grid auto-rows-fr grid-cols-3">
         {options.map((option) => (
@@ -288,7 +298,7 @@ function SetupDeviceBreadcrumb({ step, final }: { step: WizardStep; final?: stri
   );
 }
 
-function stepIntro(step: WizardStep) {
+function stepIntro(step: WizardStep, platform: Platform) {
   switch (step) {
     case "boards":
       return { title: "Boards", description: "Connect a microcontroller board and generate starter setup." };
@@ -305,6 +315,7 @@ function stepIntro(step: WizardStep) {
     case "actuators":
       return { title: "Actuators", description: "Control physical devices connected to this Pi." };
     default:
+      if (platform === "desktop") return { title: "Choose what you want to set up", description: "Start with a board, a protocol integration, or this PC's system data." };
       return { title: "Choose what you want to set up", description: "Start with a board, protocol integration, Pi-connected device, or this Pi's system data." };
   }
 }
@@ -336,8 +347,11 @@ function parentStep(step: WizardStep): WizardStep {
   return "root";
 }
 
+type Platform = NonNullable<DataSourceCapabilities["platform"]>;
+
 function stepOptions(
   step: WizardStep,
+  platform: Platform,
   setStep: (step: WizardStep) => void,
   selectTemplate: (template: DataSourceTemplate) => void,
 ): WizardOption[] {
@@ -346,12 +360,12 @@ function stepOptions(
       return [templateOption("ESP32", "Create an ESP32 MQTT board and get starter Arduino firmware after saving.", findInputTemplate("ESP32 MQTT Board"), selectTemplate)];
     case "protocols":
       return [
-        { title: "Inbound", description: "Fetch, receive, or subscribe to JSON data for workflows.", icon: Radio, action: () => setStep("protocol-inbound") },
-        { title: "Outbound", description: "Send JSON commands from workflows to an external service or device.", icon: Cable, action: () => setStep("protocol-outbound") },
+        { title: "Inbound", description: "Fetch, receive, or subscribe to JSON data for workflows.", icon: Radio, action: () => setStep("protocol-inbound"), opens: "protocol-inbound" },
+        { title: "Outbound", description: "Send JSON commands from workflows to an external service or device.", icon: Cable, action: () => setStep("protocol-outbound"), opens: "protocol-outbound" },
       ];
     case "protocol-inbound":
       return [
-        templateOption("REST API", "Fetch JSON from an external API, Pi service, or Docker-network endpoint.", findInputTemplate("HTTP JSON Source"), selectTemplate),
+        templateOption("REST API", "Fetch JSON from an external API or a service on your network.", findInputTemplate("HTTP JSON Source"), selectTemplate),
         templateOption("MQTT", "Subscribe to a broker topic and ingest JSON messages.", findInputTemplate("MQTT Subscriber"), selectTemplate),
         templateOption("Webhook", "Generate a URL that receives pushed JSON from another app or device.", findInputTemplate("Webhook Receiver"), selectTemplate),
       ];
@@ -362,7 +376,7 @@ function stepOptions(
       ];
     case "sensors":
       return [
-        { title: "Template devices", description: "Use presets for buttons, motion, environmental, and light sensors.", icon: ThermometerSun, action: () => setStep("sensor-templates") },
+        { title: "Template devices", description: "Use presets for buttons, motion, environmental, and light sensors.", icon: ThermometerSun, action: () => setStep("sensor-templates"), opens: "sensor-templates" },
         templateOption("Any device", "Configure a custom Raspberry Pi GPIO input pin manually.", findInputTemplate("GPIO Input Pin"), selectTemplate),
       ];
     case "sensor-templates":
@@ -379,12 +393,12 @@ function stepOptions(
       ];
     default:
       return [
-        { title: "Boards", description: "Connect a microcontroller board and generate starter setup.", icon: Cpu, action: () => setStep("boards") },
-        { title: "Protocols", description: "Receive data or send commands using REST APIs, MQTT, or webhooks.", icon: Radio, action: () => setStep("protocols") },
-        { title: "Sensors", description: "Add GPIO and environmental sensor devices attached to this Pi.", icon: ThermometerSun, action: () => setStep("sensors") },
-        { title: "Actuators", description: "Control physical devices connected to this Pi.", icon: Lightbulb, action: () => setStep("actuators") },
+        { title: "Boards", description: "Connect a microcontroller board and generate starter setup.", icon: Cpu, action: () => setStep("boards"), opens: "boards" },
+        { title: "Protocols", description: "Receive data or send commands using REST APIs, MQTT, or webhooks.", icon: Radio, action: () => setStep("protocols"), opens: "protocols" },
+        { title: "Sensors", description: "Add GPIO and environmental sensor devices attached to this Pi.", icon: ThermometerSun, action: () => setStep("sensors"), opens: "sensors" },
+        { title: "Actuators", description: "Control physical devices connected to this Pi.", icon: Lightbulb, action: () => setStep("actuators"), opens: "actuators" },
         templateOption("Raspberry Pi Camera", "Capture photos or short video clips from workflows.", findInputTemplate("Raspberry Pi Camera"), selectTemplate),
-        templateOption("This Pi system data", "Record local device specifications, performance, network status, and coarse locale data.", findInputTemplate("Device System Data"), selectTemplate),
+        templateOption(platform === "desktop" ? "This PC system data" : "This Pi system data", "Record local device specifications, performance, network status, and coarse locale data.", findInputTemplate("Device System Data"), selectTemplate),
       ];
   }
 }
@@ -395,7 +409,7 @@ function templateOption(
   template: DataSourceTemplate,
   selectTemplate: (template: DataSourceTemplate) => void,
 ): WizardOption {
-  return { title, description, icon: templateIcon(template), action: () => selectTemplate(template) };
+  return { title, description, icon: templateIcon(template), action: () => selectTemplate(template), deviceType: template.type };
 }
 
 function findInputTemplate(title: string) {

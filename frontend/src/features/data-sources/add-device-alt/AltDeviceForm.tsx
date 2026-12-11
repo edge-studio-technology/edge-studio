@@ -559,7 +559,7 @@ function SetupFields({ fields }: { fields: DeviceFormFields }) {
 
       {type === "device-system-data" && (
         <p className="type-body text-text-secondary m-0">
-          No connection settings are needed. This source reads local OS facts from this Pi.
+          No connection settings are needed. This source reads local OS facts from this device.
         </p>
       )}
     </div>

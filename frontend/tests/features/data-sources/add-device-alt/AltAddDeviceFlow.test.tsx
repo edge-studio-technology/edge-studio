@@ -52,6 +52,29 @@ describe("AltAddDeviceFlow", () => {
     expect(screen.getByRole("button", { name: /This Pi system data/ })).toBeInTheDocument();
   });
 
+  it("offers only the device types the desktop backend supports", async () => {
+    renderFlow({
+      capabilities: {
+        gpioInput: { available: false, devicePath: "", reason: null },
+        platform: "desktop",
+        deviceTypes: ["json-api", "webhook", "mqtt", "device-system-data", "http-output", "mqtt-output"],
+      },
+    });
+    expect(screen.getByText("Start with a board, a protocol integration, or this PC's system data.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Boards/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Protocols/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /This PC system data/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Sensors/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Actuators/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Raspberry Pi Camera/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Enable SPI displays/)).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: /Protocols/ }));
+    await userEvent.click(screen.getByRole("button", { name: /Inbound/ }));
+    expect(screen.getByRole("button", { name: /REST API/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Webhook/ })).toBeInTheDocument();
+  });
+
   it("saves the PIM576 output with a chosen rotation through the active wizard", async () => {
     createDataSource.mockResolvedValue({ item: { id: "lcd", name: "PIM576 SPI LCD", type: "spi-display" } });
     renderFlow({ capabilities: { gpioInput: { available: false, devicePath: "", reason: null }, displays: { enabled: true, available: true, reason: null, supportedModels: ["pim576"] } } });

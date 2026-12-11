@@ -362,8 +362,8 @@ export function DataSourceForm({
         </>
       ) : type === "device-system-data" ? (
         <MutedText>
-          Device System Data reads local OS facts from this Pi: device specs, performance counters,
-          network interface status, and coarse timezone/locale context. It does not use an external
+          Device System Data reads local OS facts from this device: device specs, performance counters,
+          GPU, disk and battery readings, network interface status, and coarse timezone/locale context. It does not use an external
           endpoint or require wiring.
         </MutedText>
       ) : type === "http-output" ? (

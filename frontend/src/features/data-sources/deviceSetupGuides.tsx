@@ -632,15 +632,15 @@ function deviceSystemDataGuide(source: DataSource) {
   return guide(
     source,
     "Device System Data Setup Guide",
-    "Read local system facts from this Raspberry Pi without wiring an external sensor or calling an external API.",
+    "Read local system facts from this device without wiring an external sensor or calling an external API.",
     [
       {
         title: "What gets read",
         description: "The categories of local system data collected by this source.",
         items: [
           "Device specs: hostname, OS platform, kernel release, CPU model/count, architecture, and total memory.",
-          "Performance: uptime, load average, free memory, total memory, and CPU temperature when the Pi exposes it.",
-          "Network: local interface names, IP addresses, address family, CIDR, and whether the address is internal.",
+          "Performance: uptime, CPU load, load average (not on Windows), free and total memory, CPU temperature when the OS exposes it, GPU model, load and temperature, disk usage, and battery charge.",
+          "Network: local interface names, IP addresses, address family, CIDR, whether the address is internal, and each link's type, state, speed and bytes sent and received.",
           "Location context: timezone and locale only.",
         ],
       },
