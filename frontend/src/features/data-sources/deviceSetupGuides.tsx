@@ -638,9 +638,10 @@ function deviceSystemDataGuide(source: DataSource) {
         title: "What gets read",
         description: "The categories of local system data collected by this source.",
         items: [
-          "Device specs: hostname, OS platform, kernel release, CPU model/count, architecture, and total memory.",
+          "Device specs: OS platform, kernel release, CPU model/count, architecture, and total memory.",
           "Performance: uptime, CPU load, load average (not on Windows), free and total memory, CPU temperature when the OS exposes it, GPU model, load and temperature, disk usage, and battery charge.",
-          "Network: local interface names, IP addresses, address family, CIDR, whether the address is internal, and each link's type, state, speed and bytes sent and received.",
+          "Network: each link's name, type, state, speed and bytes sent and received.",
+          "Device identifiers, only when included: the hostname and local IP addresses (address family, CIDR, and whether the address is internal).",
           "Location context: timezone and locale only.",
         ],
       },
@@ -648,8 +649,8 @@ function deviceSystemDataGuide(source: DataSource) {
         title: "Privacy boundaries",
         description: "Data this source intentionally excludes and the privacy implications of what remains.",
         items: [
-          "This source does not collect public-IP geolocation, GPS coordinates, Wi-Fi SSIDs, Wi-Fi BSSIDs, MAC addresses, or CPU serial numbers.",
-          "Network interface IP addresses can still identify the device on your LAN. Review previews before stamping data publicly.",
+          "This source does not collect public IP addresses, public-IP geolocation, GPS coordinates, Wi-Fi SSIDs, Wi-Fi BSSIDs, MAC addresses, or CPU serial numbers.",
+          "Included device identifiers can identify this device and often its owner. Leave them out for data you publish or share.",
           "No URL, API key, wiring, helper service, or external endpoint is required.",
         ],
       },
@@ -660,6 +661,7 @@ function deviceSystemDataGuide(source: DataSource) {
           ["Performance", source.config.includePerformance === false ? "Disabled" : "Enabled"],
           ["Network", source.config.includeNetwork === false ? "Disabled" : "Enabled"],
           ["Timezone/locale", source.config.includeLocation === false ? "Disabled" : "Enabled"],
+          ["Device identifiers", source.config.includeIdentifiers === true ? "Included" : "Left out"],
         ],
       },
       {

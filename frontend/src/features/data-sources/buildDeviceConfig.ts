@@ -95,6 +95,7 @@ export function buildDeviceConfigInput(
       includePerformance: true,
       includeNetwork: true,
       includeLocation: true,
+      includeIdentifiers: fields.includeIdentifiers,
     };
   return {
     url,

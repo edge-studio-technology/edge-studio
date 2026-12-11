@@ -40,6 +40,7 @@ export type DataSource = {
     includePerformance?: boolean;
     includeNetwork?: boolean;
     includeLocation?: boolean;
+    includeIdentifiers?: boolean;
   };
   lastReadAt: string | null;
   lastError: string | null;

@@ -35,6 +35,26 @@ import type {
 import type { DataSourceRecord } from "../../../src/features/data-sources/dataSources.repository.js";
 import { env } from "../../../src/config/env.js";
 
+// A host with public IPv6 and IPv4 addresses alongside private, link-local and loopback ones.
+vi.mock("node:os", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:os")>();
+  const address = (family: string, value: string, internal = false) => ({ family, address: value, internal, cidr: `${value}/64`, netmask: "", mac: "aa:bb:cc:dd:ee:ff" });
+  const networkInterfaces = () => ({
+    Ethernet: [
+      address("IPv6", "2001:2042:3490:e900:5182:5ada:79df:c255"),
+      address("IPv6", "fe80::4cb9:cfb1:debd:7182"),
+      address("IPv6", "fd12:3456::1"),
+      address("IPv4", "192.168.1.124"),
+      address("IPv4", "81.230.10.20"),
+      address("IPv4", "10.0.0.5"),
+      address("IPv4", "172.20.0.2")
+    ],
+    Loopback: [address("IPv6", "::1", true), address("IPv4", "127.0.0.1", true)]
+  });
+  const hostname = () => "test-host";
+  return { ...actual, default: { ...actual, networkInterfaces, hostname }, networkInterfaces, hostname };
+});
+
 const hardwareReading = vi.hoisted(() => ({
   cpuLoadPercent: 12.5, cpuTemperatureC: null, gpus: [], disks: [], battery: { present: false },
   links: [{ name: "Ethernet", type: "wired", state: "up", speedMbps: 100, isDefault: true, rxBytes: 1, txBytes: 2 }]
@@ -306,6 +326,12 @@ describe("parseDeviceSystemDataConfig", () => {
     assert.equal(config.includeLocation, true);
   });
 
+  it("leaves device identifiers out unless explicitly included", () => {
+    assert.equal(parseDeviceSystemDataConfig({}).includeIdentifiers, false);
+    assert.equal(parseDeviceSystemDataConfig({ includeIdentifiers: "yes" as unknown as boolean }).includeIdentifiers, false);
+    assert.equal(parseDeviceSystemDataConfig({ includeIdentifiers: true }).includeIdentifiers, true);
+  });
+
   it("only false explicitly disables a flag", () => {
     const config = parseDeviceSystemDataConfig({ includeSpecs: false, includeNetwork: "no" as unknown as boolean });
     assert.equal(config.includeSpecs, false);
@@ -350,7 +376,7 @@ describe("process*Payload helpers", () => {
 
 describe("readDeviceSystemDataSource", () => {
   it("includes only the sections enabled in config", async () => {
-    const result = await readDeviceSystemDataSource({ includeSpecs: true, includePerformance: false, includeNetwork: false, includeLocation: false });
+    const result = await readDeviceSystemDataSource({ includeSpecs: true, includePerformance: false, includeNetwork: false, includeLocation: false, includeIdentifiers: false });
     const preview = result.preview as Record<string, unknown>;
     assert.ok("specs" in preview);
     assert.ok(!("performance" in preview));
@@ -361,7 +387,7 @@ describe("readDeviceSystemDataSource", () => {
   });
 
   it("includes every section when all flags are enabled", async () => {
-    const result = await readDeviceSystemDataSource({ includeSpecs: true, includePerformance: true, includeNetwork: true, includeLocation: true });
+    const result = await readDeviceSystemDataSource({ includeSpecs: true, includePerformance: true, includeNetwork: true, includeLocation: true, includeIdentifiers: false });
     const preview = result.preview as Record<string, unknown>;
     assert.ok("specs" in preview);
     assert.ok("performance" in preview);
@@ -369,8 +395,24 @@ describe("readDeviceSystemDataSource", () => {
     assert.ok("location" in preview);
   });
 
+  it("leaves out the hostname and IP addresses unless identifiers are included", async () => {
+    const result = await readDeviceSystemDataSource({ includeSpecs: true, includePerformance: false, includeNetwork: true, includeLocation: false, includeIdentifiers: false });
+    const preview = result.preview as { specs: Record<string, unknown>; network: Record<string, unknown> };
+    assert.ok(!("hostname" in preview.specs));
+    assert.ok(!("interfaces" in preview.network));
+    assert.deepEqual(preview.network.links, hardwareReading.links);
+  });
+
+  it("includes the hostname and local addresses, but never public ones, when identifiers are included", async () => {
+    const result = await readDeviceSystemDataSource({ includeSpecs: true, includePerformance: false, includeNetwork: true, includeLocation: false, includeIdentifiers: true });
+    const preview = result.preview as { specs: Record<string, unknown>; network: { interfaces: { name: string; addresses: { address: string }[] }[] } };
+    assert.equal(preview.specs.hostname, "test-host");
+    const addresses = preview.network.interfaces.flatMap((entry) => entry.addresses.map((address) => address.address));
+    assert.deepEqual(addresses, ["fe80::4cb9:cfb1:debd:7182", "fd12:3456::1", "192.168.1.124", "10.0.0.5", "172.20.0.2", "::1", "127.0.0.1"]);
+  });
+
   it("adds CPU load, GPU, disk, battery and network link readings", async () => {
-    const result = await readDeviceSystemDataSource({ includeSpecs: false, includePerformance: true, includeNetwork: true, includeLocation: false });
+    const result = await readDeviceSystemDataSource({ includeSpecs: false, includePerformance: true, includeNetwork: true, includeLocation: false, includeIdentifiers: false });
     const preview = result.preview as { performance: Record<string, unknown>; network: Record<string, unknown> };
     assert.equal(preview.performance.cpuLoadPercent, 12.5);
     assert.deepEqual(preview.performance.battery, { present: false });
