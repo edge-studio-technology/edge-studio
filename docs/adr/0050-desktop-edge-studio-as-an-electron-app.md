@@ -71,6 +71,10 @@ image (ADR 0046), and on the node's `keys`, `sign`, `verify` and `getaddress` RP
   pins the image.
 - The backend uses `better-sqlite3` 13 or later, whose bundled N-API binaries load in any Electron version without a
   rebuild.
+- Electron's Node uses BoringSSL, which has no SHA3. The backend hashes with native SHA3-256 where the runtime has it
+  (the Pi) and with `@noble/hashes` otherwise; both give the same digest.
+- On Windows, Minima's RPC headers end in `\r\r\n` (its own `\r` for `rpccrlf` plus Java's `\r\n` line separator),
+  which Node 24 rejects. The app starts Java with `-Dline.separator=\n`, so the node writes the same bytes as on Linux.
 - Each installer carries a Java runtime for its platform (mac-arm64, mac-x64, win-x64).
 - Minima Core has no tagged releases; its jar is committed to the repository. Each Minima version bump updates the
   image digest in `docker-compose.yml` and the commit and sha256 in `desktop/runtime.lock.json`, which must name the
@@ -88,3 +92,5 @@ image (ADR 0046), and on the node's `keys`, `sign`, `verify` and `getaddress` RP
 
 - 2026-12-11: Windows spike: Minima RPC is protected by a generated password instead of a loopback binding; the Minima
   jar comes from a pinned `minima-core` commit; `better-sqlite3` 13 removes the per-platform rebuild.
+- 2026-12-11: Windows spike testing: SHA3 falls back to `@noble/hashes` under Electron; Java runs with a `\n` line
+  separator so Minima's RPC responses are valid HTTP.
