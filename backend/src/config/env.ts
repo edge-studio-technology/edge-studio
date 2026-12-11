@@ -67,6 +67,8 @@ export const env = {
   displaysEnabled: process.env.ENABLE_DISPLAYS === "true",
   displayHelperUrl: process.env.DISPLAY_HELPER_URL ?? "http://host.docker.internal:38183",
   displayHelperToken: process.env.DISPLAY_HELPER_TOKEN ?? "",
+  // Which device catalogue and adapters apply: the Raspberry Pi stack or the desktop app (ADR 0050).
+  platform: (process.env.EDGE_STUDIO_PLATFORM === "desktop" ? "desktop" : "pi") as "pi" | "desktop",
   port: Number(process.env.PORT ?? 3000),
   listenHost: process.env.LISTEN_HOST ?? "0.0.0.0",
   // Desktop builds serve the built frontend from the backend; on the Pi nginx serves it (ADR 0050).
