@@ -17,23 +17,37 @@ let minimaRpcPassword = "";
 let backend: RunningBackend | undefined;
 let stopping = false;
 
-function openMainWindow(backendUrl: string) {
-  const window = new BrowserWindow({
-    width: 1400,
-    height: 900,
-    title: "Edge Studio",
-    webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false },
-  });
+const secureWebPreferences = { contextIsolation: true, sandbox: true, nodeIntegration: false };
 
-  const isAppUrl = (url: string) => new URL(url).origin === backendUrl;
-  window.webContents.on("will-navigate", (event, url) => {
+function isAppUrl(url: string) {
+  if (!backend) return false;
+  try {
+    return new URL(url).origin === backend.url;
+  } catch {
+    return false;
+  }
+}
+
+// Every window, including report windows the app opens, stays on the backend's origin, where the session cookie
+// applies; other web links go to the system browser.
+function restrictToAppOrigin(contents: Electron.WebContents) {
+  contents.on("will-navigate", (event, url) => {
     if (!isAppUrl(url)) event.preventDefault();
   });
-  window.webContents.setWindowOpenHandler(({ url }) => {
+  contents.setWindowOpenHandler(({ url }) => {
+    if (isAppUrl(url)) {
+      return {
+        action: "allow",
+        overrideBrowserWindowOptions: { width: 1000, height: 800, webPreferences: secureWebPreferences },
+      };
+    }
     if (url.startsWith("https://") || url.startsWith("http://")) void shell.openExternal(url);
     return { action: "deny" };
   });
+}
 
+function openMainWindow(backendUrl: string) {
+  const window = new BrowserWindow({ width: 1400, height: 900, title: "Edge Studio", webPreferences: secureWebPreferences });
   void window.loadURL(backendUrl);
 }
 
@@ -74,6 +88,8 @@ if (!app.requestSingleInstanceLock()) {
       window.focus();
     }
   });
+
+  app.on("web-contents-created", (_event, contents) => restrictToAppOrigin(contents));
 
   app.on("before-quit", (event) => {
     if (stopping) return;
