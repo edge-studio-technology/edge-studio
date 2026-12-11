@@ -1,0 +1,78 @@
+# 0050: Desktop Edge Studio as an Electron App in This Repository
+
+**Status:** Accepted
+**Date:** 2026-12-11
+
+## Context
+
+Edge Studio is to ship as native Windows and macOS apps alongside the Raspberry Pi version. The desktop apps need
+Integritas Connect, OS device data (network, battery, CPU, RAM, disk, GPU, temperature), Integritas stamping,
+marketplace publishing, the Minima node and wallet, and automation. Other features may be shown as "Coming soon".
+
+On the Pi, the backend, frontend, Minima Core and the marketplace publisher run as Docker Compose services. The
+backend reaches Minima at `minima:9005`, uses container paths (`/data`, `/minima-backups`), reads the Docker socket for
+status and node restarts, is updated by the update agent, and reaches hardware through the host agent and helpers.
+Marketplace publishing depends on the publisher, a Node.js service from `edgeMarketPlaceDelivery` shipped only as an
+image (ADR 0046), and on the node's `keys`, `sign`, `verify` and `getaddress` RPCs (ADRs 0045, 0047).
+
+## Decision
+
+- **One repository.** Desktop is a new `desktop/` part (the Electron shell) beside `backend/` and `frontend/`. The Pi
+  and desktop products share the backend and frontend code and one release-please version; desktop installers are
+  attached to the same release.
+- **One app for Windows and macOS.** Platform differences are limited to packaging, code signing, the bundled Java
+  runtime and OS data probes.
+- **The platform is chosen once, at start-up.** The backend reads `EDGE_STUDIO_PLATFORM` (`pi` or `desktop`) and
+  selects adapters for the Minima node lifecycle and restart, updates, and the device and block catalogue. It reports
+  what is available through the host-capabilities API, and the frontend shows unavailable features as "Coming soon"
+  or hides them. Feature code does not branch on the platform.
+- **Desktop processes.** The Electron main process starts:
+  - the backend as a Node child process, listening only on `127.0.0.1` on a port Electron picks;
+  - the Java Minima Core node, the same version the Pi pins, with a `jlink` Java runtime per platform and its RPC on
+    `127.0.0.1`;
+  - the publisher as a Node child process, from a non-Docker build that the delivery repository publishes;
+  - a window that loads the frontend build.
+
+  Runtime data lives in the OS application data folder.
+- **Same sign-in.** The local admin PIN login and Integritas Connect work as on the Pi.
+- **Automation runs on desktop.** Pi hardware sources and blocks (GPIO, Raspberry Pi Camera, BME280/BME680, BH1750,
+  PIM576) are unavailable. The Webhook Receiver accepts calls only from the same machine.
+- **Device System Data gains battery, GPU, temperature and network statistics** on both platforms. A field the OS
+  does not provide is reported as unavailable. The data-source rule against stable identifiers (MAC addresses, Wi-Fi
+  SSIDs, serial numbers) still applies.
+- **The app stays online in the tray.** Closing the window keeps the backend, node and publisher running, and the
+  app prevents system sleep while it runs, so buyers and automations keep working. Quitting from the tray stops
+  everything.
+- **Uninstall keeps the Minima data folder.** The node key is the seller's marketplace identity (ADR 0047).
+- **Updates.** Desktop updates through signed installers and the Electron auto-updater. The update agent and host
+  agent remain Pi-only.
+
+## Alternatives considered
+
+- **A repository per platform (Pi, Windows, Mac).** Every shared fix would be ported up to three times, and the copies
+  drift.
+- **A long-lived branch per platform.** Every change on `dev` becomes a merge into the other branches, with
+  conflicts in exactly the shared files.
+- **Separate Windows and macOS apps.** The differences are packaging-level and handled by Electron's tooling.
+- **Run the existing Compose stack under Docker Desktop.** Not a native app, a heavy prerequisite for users, and
+  Docker Desktop's commercial licensing applies to company use.
+- **Tauri.** Smaller binaries, but the backend is Node.js, so it would need a bundled Node sidecar anyway.
+- **The C++ Minima node.** Not chosen: the Java node matches the Pi's Minima Core RPC surface, which publishing,
+  backups and resync depend on.
+- **Platform checks throughout feature code.** Spreads the difference across the codebase instead of a few
+  adapters.
+
+## Consequences
+
+- The delivery repository must publish a non-Docker publisher build with each release, and Edge Studio pins it as it
+  pins the image.
+- `better-sqlite3` is a native module and must be rebuilt for each Electron platform and architecture in CI.
+- Each installer carries a Java runtime for its platform (mac-arm64, mac-x64, win-x64).
+- Code signing needs an Apple Developer ID and a Windows signing certificate; both are paid and approved separately.
+- The `Secure` session cookie needs the window to reach the backend from a secure origin; the first spike settles
+  how.
+- Preventing sleep costs battery on laptops, and a machine that is off or has quit the app is `publisher_offline` to
+  buyers.
+- Some device data is unavailable without extra privileges, such as temperature on Apple Silicon and on Windows
+  without administrator rights.
+- A Minima node already running on the user's machine can clash with the bundled node's ports.
