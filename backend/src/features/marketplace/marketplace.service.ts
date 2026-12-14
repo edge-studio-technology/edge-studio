@@ -18,6 +18,7 @@ import {
   saveMarketplaceConnection,
   type MarketplaceConnection,
 } from "./marketplaceConnection.service.js";
+import { withoutTrailingSlashes } from "../../shared/format.js";
 
 // The Data Marketplace is a separate service. Edge Studio's backend is its only client here: it holds the
 // installation key, states the acting user and role on every call, and pushes this installation's data sources.
@@ -46,13 +47,13 @@ export function isMarketplaceConfigured() {
 }
 
 /** The marketplace's address without a trailing slash; "" while not connected. */
-export const marketplaceBaseUrl = () => getMarketplaceConnection().url.replace(/\/+$/, "");
+export const marketplaceBaseUrl = () => withoutTrailingSlashes(getMarketplaceConnection().url);
 
 // connection: the one in use, or one to be checked before it is saved (connectMarketplace).
 export async function marketplaceRequest(method: string, path: string, actor: MarketplaceActor, body?: unknown, connection: MarketplaceConnection = getMarketplaceConnection()): Promise<MarketplaceResult> {
   try {
     const { response, body: parsed } = await fetchJsonWithTimeout(
-      `${connection.url.replace(/\/+$/, "")}${path}`,
+      `${withoutTrailingSlashes(connection.url)}${path}`,
       {
         method,
         headers: {

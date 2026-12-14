@@ -30,6 +30,7 @@ import {
   type MarketplaceActor,
   type MarketplaceResult,
 } from "./marketplace.service.js";
+import { withoutTrailingSlashes } from "../../shared/format.js";
 
 // Signed-in browser routes: a fixed allowlist of marketplace calls, made with the installation key on behalf of
 // the session user. Never a generic proxy. The payout wallet is set here, signed by this node (A15).
@@ -111,7 +112,7 @@ marketplaceRouter.get("/status", (req, res) => res.json(marketplaceStatus(req)))
 // ADR 0049: an admin connects this installation with the key the marketplace operator issued. The key is checked
 // with the marketplace before it is saved (encrypted), and never sent back.
 marketplaceRouter.put("/connection", requireRole("admin"), async (req, res, next) => {
-  const url = typeof req.body?.url === "string" ? req.body.url.trim().replace(/\/+$/, "") : "";
+  const url = typeof req.body?.url === "string" ? withoutTrailingSlashes(req.body.url.trim()) : "";
   const key = typeof req.body?.key === "string" ? req.body.key.trim() : "";
   if (!isAllowedMarketplaceUrl(url)) return badRequest(res, "Enter the marketplace's https address", { field: "url" });
   if (!/^\S{1,512}$/.test(key)) return badRequest(res, "Paste the installation key the marketplace operator gave you", { field: "key" });
