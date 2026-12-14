@@ -77,5 +77,11 @@ Deleting `minima\` deletes the node's wallet. Back it up first.
   marketplace deliveries continue. Open or quit it from the tray icon. Starting it again opens the window;
   starting it with `--quit` stops the running app.
 - While it runs, it keeps the system from sleeping (the screen can still turn off).
+- When Minima exits on its own (after a resync, `quit`, or a crash), the app starts it again, like Docker's
+  `unless-stopped` policy on the Pi, waiting longer each time if it keeps exiting soon after starting. The backend's
+  Restart, Resync and node state use the app's reports on the node process in place of Docker; the Minima page shows
+  them as **Node process**.
+- Settings explains updating (run a newer installer) and uninstalling (Windows Settings → Apps) in place of the Pi's
+  update page and uninstall command, and the sidebar shows no update notice.
 - Quitting stops the publisher, asks the backend to stop, then sends Minima `quit` and waits up to 60 seconds before
   killing it.

@@ -26,6 +26,7 @@ import {
 import { ChangeCredentialPanel } from "../features/auth/ChangeCredentialPanel";
 import { SessionSettingsPanel } from "../features/auth/SessionSettingsPanel";
 import { useAuth } from "../features/auth/hooks";
+import { usePlatform } from "../app/usePlatform";
 import { StorageHistoryPanel } from "../features/storage-history/StorageHistoryPanel";
 import { RetentionSettingsPanel } from "../features/storage-history/RetentionSettingsPanel";
 import { CameraRetentionSettingsPanel } from "../features/storage-history/CameraRetentionSettingsPanel";
@@ -39,6 +40,7 @@ export function AuthSettingsPage() {
   const [uninstallMode, setUninstallMode] = useState<"keep" | "delete">("keep");
   const { signOut } = useAuth();
   const navigate = useNavigate();
+  const desktop = usePlatform() === "desktop";
 
   // Changing a credential revokes every session server-side, so the
   // browser is holding a dead cookie from here on — force the login screen.
@@ -164,6 +166,27 @@ export function AuthSettingsPage() {
           className="pt-4 pb-6"
           defaultOpen
         >
+          {desktop ? (
+            <div className="gap-detail-close mt-2 grid">
+              <SubSection
+                icon={<RefreshCw size={13} aria-hidden />}
+                title="Software update"
+              >
+                <p className="type-body text-text-secondary m-0">
+                  Run the installer for a newer version of Edge Studio. Your wallet and data are kept.
+                </p>
+              </SubSection>
+              <SubSection
+                icon={<Terminal size={13} aria-hidden />}
+                title="Uninstall Edge Studio"
+              >
+                <p className="type-body text-text-secondary m-0">
+                  Remove Edge Studio in Windows Settings → Apps → Installed apps. Your wallet and data stay in
+                  %APPDATA%\Edge Studio until you delete that folder.
+                </p>
+              </SubSection>
+            </div>
+          ) : (
           <div className="gap-detail-close mt-2 grid">
             <SubSection
               icon={<RefreshCw size={13} aria-hidden />}
@@ -206,6 +229,7 @@ export function AuthSettingsPage() {
               </p>
             </SubSection>
           </div>
+          )}
         </Disclosure>
       </Card>
     </Page>

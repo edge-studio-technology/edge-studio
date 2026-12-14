@@ -140,7 +140,7 @@ export function DashboardDevices() {
                 </span>
               )
             }
-            description="Primary Pi Wallet"
+            description="Primary wallet"
             status={walletUnavailable ? unavailableStatus : "neutral"}
           />
           <MetricCard

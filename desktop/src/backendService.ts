@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import net from "node:net";
 import path from "node:path";
-import { utilityProcess, type UtilityProcess } from "electron";
+import { app, utilityProcess, type UtilityProcess } from "electron";
 
 const STARTUP_TIMEOUT_MS = 30_000;
 const STOP_GRACE_MS = 10_000;
@@ -89,6 +89,8 @@ export async function startBackend(options: BackendOptions): Promise<RunningBack
       MINIMA_RPC_PASSWORD: options.minimaRpcPassword,
       MINIMA_BACKUPS_DIR: options.minimaBackupsDir,
       EDGE_STUDIO_PLATFORM: "desktop",
+      // A packaged app carries the root release version (electron-builder.config.mjs); a dev run stays "unknown".
+      ...(app.isPackaged ? { EDGE_STUDIO_BUILD_VERSION: app.getVersion() } : {}),
       MARKETPLACE_DELIVERY_SECRET: options.marketplaceDeliverySecret,
       // The publisher runs on this machine, so it reads listing files from the backend's own folder.
       PUBLISHER_LISTING_FILES_DIR: path.join(options.dataDir, "marketplace-files"),

@@ -12,6 +12,7 @@ import { ErrorBoundary } from "./ErrorBoundary";
 import { useStatusOverviewRefresh } from "../features/status/useStatusOverviewRefresh";
 import { useUpdateStatusRefresh } from "../features/update/useUpdateStatusRefresh";
 import { StatusBar, type StatusBarItem } from "./StatusBar";
+import { usePlatform } from "../app/usePlatform";
 
 // Route labels for pages reachable outside the sidebar (`nav`), so the feedback
 // modal's "Current page" card doesn't fall back to a raw path segment.
@@ -102,6 +103,9 @@ export function AppShell({
   const backendBuild = (findService(overview, "backend")?.details as { build?: { version: string } | null } | undefined)?.build;
   const integritasService = findService(overview, "integritas");
 
+  // The desktop app has no update agent; its updates come from the installer (ADR 0050).
+  const platform = usePlatform();
+  const desktop = platform === "desktop";
   const [updateAvailable, setUpdateAvailable] = useState(false);
   const [appVersion, setAppVersion] = useState<string | null>(null);
   const [availableVersion, setAvailableVersion] = useState<string | null>(null);
@@ -118,9 +122,10 @@ export function AppShell({
     );
     setAppVersion(status?.currentVersion ?? null);
     setAvailableVersion(status?.availableVersion ?? null);
-  });
+  }, { enabled: platform === "pi" });
 
   const showUpdateNotice =
+    !desktop &&
     updateAvailable && availableVersion !== null && availableVersion !== dismissedUpdateVersion;
 
   const statusItems: StatusBarItem[] = [
