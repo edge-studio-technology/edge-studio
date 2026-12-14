@@ -119,3 +119,8 @@ image (ADR 0046), and on the node's `keys`, `sign`, `verify` and `getaddress` RP
   restart, resync and node state the same facts (restart count, start time, running) from Docker on the Pi or from
   these reports on desktop, so ADR 0001's cycle detection works unchanged. Pi-only screens (update agent, uninstall
   command, container telemetry) are hidden on desktop, and Feedback reports the installer's build version.
+- 2026-12-14: Code signing: free signing through SignPath Foundation's open-source program, which requires every
+  bundled component under an OSI license (the marketplace publisher is now public and MIT) and signing requests from
+  a GitHub-hosted build. The `Desktop installer (Windows)` workflow builds the unsigned installer on release tags or by
+  hand and uploads it as the artifact SignPath signs. Windows shows SignPath Foundation as the publisher; each release
+  is approved for signing by hand.

@@ -44,6 +44,9 @@ This writes `release\Edge Studio Setup <version>.exe`, using the root `package.j
 - carries Minima Core's licence in `resources\runtime\minima\LICENSE`;
 - leaves `%APPDATA%\Edge Studio` (wallet and data) in place when uninstalled.
 
+The [Desktop installer workflow](../.github/workflows/desktop-windows.yml) builds the same installer on a GitHub-hosted
+Windows runner for each release tag, or when started by hand, and uploads it as a workflow artifact.
+
 It is not code-signed, so Windows SmartScreen shows "Windows protected your PC". Choose **More info → Run anyway**.
 That is fine for testing; customer builds need signing.
 

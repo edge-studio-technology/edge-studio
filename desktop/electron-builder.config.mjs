@@ -8,7 +8,7 @@ export default {
   productName: "Edge Studio",
   copyright: "Edge Studio contributors",
   // The Pi and desktop share one release version (ADR 0050).
-  extraMetadata: { version: rootPackage.version, description: "Edge Studio desktop app", author: "Edge Studio" },
+  extraMetadata: { version: rootPackage.version },
   directories: { output: "release", buildResources: "build" },
   files: ["dist/**/*", "package.json"],
   // main.ts looks for these under process.resourcesPath when packaged.

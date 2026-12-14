@@ -29,6 +29,28 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) for public requests, development and rev
 
 Edge Studio code and documentation are available under the [MIT License](LICENSE). Third-party dependencies and separately licensed material retain their own licenses and notices.
 
+## Code signing policy
+
+The Windows desktop installer is built from this repository by the [Desktop installer workflow](.github/workflows/desktop-windows.yml) on GitHub-hosted runners. Signing is being set up: free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org). Until then, installers are unsigned.
+
+Team roles:
+
+- Committers and reviewers: [members of edge-studio-technology](https://github.com/orgs/edge-studio-technology/people). Changes from outside contributors are reviewed before they are merged.
+- Approvers: [owners of edge-studio-technology](https://github.com/orgs/edge-studio-technology/people?query=role%3Aowner). Each release is approved for signing by hand.
+
+The signed files are Edge Studio's own. Bundled open-source components (the Eclipse Temurin Java runtime, Minima Core and Electron) are included unchanged under their own licenses.
+
+### Privacy
+
+Edge Studio sends data only to the services it is built to use, and keeps everything else on your device:
+
+- **Minima network:** the bundled Minima node connects to Minima peers, fetches a peer list from `spartacusrex.com` and uses `megammr.minima.global` to resync, like any Minima node.
+- **Integritas:** when you connect Edge Studio to Integritas, it sends the hashes you choose to stamp, and the feedback you choose to send, to `integritas.technology`.
+- **Data Marketplace:** when you connect to the marketplace, it sends your listings and serves the data you sell to buyers.
+- **Your own devices and services:** the HTTP, webhook and MQTT sources and targets you configure.
+
+Edge Studio has no analytics or telemetry. Device system data includes the hostname and local IP addresses only when a source opts in, and never public IP addresses.
+
 ## Installation On Raspberry Pi
 
 Testing changes from your own fork? Follow [the fork-to-Pi installation checklist](docs/guides/contributor-quickstart.md#fork-source-build-on-a-disposable-pi), which builds your branch with `DEV_MODE=true` and verifies the expected commit. The normal command below installs the official release.
