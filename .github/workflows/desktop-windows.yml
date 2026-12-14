@@ -1,0 +1,54 @@
+name: Desktop installer (Windows)
+
+# Builds the unsigned Windows installer from source on a GitHub-hosted runner and uploads it as an artifact.
+# Code signing (SignPath) takes its input from this artifact; see docs/adr/0050-desktop-edge-studio-as-an-electron-app.md.
+
+permissions:
+  contents: read
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+jobs:
+  installer:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - run: npm install
+
+      - name: Build backend and frontend
+        run: |
+          npm --prefix backend run build
+          npm --prefix frontend run build
+
+      - name: Install desktop dependencies
+        working-directory: desktop
+        run: npm ci
+
+      - name: Test desktop
+        working-directory: desktop
+        run: npm test
+
+      - name: Fetch the pinned runtime and stage the app
+        working-directory: desktop
+        run: |
+          npm run fetch-runtime
+          npm run stage
+
+      - name: Build the installer
+        working-directory: desktop
+        run: npm run dist -- --publish never
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: edge-studio-windows-installer
+          path: desktop/release/*.exe
+          if-no-files-found: error
