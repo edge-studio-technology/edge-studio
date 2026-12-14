@@ -1,6 +1,6 @@
 import type { ChildProcess } from "node:child_process";
 import path from "node:path";
-import { app, BrowserWindow, dialog, shell } from "electron";
+import { app, BrowserWindow, dialog, Menu, nativeImage, powerSaveBlocker, shell, Tray } from "electron";
 import { openAppLink, secureWebPreferences } from "./appLinks.js";
 import { startBackend, stopBackend, type RunningBackend } from "./backendService.js";
 import { MINIMA_RPC_PORT, startMinimaNode, stopMinimaNode } from "./minimaNode.js";
@@ -18,6 +18,9 @@ let minimaNode: ChildProcess | undefined;
 let minimaRpcPassword = "";
 let backend: RunningBackend | undefined;
 let publisher: Electron.UtilityProcess | undefined;
+let mainWindow: BrowserWindow | undefined;
+let tray: Tray | undefined;
+let toldAboutTray = false;
 let stopping = false;
 
 function isAppUrl(url: string) {
@@ -42,9 +45,37 @@ function restrictToAppOrigin(contents: Electron.WebContents) {
   });
 }
 
+function showMainWindow() {
+  if (!mainWindow) return;
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+}
+
+// Closing the window keeps Edge Studio running, so automations and marketplace deliveries continue (ADR 0050).
 function openMainWindow(backendUrl: string) {
-  const window = new BrowserWindow({ width: 1400, height: 900, title: "Edge Studio", webPreferences: secureWebPreferences });
-  void window.loadURL(backendUrl);
+  mainWindow = new BrowserWindow({ width: 1400, height: 900, title: "Edge Studio", webPreferences: secureWebPreferences });
+  mainWindow.on("close", (event) => {
+    if (stopping) return;
+    event.preventDefault();
+    mainWindow?.hide();
+    if (!toldAboutTray && process.platform === "win32") {
+      toldAboutTray = true;
+      tray?.displayBalloon({ title: "Edge Studio is still running", content: "Automations and marketplace deliveries continue. Quit from the tray icon." });
+    }
+  });
+  void mainWindow.loadURL(backendUrl);
+}
+
+function createTray(iconFile: string) {
+  tray = new Tray(nativeImage.createFromPath(iconFile).resize({ width: 16, height: 16 }));
+  tray.setToolTip("Edge Studio");
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: "Open Edge Studio", click: showMainWindow },
+    { type: "separator" },
+    { label: "Quit Edge Studio", click: () => app.quit() },
+  ]));
+  tray.on("click", showMainWindow);
 }
 
 async function startEdgeStudio() {
@@ -78,6 +109,9 @@ async function startEdgeStudio() {
     logFile: path.join(logsDir, "publisher.log"),
   });
 
+  createTray(path.join(resourcesRoot, "staged", "frontend", "es_logo", "png", "es-logo-purple.png"));
+  // Lets the screen sleep but not the system, so the node, automations and the publisher stay reachable.
+  powerSaveBlocker.start("prevent-app-suspension");
   openMainWindow(backend.url);
 }
 
@@ -87,16 +121,15 @@ async function stopEdgeStudio() {
   if (minimaNode) await stopMinimaNode(minimaNode, minimaRpcPassword);
 }
 
-if (!app.requestSingleInstanceLock()) {
+if (!app.requestSingleInstanceLock() || process.argv.includes("--quit")) {
   app.quit();
 } else {
-  app.on("second-instance", () => {
-    const [window] = BrowserWindow.getAllWindows();
-    if (window) {
-      if (window.isMinimized()) window.restore();
-      window.focus();
-    }
+  // Starting Edge Studio again opens the running app; with --quit it stops it (used by scripts and installers).
+  app.on("second-instance", (_event, argv) => {
+    if (argv.includes("--quit")) app.quit();
+    else showMainWindow();
   });
+  app.on("activate", showMainWindow);
 
   app.on("web-contents-created", (_event, contents) => restrictToAppOrigin(contents));
 
