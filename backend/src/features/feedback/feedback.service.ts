@@ -441,6 +441,8 @@ function buildMetadata(user: SessionUser, createdAt: string, updatedAt: string):
 const UPDATE_AGENT_STATE_DIR = "/update-agent-state";
 
 function getAppVersion() {
+  // The desktop app has no update agent; its installer sets the build version (ADR 0050).
+  if (env.platform === "desktop") return getBuildIdentity()?.version ?? "Unknown version";
   try {
     const parsed = JSON.parse(fs.readFileSync(path.join(UPDATE_AGENT_STATE_DIR, "last-applied-manifest.json"), "utf8")) as { version?: string };
     if (parsed.version) return parsed.version;

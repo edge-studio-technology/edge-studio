@@ -8,6 +8,7 @@
   "scripts": {
     "build": "tsc",
     "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types --test \"tests/*.test.ts\"",
     "fetch-runtime": "node scripts/fetch-runtime.mjs",
     "stage": "node scripts/stage-app.mjs",
     "start": "tsc && electron .",

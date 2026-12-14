@@ -2,6 +2,7 @@ import os from "os";
 import fs from "fs";
 import crypto from "crypto";
 import { getSetting, saveSetting } from "../settings/settings.repository.js";
+import { env } from "../../config/env.js";
 
 const DEVICE_ID_KEY = "device_id";
 
@@ -40,6 +41,6 @@ export function getDeviceInfo() {
       usedBytes: totalBytes - freeBytes
     },
     loadAvg: os.loadavg() as [number, number, number],
-    disk: getDiskInfo("/data") ?? getDiskInfo("/")
+    disk: getDiskInfo(env.dataDir) ?? getDiskInfo("/")
   };
 }

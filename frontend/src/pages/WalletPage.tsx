@@ -161,7 +161,7 @@ export function WalletPage() {
     <Page title="Wallet" desc="Manage your Minima wallet and transactions.">
       {minimaConfirmedUnavailable ? (
         <ErrorAlert status="warning" title="Minima isn't running" className="w-full max-w-none">
-          Wallet actions are unavailable. Try restarting the Minima container.
+          Wallet actions are unavailable. Try restarting the Minima node from the Minima page.
         </ErrorAlert>
       ) : null}
 

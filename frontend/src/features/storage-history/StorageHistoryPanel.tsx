@@ -109,7 +109,7 @@ export function StorageHistoryPanel() {
         </div>
         <p className="type-title text-text-primary m-0">{formatBytes(inventory.totalBytes)}</p>
         <p className="type-meta text-text-secondary m-0">
-          SQLite database, managed captures, verification reports, and generated downloads. Docker logs are managed separately.
+          SQLite database, managed captures, verification reports, and generated downloads. Service logs are managed separately.
         </p>
         <Button type="button" variant="secondary" size="sm" iconStart={<Download aria-hidden />} onClick={() => setExportOpen(true)}>
           Export history

@@ -1,9 +1,9 @@
-import type { ChildProcess } from "node:child_process";
 import path from "node:path";
 import { app, BrowserWindow, dialog, Menu, nativeImage, powerSaveBlocker, shell, Tray } from "electron";
 import { openAppLink, secureWebPreferences } from "./appLinks.js";
 import { startBackend, stopBackend, type RunningBackend } from "./backendService.js";
 import { MINIMA_RPC_PORT, startMinimaNode, stopMinimaNode } from "./minimaNode.js";
+import { createMinimaSupervisor, type MinimaNodeCommand } from "./minimaSupervisor.js";
 import { startPublisher, stopPublisher } from "./publisherService.js";
 import { loadOrCreateStoredSecret } from "./storedSecret.js";
 
@@ -14,7 +14,7 @@ const platformTarget = `${process.platform}-${process.arch}`;
 const userDataDir = app.getPath("userData");
 const logsDir = path.join(userDataDir, "logs");
 
-let minimaNode: ChildProcess | undefined;
+let minimaSupervisor: ReturnType<typeof createMinimaSupervisor> | undefined;
 let minimaRpcPassword = "";
 let backend: RunningBackend | undefined;
 let publisher: Electron.UtilityProcess | undefined;
@@ -78,16 +78,25 @@ function createTray(iconFile: string) {
   tray.on("click", showMainWindow);
 }
 
+function isMinimaNodeCommand(command: unknown): command is MinimaNodeCommand {
+  return command === "report" || command === "start" || command === "restart";
+}
+
 async function startEdgeStudio() {
   minimaRpcPassword = loadOrCreateStoredSecret(userDataDir, "minima-rpc-password");
   const minimaDataDir = path.join(userDataDir, "minima");
-  minimaNode = startMinimaNode({
-    javaHome: path.join(resourcesRoot, "runtime", platformTarget, "java"),
-    jarFile: path.join(resourcesRoot, "runtime", "minima", "minima.jar"),
-    dataDir: minimaDataDir,
-    logFile: path.join(logsDir, "minima.log"),
-    rpcPassword: minimaRpcPassword,
+  minimaSupervisor = createMinimaSupervisor({
+    startNode: () => startMinimaNode({
+      javaHome: path.join(resourcesRoot, "runtime", platformTarget, "java"),
+      jarFile: path.join(resourcesRoot, "runtime", "minima", "minima.jar"),
+      dataDir: minimaDataDir,
+      logFile: path.join(logsDir, "minima.log"),
+      rpcPassword: minimaRpcPassword,
+    }),
+    stopNode: (node) => stopMinimaNode(node, minimaRpcPassword),
+    onReport: (node) => backend?.process.postMessage({ type: "minima-node", node }),
   });
+  minimaSupervisor.start();
 
   const dataDir = path.join(userDataDir, "data");
   const marketplaceDeliverySecret = loadOrCreateStoredSecret(userDataDir, "marketplace-delivery-secret");
@@ -102,6 +111,11 @@ async function startEdgeStudio() {
     marketplaceDeliverySecret,
     logFile: path.join(logsDir, "backend.log"),
   });
+  backend.process.on("message", (message: { type?: unknown; command?: unknown }) => {
+    if (message?.type === "minima-node-command" && isMinimaNodeCommand(message.command)) minimaSupervisor?.handleCommand(message.command);
+  });
+  // The node's first report and the backend's start-up request both came before this listener existed.
+  minimaSupervisor.handleCommand("report");
 
   // Like the Pi (ADR 0049), the publisher always runs and stays idle until Edge Studio is connected to the marketplace.
   publisher = await startPublisher({
@@ -121,7 +135,7 @@ async function startEdgeStudio() {
 async function stopEdgeStudio() {
   if (publisher) await stopPublisher(publisher);
   if (backend) await stopBackend(backend.process);
-  if (minimaNode) await stopMinimaNode(minimaNode, minimaRpcPassword);
+  await minimaSupervisor?.stop();
 }
 
 if (!app.requestSingleInstanceLock() || process.argv.includes("--quit")) {

@@ -84,9 +84,11 @@ export async function getJson<T>(url: string, options?: ReadOptions): Promise<T>
   }>(url);
   const fast =
     snapshot?.state === "restarting" ||
+    snapshot?.state === "starting" ||
     snapshot?.resync?.busy ||
     snapshot?.container?.metricsPending ||
-    snapshot?.node?.state === "restarting";
+    snapshot?.node?.state === "restarting" ||
+    snapshot?.node?.state === "starting";
   return readCached(
     url,
     load,

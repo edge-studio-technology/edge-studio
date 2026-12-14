@@ -41,7 +41,7 @@ export type UpdateStatus = {
   changelog: { markdown: string; fetchedAt: string } | null;
 };
 
-export type MinimaNodeState = "running" | "stopped" | "error" | "restarting";
+export type MinimaNodeState = "running" | "starting" | "stopped" | "error" | "restarting";
 export type MinimaSyncStatus = "active" | "stale" | "syncing" | "unavailable";
 export type MinimaResyncPhase = "starting" | "in_progress" | "recovering" | "completed" | "failed" | "unconfirmed";
 export type MinimaResyncOperation = {
@@ -71,6 +71,8 @@ export type MinimaNodeStatus = {
     metricsObservedAt?: string | null;
     memory: { usage: string | null; limit: string | null } | null;
   } | null;
+  /** Desktop app only; the Pi reports the node through `container`. */
+  nodeProcess?: { running: boolean; startedAt: string; restartCount: number } | null;
   rpc: {
     ok: boolean;
     error?: string;
