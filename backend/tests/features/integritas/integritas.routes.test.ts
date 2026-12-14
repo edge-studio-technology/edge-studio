@@ -13,6 +13,12 @@ vi.mock("../../../src/features/settings/secrets.service.js", async (importOrigin
   getIntegritasApiKey: secretsMock.getIntegritasApiKey
 }));
 
+const integritasServiceMock = vi.hoisted(() => ({ requestProofUid: vi.fn() }));
+vi.mock("../../../src/features/integritas/integritas.service.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../../src/features/integritas/integritas.service.js")>();
+  return { ...actual, requestProofUid: (...args: Parameters<typeof actual.requestProofUid>) => integritasServiceMock.requestProofUid(...args) ?? actual.requestProofUid(...args) };
+});
+
 // The router is mounted without the global auth gate, so requireRole must not 401 the request.
 vi.mock("../../../src/features/auth/auth.middleware.js", () => ({
   requireAuth: (_req: unknown, _res: unknown, next: () => void) => next(),
@@ -165,5 +171,35 @@ describe("file operation rate limit", () => {
       assert.ok(response.headers["retry-after"]);
     }
     assert.equal((await request(app).get("/api/integritas/history")).status, 200);
+  });
+});
+
+describe("upload failures", () => {
+  beforeEach(async () => {
+    const { integritasStampRateLimiter } = await import("../../../src/features/auth/rate-limit.middleware.js");
+    await integritasStampRateLimiter.resetKey("::ffff:127.0.0.1");
+  });
+
+  it("answers 500 instead of hanging when stamping throws, and removes the upload", async () => {
+    secretsMock.getIntegritasApiKey.mockReturnValue("api-key");
+    integritasServiceMock.requestProofUid.mockRejectedValueOnce(new Error("socket hang up"));
+    const before = await uploadDirEntries();
+
+    const response = await request(app).post("/api/integritas/stamp-file").attach("file", Buffer.from("data"), "data.bin").timeout(5000);
+
+    assert.equal(response.status, 500);
+    assert.match(response.body.error as string, /could not be stamped/);
+    assert.deepEqual(await waitForUploadDir(before), before);
+  });
+
+  it("answers 400 for a proof file that is not JSON, and removes the upload", async () => {
+    secretsMock.getIntegritasApiKey.mockReturnValue("api-key");
+    const before = await uploadDirEntries();
+
+    const response = await request(app).post("/api/integritas/verify-proof-file").attach("file", Buffer.from("not json"), "proof.json").timeout(5000);
+
+    assert.equal(response.status, 400);
+    assert.match(response.body.error as string, /not valid JSON/);
+    assert.deepEqual(await waitForUploadDir(before), before);
   });
 });
