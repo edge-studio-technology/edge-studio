@@ -1,6 +1,6 @@
 import type { StructuredError } from "../../shared/structured-error.js";
 
-export type MinimaNodeState = "running" | "stopped" | "error" | "restarting";
+export type MinimaNodeState = "running" | "starting" | "stopped" | "error" | "restarting";
 type MinimaSyncStatus = "active" | "stale" | "syncing" | "unavailable";
 
 export type MinimaResyncPhase = "starting" | "in_progress" | "recovering" | "completed" | "failed" | "unconfirmed";

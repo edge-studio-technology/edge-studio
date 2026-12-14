@@ -51,6 +51,13 @@ function isNodeStopped(container: { state: string } | null, nodeProcess: MinimaN
   return (!!container && container.state !== "running") || (!!nodeProcess && !nodeProcess.running);
 }
 
+// Minima takes a while to load its databases before RPC answers; until then a fresh process is starting, not failing.
+const NODE_STARTUP_GRACE_MS = 5 * 60 * 1000;
+
+function isNodeStarting(nodeProcess: MinimaNodeProcess | null) {
+  return !!nodeProcess?.running && Date.now() - Date.parse(nodeProcess.startedAt) < NODE_STARTUP_GRACE_MS;
+}
+
 function deriveNodeState(
   stopped: boolean,
   rpcReachable: boolean,
@@ -97,7 +104,9 @@ export async function getMinimaNodeStatus(): Promise<MinimaNodeStatus> {
   ]);
 
   if ("failed" in rpcResult) {
-    const state = applyOperationOverride(isNodeStopped(containerStats, nodeProcess) ? "stopped" : "error");
+    const stopped = isNodeStopped(containerStats, nodeProcess);
+    const starting = !stopped && isNodeStarting(desktop ? nodeProcess : await inspectMinimaNodeProcess().catch(() => null));
+    const state = applyOperationOverride(stopped ? "stopped" : starting ? "starting" : "error");
     const empty = emptyNodeStatusFields();
     const status = {
       checkedAt,

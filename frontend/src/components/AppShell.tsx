@@ -13,6 +13,8 @@ import { useStatusOverviewRefresh } from "../features/status/useStatusOverviewRe
 import { useUpdateStatusRefresh } from "../features/update/useUpdateStatusRefresh";
 import { StatusBar, type StatusBarItem } from "./StatusBar";
 import { usePlatform } from "../app/usePlatform";
+import { useMinimaStatusRefresh } from "../features/minima/useMinimaStatusRefresh";
+import { useLatestNodeState } from "../features/minima/nodeStateStore";
 
 // Route labels for pages reachable outside the sidebar (`nav`), so the feedback
 // modal's "Current page" card doesn't fall back to a raw path segment.
@@ -55,7 +57,8 @@ function statusBarItem({
   generatedAt: string | undefined;
   refreshError: string | null;
 }): StatusBarItem {
-  const tone: Tone = !service ? "neutral" : service.ok ? "good" : "warn";
+  const transitional = service?.status === "starting" || service?.status === "restarting";
+  const tone: Tone = !service || transitional ? "neutral" : service.ok ? "good" : "warn";
   const label = !service ? pendingLabel : service.ok ? okLabel : badLabel;
   const lastUpdatedAt = service?.checkedAt ?? generatedAt;
 
@@ -99,7 +102,14 @@ export function AppShell({
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const tourSeen = useSyncExternalStore(guidedTourSeenSetting.subscribe, guidedTourSeenSetting.get);
 
-  const minimaService = findService(overview, "minima");
+  // The top bar shows the newest node state from any poll (this one, the Dashboard or the Minima page).
+  useMinimaStatusRefresh(() => undefined, () => undefined);
+  const latestNode = useLatestNodeState();
+  const overviewMinima = findService(overview, "minima");
+  const minimaService: OverviewService | undefined =
+    latestNode && (!overviewMinima?.checkedAt || Date.parse(latestNode.checkedAt) >= Date.parse(overviewMinima.checkedAt))
+      ? { name: "minima", ok: latestNode.state === "running", status: latestNode.state, checkedAt: latestNode.checkedAt }
+      : overviewMinima;
   const backendBuild = (findService(overview, "backend")?.details as { build?: { version: string } | null } | undefined)?.build;
   const integritasService = findService(overview, "integritas");
 
@@ -132,7 +142,7 @@ export function AppShell({
     statusBarItem({
       id: "node",
       okLabel: "Node online",
-      badLabel: "Node offline",
+      badLabel: minimaService?.status === "starting" ? "Node starting" : minimaService?.status === "restarting" ? "Node restarting" : "Node offline",
       pendingLabel: "Node",
       service: minimaService,
       generatedAt: overview?.generatedAt,

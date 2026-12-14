@@ -134,6 +134,34 @@ describe("getMinimaNodeStatus", () => {
     assert.equal(status.state, "stopped");
   });
 
+  it("reports starting while a freshly started node does not answer RPC yet, and error once it has had time", async () => {
+    const { env } = await import("../../../src/config/env.js");
+    const nodeProcess = await import("../../../src/features/minima/minima.node-process.js");
+    const listeners: ((message: { data: unknown }) => void)[] = [];
+    nodeProcess.connectDesktopNodeSupervisor({ on: (_event, listener) => listeners.push(listener), postMessage: () => undefined });
+    const report = (startedAt: string) => listeners[0]({ data: { type: "minima-node", node: { id: "minima-process", running: true, status: "running", startedAt, restartCount: 0 } } });
+    fetchMinimaStatusMock.mockRejectedValue(new Error("fetch failed"));
+    env.platform = "desktop";
+    try {
+      report(new Date(Date.now() - 30_000).toISOString());
+      assert.equal((await minimaService.getMinimaNodeStatus()).state, "starting");
+      report(new Date(Date.now() - 10 * 60_000).toISOString());
+      assert.equal((await minimaService.getMinimaNodeStatus()).state, "error");
+    } finally {
+      env.platform = "pi";
+    }
+  });
+
+  it("on the Pi, reports starting when a just-started container does not answer RPC yet", async () => {
+    fetchMinimaStatusMock.mockRejectedValue(new Error("fetch failed"));
+    getMinimaContainerStatsMock.mockResolvedValue({ state: "running", status: "Up 20 seconds", cpuPercent: null, memory: null, containerDisk: null });
+    getComposeServiceContainerMock.mockResolvedValue({ Id: "abc" });
+    const { inspectContainer } = await import("../../../src/features/status/docker.service.js");
+    vi.mocked(inspectContainer).mockResolvedValueOnce({ Id: "abc", RestartCount: 0, State: { StartedAt: new Date(Date.now() - 20_000).toISOString(), Running: true, Status: "running" } });
+
+    assert.equal((await minimaService.getMinimaNodeStatus()).state, "starting");
+  });
+
   it("in the desktop app, reports the node process instead of a container", async () => {
     const { env } = await import("../../../src/config/env.js");
     const nodeProcess = await import("../../../src/features/minima/minima.node-process.js");

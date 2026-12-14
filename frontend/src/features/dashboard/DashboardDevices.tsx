@@ -5,6 +5,7 @@ import { ErrorAlert } from "../../components/patterns/ErrorAlert";
 import { MetricCard } from "../../components/patterns/MetricCard";
 import { formatMinimaAmount } from "../../lib/format";
 import { getDeviceStatus } from "../status/statusApi";
+import { publishNodeState } from "../minima/nodeStateStore";
 import type { DeviceNodeState, DeviceStatus } from "../status/statusTypes";
 import { getWalletStatus } from "../wallet/walletApi";
 import type { WalletStatus } from "../wallet/walletTypes";
@@ -59,7 +60,10 @@ export function DashboardDevices() {
           setStatusLoading(false);
           setStatusError(false);
 
-          const nodeRestarting = nextStatus.node.state === "restarting";
+          if (nextStatus.node.state !== "unknown") {
+            publishNodeState({ state: nextStatus.node.state, checkedAt: nextStatus.node.lastCheckedAt ?? new Date().toISOString() });
+          }
+          const nodeRestarting = nextStatus.node.state === "restarting" || nextStatus.node.state === "starting";
           if (nodeRestarting || nextStatus.node.state === "stopped" || nextStatus.node.state === "error") {
             setWalletLoading(nodeRestarting);
             setWalletBalance(null);
@@ -105,7 +109,7 @@ export function DashboardDevices() {
   const device = status?.device ?? null;
   const app = status?.app ?? null;
   const node = status?.node ?? null;
-  const nodeRestarting = node?.state === "restarting";
+  const nodeRestarting = node?.state === "restarting" || node?.state === "starting";
   const cpuPct = device ? `${Math.round((device.loadAvg[0] / device.cpuCount) * 100)}%` : null;
   const diskValue = device ? (device.disk ? formatBytes(device.disk.usedBytes) : "N/A") : null;
   const diskDescription = device
