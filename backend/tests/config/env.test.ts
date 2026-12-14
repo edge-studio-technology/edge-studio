@@ -82,6 +82,15 @@ describe("resource limit configuration", () => {
   });
 });
 
+describe("platform", () => {
+  it("is the Pi unless the desktop app says otherwise", async () => {
+    vi.stubEnv("EDGE_STUDIO_PLATFORM", undefined);
+    assert.equal((await loadEnv({})).platform, "pi");
+    assert.equal((await loadEnv({ EDGE_STUDIO_PLATFORM: "windows" })).platform, "pi");
+    assert.equal((await loadEnv({ EDGE_STUDIO_PLATFORM: "desktop" })).platform, "desktop");
+  });
+});
+
 describe("desktop serving configuration", () => {
   it("listens on every interface and serves no frontend by default", async () => {
     vi.stubEnv("LISTEN_HOST", undefined);

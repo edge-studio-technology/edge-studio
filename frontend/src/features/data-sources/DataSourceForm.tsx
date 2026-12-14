@@ -1,6 +1,7 @@
 import { Pill } from "../../components/Pill";
 import { StatusRow } from "../../components/StatusRow";
 import { MutedText } from "../../components/Text";
+import { CheckboxField } from "../../components/ui/CheckboxField";
 import { InputField } from "../../components/ui/InputField";
 import { SelectField } from "../../components/ui/SelectField";
 import type { DataSource, DataSourceTemplate } from "./dataSourceTypes";
@@ -66,6 +67,8 @@ export function DataSourceForm({
   setBmeAddress,
   method,
   setMethod,
+  includeIdentifiers,
+  setIncludeIdentifiers,
   submitLabel = "Add source",
 }: {
   displayRotation: 0 | 90 | 180 | 270;
@@ -113,6 +116,8 @@ export function DataSourceForm({
   setBmeAddress: (value: NonNullable<DataSource["config"]["address"]>) => void;
   method: "GET" | "POST" | "PUT" | "PATCH";
   setMethod: (value: "GET" | "POST" | "PUT" | "PATCH") => void;
+  includeIdentifiers: boolean;
+  setIncludeIdentifiers: (value: boolean) => void;
   submitLabel?: string;
 }) {
   return (
@@ -361,11 +366,19 @@ export function DataSourceForm({
           </MutedText>
         </>
       ) : type === "device-system-data" ? (
-        <MutedText>
-          Device System Data reads local OS facts from this Pi: device specs, performance counters,
-          network interface status, and coarse timezone/locale context. It does not use an external
-          endpoint or require wiring.
-        </MutedText>
+        <>
+          <MutedText>
+            Device System Data reads local OS facts from this device: device specs, performance counters,
+            GPU, disk and battery readings, network interface status, and coarse timezone/locale context. It does not use an external
+            endpoint or require wiring.
+          </MutedText>
+          <CheckboxField
+            label="Include device identifiers"
+            description="Adds the computer name and local IP addresses. Public IP addresses are never collected."
+            checked={includeIdentifiers}
+            onChange={(event) => setIncludeIdentifiers(event.target.checked)}
+          />
+        </>
       ) : type === "http-output" ? (
         <>
           <InputField

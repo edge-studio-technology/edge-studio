@@ -205,3 +205,31 @@ describe("POST /api/data-source-webhooks/:token — rate limit", () => {
     assert.match(skipped.body.reason, /cooldown is active/);
   });
 });
+
+describe("device types per platform", () => {
+  afterEach(() => { sensorEnv.platform = "pi"; });
+
+  it("offers every device type on the Pi", async () => {
+    const response = await request(app).get("/api/data-sources/capabilities");
+    assert.equal(response.body.platform, "pi");
+    assert.ok(response.body.deviceTypes.includes("gpio-input"));
+    assert.ok(response.body.deviceTypes.includes("device-system-data"));
+  });
+
+  it("offers only hardware-free device types on desktop and refuses Pi hardware", async () => {
+    sensorEnv.platform = "desktop";
+    const response = await request(app).get("/api/data-sources/capabilities");
+    assert.equal(response.body.platform, "desktop");
+    assert.deepEqual([...response.body.deviceTypes].sort(), ["device-system-data", "http-output", "json-api", "mqtt", "mqtt-output", "webhook"]);
+
+    const refused = await request(app).post("/api/data-sources").send({ name: "Button", type: "gpio-input", config: { chip: "gpiochip0", pin: 17 } });
+    assert.equal(refused.status, 400);
+    assert.match(refused.body.error, /Raspberry Pi/);
+
+    const created = await request(app).post("/api/data-sources").send({ name: "This PC", type: "device-system-data", config: {} });
+    assert.equal(created.status, 200);
+    const switched = await request(app).patch(`/api/data-sources/${created.body.item.id}`).send({ name: "This PC", type: "pi-camera", config: {} });
+    assert.equal(switched.status, 400);
+    dataSources.deleteDataSource(created.body.item.id);
+  });
+});

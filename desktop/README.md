@@ -48,6 +48,8 @@ Deleting `minima\` deletes the node's wallet. Back it up first.
   that port is taken.
 - Minima Core uses its default ports: P2P `9001` and RPC `9005`. RPC requires a generated password
   (`MINIMA_RPC_PASSWORD`), because the node listens on every interface.
+- The backend runs with `EDGE_STUDIO_PLATFORM=desktop`, so Devices offers only HTTP, webhook, MQTT and "This PC system
+  data" devices; Raspberry Pi hardware (GPIO, camera, I2C sensors, SPI display) and Hardware support are not shown.
 - The marketplace publisher runs in managed mode on `127.0.0.1` and reads its configuration from the backend with the
   delivery secret. As on the Pi, it is idle until Edge Studio is connected to the marketplace; buyers reach it through
   the marketplace relay.
