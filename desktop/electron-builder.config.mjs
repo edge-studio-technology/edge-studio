@@ -23,6 +23,8 @@ export default {
     extraResources: [{ from: "runtime/win32-x64", to: "runtime/win32-x64" }],
   },
   nsis: {
+    // GitHub Releases replaces spaces in asset names, so the file name has none.
+    artifactName: "Edge-Studio-Setup-${version}.${ext}",
     oneClick: true,
     perMachine: false,
     // The wallet and all app data live in %APPDATA%\Edge Studio; uninstalling must never remove them.

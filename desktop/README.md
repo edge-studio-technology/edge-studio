@@ -36,7 +36,7 @@ After `fetch-runtime` and `stage` (above), from `desktop`:
 npm run dist
 ```
 
-This writes `release\Edge Studio Setup <version>.exe`, using the root `package.json` version. The installer:
+This writes `release\Edge-Studio-Setup-<version>.exe`, using the root `package.json` version. The installer:
 
 - installs for the current Windows user only, into `%LOCALAPPDATA%\Programs\edge-studio-desktop`, without admin
   rights, and adds a Start-menu shortcut and an uninstaller;
