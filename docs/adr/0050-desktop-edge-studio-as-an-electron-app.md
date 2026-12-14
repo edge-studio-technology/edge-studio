@@ -114,3 +114,8 @@ image (ADR 0046), and on the node's `keys`, `sign`, `verify` and `getaddress` RP
 - 2026-12-14: Windows installer: electron-builder NSIS, per-user and without admin rights, built from the root
   version. It quits a running app with `--quit` and waits for Minima to stop, instead of electron-builder's default of
   ending the process, and keeps the app data on uninstall. It is unsigned until a code-signing certificate is chosen.
+- 2026-12-14: Node lifecycle without Docker: the desktop app restarts Minima when it exits, as `unless-stopped` does
+  on the Pi, and reports each start and exit to the backend over the parent port. `minima.node-process.ts` gives
+  restart, resync and node state the same facts (restart count, start time, running) from Docker on the Pi or from
+  these reports on desktop, so ADR 0001's cycle detection works unchanged. Pi-only screens (update agent, uninstall
+  command, container telemetry) are hidden on desktop, and Feedback reports the installer's build version.
