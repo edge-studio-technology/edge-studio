@@ -114,6 +114,8 @@ async function startEdgeStudio() {
   backend.process.on("message", (message: { type?: unknown; command?: unknown }) => {
     if (message?.type === "minima-node-command" && isMinimaNodeCommand(message.command)) minimaSupervisor?.handleCommand(message.command);
   });
+  // The node's first report and the backend's start-up request both came before this listener existed.
+  minimaSupervisor.handleCommand("report");
 
   // Like the Pi (ADR 0049), the publisher always runs and stays idle until Edge Studio is connected to the marketplace.
   publisher = await startPublisher({
