@@ -55,17 +55,30 @@ export function MinimaContainerCard({
     </Button>
   ) : null;
 
+  const badge = resync?.busy ? <Pill className="!h-auto min-h-6 max-w-full" tone={resyncPhaseTone(resync.phase)} indicator>{resyncPhaseLabel[resync.phase]}</Pill> : refreshing ? (
+    <Pill tone="warn" indicator>
+      Restarting
+    </Pill>
+  ) : null;
+
+  const nodeProcess = refreshing ? undefined : status?.nodeProcess;
+  if (nodeProcess) {
+    return (
+      <div className="h-full min-w-0">
+        <MinimaStatGrid title="Node process" badge={badge} footer={restartButton}>
+          <MinimaStatCell label="State" value={nodeProcess.running ? "Running" : "Stopped"} />
+          <MinimaStatCell label="Started" value={new Date(nodeProcess.startedAt).toLocaleString()} />
+          <MinimaStatCell label="Restarts" value={String(nodeProcess.restartCount)} />
+        </MinimaStatGrid>
+      </div>
+    );
+  }
+
   return (
     <div className="h-full min-w-0">
       <MinimaStatGrid
         title="Container health"
-        badge={
-          resync?.busy ? <Pill className="!h-auto min-h-6 max-w-full" tone={resyncPhaseTone(resync.phase)} indicator>{resyncPhaseLabel[resync.phase]}</Pill> : refreshing ? (
-            <Pill tone="warn" indicator>
-              Restarting
-            </Pill>
-          ) : null
-        }
+        badge={badge}
         footer={restartButton}
       >
         <MinimaStatCell label="CPU load" value={cpuLabel} />

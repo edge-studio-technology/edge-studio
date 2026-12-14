@@ -67,6 +67,8 @@ export const env = {
   displaysEnabled: process.env.ENABLE_DISPLAYS === "true",
   displayHelperUrl: process.env.DISPLAY_HELPER_URL ?? "http://host.docker.internal:38183",
   displayHelperToken: process.env.DISPLAY_HELPER_TOKEN ?? "",
+  // Which device catalogue and adapters apply: the Raspberry Pi stack or the desktop app (ADR 0050).
+  platform: (process.env.EDGE_STUDIO_PLATFORM === "desktop" ? "desktop" : "pi") as "pi" | "desktop",
   port: Number(process.env.PORT ?? 3000),
   listenHost: process.env.LISTEN_HOST ?? "0.0.0.0",
   // Desktop builds serve the built frontend from the backend; on the Pi nginx serves it (ADR 0050).
@@ -77,6 +79,8 @@ export const env = {
   minimaStatusUrl: resolveMinimaStatusUrl(),
   // Set on desktop, where nothing outside the node limits who can reach its RPC port (ADR 0050).
   minimaRpcPassword: process.env.MINIMA_RPC_PASSWORD ?? "",
+  // The folder Minima resolves `backups/` to: the shared mount on the Pi, the node's own data folder on desktop.
+  minimaBackupsDir: process.env.MINIMA_BACKUPS_DIR ? resolveConfigPath(process.env.MINIMA_BACKUPS_DIR) : "/minima-backups",
   integritasConnectBaseUrl: process.env.INTEGRITAS_CONNECT_BASE_URL ?? "https://integritas.technology",
   integritasBaseUrl: process.env.INTEGRITAS_BASE_URL ?? "https://integritas.technology/core",
   integritasRequestId: process.env.INTEGRITAS_REQUEST_ID ?? "edge-studio",

@@ -8,13 +8,16 @@
   "scripts": {
     "build": "tsc",
     "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types --test \"tests/*.test.ts\"",
     "fetch-runtime": "node scripts/fetch-runtime.mjs",
     "stage": "node scripts/stage-app.mjs",
-    "start": "tsc && electron ."
+    "start": "tsc && electron .",
+    "dist": "tsc && electron-builder --win --config electron-builder.config.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.20.5",
     "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
     "typescript": "^5.9.3"
   }
 }

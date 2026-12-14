@@ -40,6 +40,7 @@ export type DataSource = {
     includePerformance?: boolean;
     includeNetwork?: boolean;
     includeLocation?: boolean;
+    includeIdentifiers?: boolean;
   };
   lastReadAt: string | null;
   lastError: string | null;
@@ -57,6 +58,9 @@ export type DataSourceTemplate = {
 };
 
 export type DataSourceCapabilities = {
+  /** Which device catalogue the backend serves; absent from older backends, which are always the Pi. */
+  platform?: "pi" | "desktop";
+  deviceTypes?: DataSource["type"][];
   displays?: { enabled: boolean; available: boolean; reason: string | null; supportedModels?: string[] };
   gpioInput: {
     enabled?: boolean;

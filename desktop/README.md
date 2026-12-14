@@ -2,7 +2,7 @@
 
 The Windows and macOS app described in [ADR 0050](../docs/adr/0050-desktop-edge-studio-as-an-electron-app.md). It runs
 the shared backend and frontend in Electron, with a bundled Java runtime and the same Minima Core version as the Pi.
-Only Windows (x64) is pinned in `runtime.lock.json` so far; there is no installer, tray, or auto-update yet.
+Only Windows (x64) is pinned in `runtime.lock.json` so far; the installer is unsigned and there is no auto-update yet.
 
 ## Run it on Windows
 
@@ -28,6 +28,25 @@ npm start
 - `stage` copies the built backend and frontend into `staged/` and installs the backend's production dependencies.
   Run it again after rebuilding either.
 
+## Build the Windows installer
+
+After `fetch-runtime` and `stage` (above), from `desktop`:
+
+```bat
+npm run dist
+```
+
+This writes `release\Edge Studio Setup <version>.exe`, using the root `package.json` version. The installer:
+
+- installs for the current Windows user only, into `%LOCALAPPDATA%\Programs\edge-studio-desktop`, without admin
+  rights, and adds a Start-menu shortcut and an uninstaller;
+- asks a running Edge Studio to quit (`--quit`) and waits for Minima to shut down before replacing files;
+- carries Minima Core's licence in `resources\runtime\minima\LICENSE`;
+- leaves `%APPDATA%\Edge Studio` (wallet and data) in place when uninstalled.
+
+It is not code-signed, so Windows SmartScreen shows "Windows protected your PC". Choose **More info → Run anyway**.
+That is fine for testing; customer builds need signing.
+
 ## Where things live
 
 Everything the app writes is in `%APPDATA%\Edge Studio`:
@@ -36,6 +55,7 @@ Everything the app writes is in `%APPDATA%\Edge Studio`:
 | --- | --- |
 | `data\` | Edge Studio database and files |
 | `minima\` | Minima node data, including the wallet keys |
+| `minima\backups\` | Minima backups made from Edge Studio |
 | `logs\backend.log`, `logs\minima.log`, `logs\publisher.log` | Process output |
 | `app-secret.bin`, `minima-rpc-password.bin`, `marketplace-delivery-secret.bin` | Generated secrets, encrypted with the OS credential store |
 
@@ -48,8 +68,20 @@ Deleting `minima\` deletes the node's wallet. Back it up first.
   that port is taken.
 - Minima Core uses its default ports: P2P `9001` and RPC `9005`. RPC requires a generated password
   (`MINIMA_RPC_PASSWORD`), because the node listens on every interface.
+- The backend runs with `EDGE_STUDIO_PLATFORM=desktop`, so Devices offers only HTTP, webhook, MQTT and "This PC system
+  data" devices; Raspberry Pi hardware (GPIO, camera, I2C sensors, SPI display) and Hardware support are not shown.
 - The marketplace publisher runs in managed mode on `127.0.0.1` and reads its configuration from the backend with the
   delivery secret. As on the Pi, it is idle until Edge Studio is connected to the marketplace; buyers reach it through
   the marketplace relay.
+- Closing the window hides it; Edge Studio keeps running in the tray (notification area) so automations and
+  marketplace deliveries continue. Open or quit it from the tray icon. Starting it again opens the window;
+  starting it with `--quit` stops the running app.
+- While it runs, it keeps the system from sleeping (the screen can still turn off).
+- When Minima exits on its own (after a resync, `quit`, or a crash), the app starts it again, like Docker's
+  `unless-stopped` policy on the Pi, waiting longer each time if it keeps exiting soon after starting. The backend's
+  Restart, Resync and node state use the app's reports on the node process in place of Docker; the Minima page shows
+  them as **Node process**.
+- Settings explains updating (run a newer installer) and uninstalling (Windows Settings → Apps) in place of the Pi's
+  update page and uninstall command, and the sidebar shows no update notice.
 - Quitting stops the publisher, asks the backend to stop, then sends Minima `quit` and waits up to 60 seconds before
   killing it.

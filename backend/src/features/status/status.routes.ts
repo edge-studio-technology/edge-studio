@@ -90,8 +90,10 @@ statusRouter.get("/", async (_req, res) => {
 
 statusRouter.get("/overview", async (_req, res) => {
   // Resource sampling is shared with node telemetry and runs alongside readiness.
-  const resourcesRequest = dockerServiceResources().then(async (containers) => ({
-    containers, disks: await Promise.all([diskUsage("/data"), diskUsage(env.hostFilesRoot)]),
+  // The desktop app runs without Docker, so it reports no containers.
+  const containersRequest = env.platform === "desktop" ? Promise.resolve([]) : dockerServiceResources();
+  const resourcesRequest = containersRequest.then(async (containers) => ({
+    containers, disks: await Promise.all([diskUsage(env.dataDir), diskUsage(env.hostFilesRoot)]),
   })).catch((error: unknown) => ({ error: error instanceof Error ? error.message : "Could not read Docker resource usage" }));
   const services: ServiceStatus[] = [
     {

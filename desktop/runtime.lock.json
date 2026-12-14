@@ -11,6 +11,10 @@
   "minima": {
     "version": "1.1.2.31",
     "url": "https://raw.githubusercontent.com/spartacusrex-minima/minima-core/c2a54a2e46b2c3a4fd541b80e7d7f5e7afe7d4da/jar/minima.jar",
-    "sha256": "c36e8a44f844aaddbead2479c0bb7d96310d826d94d1f28c74959537805e7f84"
+    "sha256": "c36e8a44f844aaddbead2479c0bb7d96310d826d94d1f28c74959537805e7f84",
+    "license": {
+      "url": "https://raw.githubusercontent.com/spartacusrex-minima/minima-core/c2a54a2e46b2c3a4fd541b80e7d7f5e7afe7d4da/LICENSE",
+      "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+    }
   }
 }

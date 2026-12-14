@@ -12,6 +12,7 @@ export function formatNodeState(state: MinimaNodeState | null) {
   if (!state) return "—";
   if (state === "running") return "Running";
   if (state === "stopped") return "Stopped";
+  if (state === "starting") return "Starting";
   if (state === "restarting") return "Restarting";
   return "Error";
 }
@@ -27,7 +28,7 @@ export function nodeStateStatus(state: MinimaNodeState | null): Status {
   if (state === "running") return "success";
   if (state === "stopped") return "warning";
   if (state === "error") return "error";
-  return "neutral"; // restarting | null
+  return "neutral"; // starting | restarting | null
 }
 
 export function syncStatusTone(status: MinimaSyncStatus | null | undefined): Status {
@@ -44,5 +45,5 @@ export function nodeStateTone(state: MinimaNodeState | null): Tone {
   if (state === "running") return "good";
   if (state === "stopped") return "warn";
   if (state === "error") return "error";
-  return "neutral"; // restarting | null
+  return "neutral"; // starting | restarting | null
 }

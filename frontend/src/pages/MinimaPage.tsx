@@ -94,8 +94,8 @@ export function MinimaPage() {
     setRestarting(true);
     showToast({
       tone: "info",
-      title: "Minima container restarting",
-      message: "RPC may be briefly unavailable while the Docker container restarts.",
+      title: "Minima node restarting",
+      message: "RPC may be briefly unavailable while the node restarts.",
       timeoutMs: 10000,
     });
 
@@ -118,7 +118,7 @@ export function MinimaPage() {
             ? {
                 tone: "success",
                 title: "Restart complete",
-                message: "Minima container is back online.",
+                message: "Minima node is back online.",
                 timeoutMs: 8000,
               }
             : {
@@ -320,8 +320,8 @@ export function MinimaPage() {
 
       {restartConfirmOpen ? (
         <Modal
-          title="Restart Minima container?"
-          description="RPC will be briefly unavailable while the Docker container restarts."
+          title="Restart Minima node?"
+          description="RPC will be briefly unavailable while the node restarts."
           onClose={closeRestartConfirm}
           closeDisabled={busy || restarting}
           className="!max-w-[420px]"

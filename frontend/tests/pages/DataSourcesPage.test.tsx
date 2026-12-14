@@ -114,6 +114,20 @@ describe("DataSourcesPage", () => {
     pendingHostCapabilities.resolve({ items: [] });
   });
 
+  it("shows Hardware support on the Pi but not in the desktop app", async () => {
+    listDataSources.mockResolvedValue({ items: [] });
+    getDataSourceCapabilities.mockResolvedValue({ ...capabilities, platform: "pi" });
+    const { unmount } = renderPage();
+    expect(await screen.findByRole("heading", { name: "Hardware support" })).toBeInTheDocument();
+    unmount();
+
+    getDataSourceCapabilities.mockResolvedValue({ ...capabilities, platform: "desktop", deviceTypes: ["json-api", "device-system-data"] });
+    renderPage();
+    expect(await screen.findByText("Connect your first device")).toBeInTheDocument();
+    await waitFor(() => expect(getDataSourceCapabilities).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "Hardware support" })).not.toBeInTheDocument());
+  });
+
   it("keeps the device list visible and offers a retry when hardware status fails", async () => {
     listDataSources.mockResolvedValue({ items: [] });
     getDataSourceCapabilities.mockRejectedValue(new Error("Capabilities request failed"));

@@ -56,6 +56,7 @@ export function CreateWorkflowWorkspace({
   name,
   initialName,
   sources,
+  offeredDeviceTypes,
   addressBook,
   walletStatus,
   busy,
@@ -67,6 +68,7 @@ export function CreateWorkflowWorkspace({
   name: string;
   initialName: string;
   sources: DataSource[];
+  offeredDeviceTypes?: DataSource["type"][];
   addressBook: AddressBookEntry[];
   walletStatus: WalletStatus | null;
   busy: boolean;
@@ -346,6 +348,7 @@ export function CreateWorkflowWorkspace({
                 canAddRecordTriggerEvent={canAddRecordTriggerEvent}
                 canAddSendPayment
                 sources={sources}
+                offeredDeviceTypes={offeredDeviceTypes}
                 onSelectStartBlock={selectStartBlock}
                 onAddBlock={addDraftBlock}
               />

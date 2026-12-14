@@ -82,6 +82,23 @@ describe("resource limit configuration", () => {
   });
 });
 
+describe("platform", () => {
+  it("is the Pi unless the desktop app says otherwise", async () => {
+    vi.stubEnv("EDGE_STUDIO_PLATFORM", undefined);
+    assert.equal((await loadEnv({})).platform, "pi");
+    assert.equal((await loadEnv({ EDGE_STUDIO_PLATFORM: "windows" })).platform, "pi");
+    assert.equal((await loadEnv({ EDGE_STUDIO_PLATFORM: "desktop" })).platform, "desktop");
+  });
+});
+
+describe("Minima backups folder", () => {
+  it("is the Pi's shared mount unless set, and resolves a configured folder", async () => {
+    vi.stubEnv("MINIMA_BACKUPS_DIR", undefined);
+    assert.equal((await loadEnv({})).minimaBackupsDir, "/minima-backups");
+    assert.equal((await loadEnv({ MINIMA_BACKUPS_DIR: "/srv/minima/backups" })).minimaBackupsDir, "/srv/minima/backups");
+  });
+});
+
 describe("desktop serving configuration", () => {
   it("listens on every interface and serves no frontend by default", async () => {
     vi.stubEnv("LISTEN_HOST", undefined);
