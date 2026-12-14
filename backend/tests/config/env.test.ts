@@ -91,6 +91,14 @@ describe("platform", () => {
   });
 });
 
+describe("Minima backups folder", () => {
+  it("is the Pi's shared mount unless set, and resolves a configured folder", async () => {
+    vi.stubEnv("MINIMA_BACKUPS_DIR", undefined);
+    assert.equal((await loadEnv({})).minimaBackupsDir, "/minima-backups");
+    assert.equal((await loadEnv({ MINIMA_BACKUPS_DIR: "/srv/minima/backups" })).minimaBackupsDir, "/srv/minima/backups");
+  });
+});
+
 describe("desktop serving configuration", () => {
   it("listens on every interface and serves no frontend by default", async () => {
     vi.stubEnv("LISTEN_HOST", undefined);

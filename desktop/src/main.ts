@@ -80,10 +80,11 @@ function createTray(iconFile: string) {
 
 async function startEdgeStudio() {
   minimaRpcPassword = loadOrCreateStoredSecret(userDataDir, "minima-rpc-password");
+  const minimaDataDir = path.join(userDataDir, "minima");
   minimaNode = startMinimaNode({
     javaHome: path.join(resourcesRoot, "runtime", platformTarget, "java"),
     jarFile: path.join(resourcesRoot, "runtime", "minima", "minima.jar"),
-    dataDir: path.join(userDataDir, "minima"),
+    dataDir: minimaDataDir,
     logFile: path.join(logsDir, "minima.log"),
     rpcPassword: minimaRpcPassword,
   });
@@ -96,6 +97,8 @@ async function startEdgeStudio() {
     appSecret: loadOrCreateStoredSecret(userDataDir, "app-secret"),
     minimaRpcPort: MINIMA_RPC_PORT,
     minimaRpcPassword,
+    // Minima runs in its data folder and resolves the backend's `backups/` paths against it.
+    minimaBackupsDir: path.join(minimaDataDir, "backups"),
     marketplaceDeliverySecret,
     logFile: path.join(logsDir, "backend.log"),
   });

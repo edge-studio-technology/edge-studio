@@ -79,6 +79,8 @@ export const env = {
   minimaStatusUrl: resolveMinimaStatusUrl(),
   // Set on desktop, where nothing outside the node limits who can reach its RPC port (ADR 0050).
   minimaRpcPassword: process.env.MINIMA_RPC_PASSWORD ?? "",
+  // The folder Minima resolves `backups/` to: the shared mount on the Pi, the node's own data folder on desktop.
+  minimaBackupsDir: process.env.MINIMA_BACKUPS_DIR ? resolveConfigPath(process.env.MINIMA_BACKUPS_DIR) : "/minima-backups",
   integritasConnectBaseUrl: process.env.INTEGRITAS_CONNECT_BASE_URL ?? "https://integritas.technology",
   integritasBaseUrl: process.env.INTEGRITAS_BASE_URL ?? "https://integritas.technology/core",
   integritasRequestId: process.env.INTEGRITAS_REQUEST_ID ?? "edge-studio",
