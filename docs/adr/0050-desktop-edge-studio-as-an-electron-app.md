@@ -108,3 +108,6 @@ image (ADR 0046), and on the node's `keys`, `sign`, `verify` and `getaddress` RP
   network link readings from `systeminformation`.
 - 2026-12-11: On desktop the backend sees the PC's real addresses, including public IPv6; Device System Data never
   collects public IP addresses, and adds the hostname and local addresses only when a source opts in.
+- 2026-12-14: Minima backups: the backend's backups folder is configurable (`MINIMA_BACKUPS_DIR`). Minima resolves the
+  `backups/` path in backup and restore commands against its working directory, so the desktop app runs the node in
+  its data folder and points the backend at that folder's `backups`.

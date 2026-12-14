@@ -36,6 +36,7 @@ Everything the app writes is in `%APPDATA%\Edge Studio`:
 | --- | --- |
 | `data\` | Edge Studio database and files |
 | `minima\` | Minima node data, including the wallet keys |
+| `minima\backups\` | Minima backups made from Edge Studio |
 | `logs\backend.log`, `logs\minima.log`, `logs\publisher.log` | Process output |
 | `app-secret.bin`, `minima-rpc-password.bin`, `marketplace-delivery-secret.bin` | Generated secrets, encrypted with the OS credential store |
 
