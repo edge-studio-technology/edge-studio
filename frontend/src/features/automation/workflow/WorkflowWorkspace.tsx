@@ -82,6 +82,7 @@ export function WorkflowWorkspace({
   runs,
   validation,
   sources,
+  offeredDeviceTypes,
   addressBook,
   walletStatus,
   busy,
@@ -106,6 +107,7 @@ export function WorkflowWorkspace({
   validation: AutomationValidationResult | null;
   source: DataSource | undefined;
   sources: DataSource[];
+  offeredDeviceTypes?: DataSource["type"][];
   addressBook: AddressBookEntry[];
   walletStatus: WalletStatus | null;
   busy: boolean;
@@ -619,6 +621,7 @@ export function WorkflowWorkspace({
                   canAddRecordTriggerEvent={canAddRecordTriggerEvent}
                   canAddSendPayment={canAddSendPayment}
                   sources={sources}
+                  offeredDeviceTypes={offeredDeviceTypes}
                   onSelectStartBlock={(type) => void replaceStartBlockFromLibrary(type)}
                   onAddBlock={addBlockFromLibrary}
                 />

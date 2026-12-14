@@ -37,6 +37,27 @@ describe("WorkflowBlockLibrary", () => {
     expect(screen.getByText("Manual run")).toBeInTheDocument();
   });
 
+  it("hides blocks whose device type the backend does not offer, such as on desktop", () => {
+    render(
+      <WorkflowBlockLibrary
+        hasStartBlock
+        offeredDeviceTypes={["json-api", "webhook", "mqtt", "device-system-data", "http-output", "mqtt-output"]}
+        onSelectStartBlock={() => {}}
+        onAddBlock={() => {}}
+      />,
+    );
+    expect(screen.queryByText("GPIO input event")).not.toBeInTheDocument();
+    expect(screen.queryByText("Capture camera")).not.toBeInTheDocument();
+    expect(screen.getByText("Webhook received")).toBeInTheDocument();
+    expect(screen.getByText("Fetch data source")).toBeInTheDocument();
+  });
+
+  it("shows every block when the offered device types are not known", () => {
+    render(<WorkflowBlockLibrary hasStartBlock onSelectStartBlock={() => {}} onAddBlock={() => {}} />);
+    expect(screen.getByText("GPIO input event")).toBeInTheDocument();
+    expect(screen.getByText("Capture camera")).toBeInTheDocument();
+  });
+
   it("hides the start blocks group in edit mode", () => {
     render(
       <WorkflowBlockLibrary

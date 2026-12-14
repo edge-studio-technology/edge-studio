@@ -64,7 +64,7 @@ import type {
   AddressBookEntry,
   CreateAddressBookEntryInput,
 } from "../features/address-book/addressBookTypes";
-import { listDataSources } from "../features/data-sources/dataSourcesApi";
+import { getDataSourceCapabilities, listDataSources } from "../features/data-sources/dataSourcesApi";
 import type { DataSource } from "../features/data-sources/dataSourceTypes";
 import { getWalletStatus } from "../features/wallet/walletApi";
 import type { WalletStatus } from "../features/wallet/walletTypes";
@@ -399,6 +399,14 @@ export function AutomationPage() {
   const routeWorkflowId = params.workflowId;
   const routeRunId = params.runId;
   const [sources, setSources] = useState<DataSource[]>([]);
+  const [offeredDeviceTypes, setOfferedDeviceTypes] = useState<DataSource["type"][] | undefined>();
+
+  // Loaded apart from the page data: the Pi's capability check waits on hardware helpers. Unknown means every block shows.
+  useEffect(() => {
+    getDataSourceCapabilities()
+      .then((capabilities) => setOfferedDeviceTypes(capabilities.deviceTypes))
+      .catch(() => undefined);
+  }, []);
   const [addressBook, setAddressBook] = useState<AddressBookEntry[]>([]);
   const [walletStatus, setWalletStatus] = useState<WalletStatus | null>(null);
   const [workflows, setWorkflows] = useState<AutomationWorkflow[]>([]);
@@ -686,6 +694,7 @@ export function AutomationPage() {
           name={name}
           initialName={createInitialName}
           sources={sources}
+          offeredDeviceTypes={offeredDeviceTypes}
           addressBook={addressBook}
           walletStatus={walletStatus}
           busy={busy}
@@ -723,6 +732,7 @@ export function AutomationPage() {
               (source) => source.id === workflowPrimarySourceId(displayedWorkspace.workflow),
             )}
             sources={displayedWorkspace.sources}
+            offeredDeviceTypes={offeredDeviceTypes}
             addressBook={displayedWorkspace.addressBook}
             walletStatus={displayedWorkspace.walletStatus}
             busy={busy}
