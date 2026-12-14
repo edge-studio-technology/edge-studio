@@ -2,6 +2,8 @@
   "name": "edge-studio-desktop",
   "version": "0.1.0",
   "private": true,
+  "description": "Edge Studio desktop app",
+  "author": "Edge Studio contributors",
   "license": "MIT",
   "type": "module",
   "main": "dist/main.js",
