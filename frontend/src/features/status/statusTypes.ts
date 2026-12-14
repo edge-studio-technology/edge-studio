@@ -1,4 +1,4 @@
-export type DeviceNodeState = "running" | "stopped" | "error" | "restarting" | "unknown";
+export type DeviceNodeState = "running" | "starting" | "stopped" | "error" | "restarting" | "unknown";
 
 type DeviceDisk = {
   path: string;

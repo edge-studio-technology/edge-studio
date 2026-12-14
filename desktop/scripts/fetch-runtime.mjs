@@ -1,6 +1,6 @@
 // Downloads what the desktop app bundles: the Java runtime and the Minima Core jar, verified against runtime.lock.json,
 // and the marketplace publisher, taken from the image docker-compose.yml pins. Output: desktop/runtime/<platform>-<arch>/java,
-// desktop/runtime/minima/minima.jar and desktop/runtime/publisher.
+// desktop/runtime/minima (jar and licence) and desktop/runtime/publisher.
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -69,21 +69,26 @@ async function fetchJava() {
   console.log(`Java ready in ${javaDir}`);
 }
 
-async function fetchMinimaJar() {
-  const minima = lock.minima;
-  const jarFile = path.join(runtimeDir, "minima", "minima.jar");
-  if (fs.existsSync(jarFile) && sha256File(jarFile) === minima.sha256) {
-    console.log(`Minima Core ${minima.version}: already present`);
+async function fetchVerifiedFile(label, { url, sha256 }, destination) {
+  if (fs.existsSync(destination) && sha256File(destination) === sha256) {
+    console.log(`${label}: already present`);
     return;
   }
 
-  console.log(`Downloading Minima Core ${minima.version}...`);
-  fs.mkdirSync(path.dirname(jarFile), { recursive: true });
-  const partialFile = `${jarFile}.download`;
-  await download(minima.url, partialFile);
-  assertChecksum(partialFile, minima.sha256);
-  fs.renameSync(partialFile, jarFile);
-  console.log(`Minima Core ready in ${jarFile}`);
+  console.log(`Downloading ${label}...`);
+  fs.mkdirSync(path.dirname(destination), { recursive: true });
+  const partialFile = `${destination}.download`;
+  await download(url, partialFile);
+  assertChecksum(partialFile, sha256);
+  fs.renameSync(partialFile, destination);
+  console.log(`${label} ready in ${destination}`);
+}
+
+// The installer ships Minima Core's Apache-2.0 licence next to the jar it covers.
+async function fetchMinima() {
+  const minima = lock.minima;
+  await fetchVerifiedFile(`Minima Core ${minima.version}`, minima, path.join(runtimeDir, "minima", "minima.jar"));
+  await fetchVerifiedFile("Minima Core licence", minima.license, path.join(runtimeDir, "minima", "LICENSE"));
 }
 
 const PUBLISHER_IMAGE = "edge-studio-technology/edge-marketplace-publisher";
@@ -160,5 +165,5 @@ async function fetchPublisher() {
 
 fs.mkdirSync(runtimeDir, { recursive: true });
 await fetchJava();
-await fetchMinimaJar();
+await fetchMinima();
 await fetchPublisher();

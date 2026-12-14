@@ -501,7 +501,8 @@ export function DataSourcesPage() {
       title="Devices"
       desc="Add input sources for data and events, and output targets for workflows."
     >
-      <LocalServicesCard
+      {/* The desktop app has no host agent or Pi hardware to manage. */}
+      {capabilities?.platform !== "desktop" && <LocalServicesCard
         capabilities={capabilities}
         hostCapabilities={hostCapabilities}
         busy={busy}
@@ -518,7 +519,7 @@ export function DataSourcesPage() {
         onEnableMqtt={enableMqttHardware}
         onDisableMqtt={disableMqttHardware}
         onRefreshHardware={refreshHardwareStatus}
-      />
+      />}
 
       {hardwareLoadError && (
         <ErrorAlert

@@ -3,7 +3,7 @@ import { runMinimaPathCommand } from "../minima/minima.rpc.js";
 import { db } from "../../db/database.js";
 import { isMinimaAddress } from "../../shared/minima-address.js";
 import { redactSecrets } from "../../shared/redact.js";
-import { getComposeServiceContainer, inspectContainer } from "../status/docker.service.js";
+import { inspectMinimaNodeProcess } from "../minima/minima.node-process.js";
 import { getWalletFingerprint } from "./wallet-history.service.js";
 import { parseAddressResponse, parseBalanceResponse, parseLocalWalletAddressesResponse, parseSendResponse } from "./wallet.parse.js";
 import type {
@@ -30,10 +30,8 @@ export async function isLocalWalletReadyForVerification(revision: string): Promi
   if (result.ok && body?.status === false && body.error === "Command not found") {
     const dispatchedAt = Number(revision.split("@")[1]);
     if (!Number.isFinite(dispatchedAt) || dispatchedAt <= 0) return false;
-    const container = await getComposeServiceContainer("minima");
-    if (!container) return false;
-    const { State } = await inspectContainer(container.Id);
-    if (!State.Running || !(Date.parse(State.StartedAt) > dispatchedAt)) return false;
+    const node = await inspectMinimaNodeProcess();
+    if (!node?.running || !(Date.parse(node.startedAt) > dispatchedAt)) return false;
     const status = await runMinimaPathCommand("status");
     const statusBody = status.body as { status?: unknown; response?: { locked?: unknown } } | null;
     return status.ok && statusBody?.status === true && statusBody.response?.locked === false;

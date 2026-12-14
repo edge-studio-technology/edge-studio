@@ -1,4 +1,5 @@
 import { DetailList, DetailRow } from "../../../components/patterns/DetailList";
+import { CheckboxField } from "../../../components/ui/CheckboxField";
 import { InputField } from "../../../components/ui/InputField";
 import { SelectField } from "../../../components/ui/SelectField";
 import { Check } from "lucide-react";
@@ -558,9 +559,17 @@ function SetupFields({ fields }: { fields: DeviceFormFields }) {
       )}
 
       {type === "device-system-data" && (
-        <p className="type-body text-text-secondary m-0">
-          No connection settings are needed. This source reads local OS facts from this Pi.
-        </p>
+        <>
+          <p className="type-body text-text-secondary m-0">
+            No connection settings are needed. This source reads local OS facts from this device.
+          </p>
+          <CheckboxField
+            label="Include device identifiers"
+            description="Adds the computer name and local IP addresses. Public IP addresses are never collected."
+            checked={fields.includeIdentifiers}
+            onChange={(event) => fields.setIncludeIdentifiers(event.target.checked)}
+          />
+        </>
       )}
     </div>
   );

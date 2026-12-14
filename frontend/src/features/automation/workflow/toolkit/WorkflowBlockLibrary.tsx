@@ -20,6 +20,12 @@ const libraryCardDisabledClass = "text-text-disabled cursor-not-allowed opacity-
 
 const NEEDS_START_REASON = "Choose a start block first.";
 
+// Blocks that only work with one device type; hidden where the backend does not offer that type (the desktop app).
+const BLOCK_DEVICE_TYPES: Partial<Record<AutomationBlockType, DataSource["type"]>> = {
+  gpio_event_start: "gpio-input",
+  capture_camera: "pi-camera",
+};
+
 export function WorkflowBlockLibrary({
   mode = "build",
   hasStartBlock,
@@ -27,6 +33,7 @@ export function WorkflowBlockLibrary({
   canAddRecordTriggerEvent = true,
   canAddSendPayment = true,
   sources = [],
+  offeredDeviceTypes,
   onSelectStartBlock,
   onAddBlock,
 }: {
@@ -36,10 +43,20 @@ export function WorkflowBlockLibrary({
   canAddRecordTriggerEvent?: boolean;
   canAddSendPayment?: boolean;
   sources?: DataSource[];
+  /** Device types the backend offers; when unknown, every block is shown. */
+  offeredDeviceTypes?: DataSource["type"][];
   onSelectStartBlock: (type: AutomationBlockType) => void;
   onAddBlock: (type: AutomationBlockType) => void;
 }) {
   const canAddMainBlock = hasStartBlock;
+
+  function offeredBlocks(types: AutomationBlockType[]) {
+    if (!offeredDeviceTypes) return types;
+    return types.filter((type) => {
+      const deviceType = BLOCK_DEVICE_TYPES[type];
+      return !deviceType || offeredDeviceTypes.includes(deviceType);
+    });
+  }
 
   function cardDisabledReason(type: AutomationBlockType): string | undefined {
     if (!type.endsWith("_start") && !canAddMainBlock) return NEEDS_START_REASON;
@@ -72,7 +89,7 @@ export function WorkflowBlockLibrary({
           title={mode === "edit" ? "Start block" : "Start blocks"}
           defaultOpen={mode === "build" && !hasStartBlock}
         >
-          {workflowBlockLibraryTypes.Start.map((type) => {
+          {offeredBlocks(workflowBlockLibraryTypes.Start).map((type) => {
             const disabledReason = cardDisabledReason(type);
             return (
               <LibraryCard
@@ -88,7 +105,7 @@ export function WorkflowBlockLibrary({
         </ToolkitGroup>
       )}
       <ToolkitGroup key={`data-${hasStartBlock}`} title="Data blocks" defaultOpen={hasStartBlock}>
-        {workflowBlockLibraryTypes.Data.map((type) => {
+        {offeredBlocks(workflowBlockLibraryTypes.Data).map((type) => {
           const disabledReason = cardDisabledReason(type);
           return (
             <LibraryCard
@@ -102,7 +119,7 @@ export function WorkflowBlockLibrary({
         })}
       </ToolkitGroup>
       <ToolkitGroup title="Logic blocks" defaultOpen={false}>
-        {workflowBlockLibraryTypes.Logic.map((type) => {
+        {offeredBlocks(workflowBlockLibraryTypes.Logic).map((type) => {
           const disabledReason = cardDisabledReason(type);
           return (
             <LibraryCard
@@ -116,7 +133,7 @@ export function WorkflowBlockLibrary({
         })}
       </ToolkitGroup>
       <ToolkitGroup title="Action blocks" defaultOpen={false}>
-        {workflowBlockLibraryTypes.Action.map((type) => {
+        {offeredBlocks(workflowBlockLibraryTypes.Action).map((type) => {
           const disabledReason = cardDisabledReason(type);
           return (
             <LibraryCard

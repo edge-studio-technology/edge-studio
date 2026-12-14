@@ -21,6 +21,13 @@ describe("useDeviceFormFields", () => {
     act(() => result.current.fillFromTemplate({ title: "BME", description: "", type: "bme-sensor", config: {} }));
     expect(buildDeviceConfigInput(result.current.fields, {})).toEqual({ sensor: "bme280", bus: 1, address: "0x76" });
   });
+  it("round trips the device identifiers choice for system data and resets it", () => {
+    const { result } = renderHook(() => useDeviceFormFields());
+    act(() => result.current.fillFromSource({ id: "pc", name: "This PC", type: "device-system-data", config: { includeIdentifiers: true } } as DataSource));
+    expect(buildDeviceConfigInput(result.current.fields, {})).toMatchObject({ includeIdentifiers: true });
+    act(() => result.current.reset());
+    expect(result.current.fields.includeIdentifiers).toBe(false);
+  });
   it("starts with default field values", () => {
     const { result } = renderHook(() => useDeviceFormFields());
     const { fields } = result.current;

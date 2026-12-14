@@ -1,16 +1,26 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import type { ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppShell } from "../../src/components/AppShell";
 import { guidedTourSeenSetting } from "../../src/lib/behaviourSettings";
+import { resetPlatformCache } from "../../src/app/usePlatform";
+import { resetNodeStateStore } from "../../src/features/minima/nodeStateStore";
 
 const getStatusOverview = vi.fn();
 const getUpdateStatusSummary = vi.fn();
+const getDataSourceCapabilities = vi.fn();
+const getMinimaNodeStatus = vi.fn();
 
 vi.mock("../../src/features/status/statusApi", () => ({
   getStatusOverview: (...args: unknown[]) => getStatusOverview(...args),
+}));
+vi.mock("../../src/features/minima/minimaApi", () => ({
+  getMinimaNodeStatus: (...args: unknown[]) => getMinimaNodeStatus(...args),
+}));
+vi.mock("../../src/features/data-sources/dataSourcesApi", () => ({
+  getDataSourceCapabilities: () => getDataSourceCapabilities(),
 }));
 vi.mock("../../src/features/update/updateApi", () => ({
   getUpdateStatusSummary: (...args: unknown[]) => getUpdateStatusSummary(...args),
@@ -50,6 +60,10 @@ describe("AppShell", () => {
   beforeEach(() => {
     getStatusOverview.mockResolvedValue(null);
     getUpdateStatusSummary.mockResolvedValue(null);
+    getDataSourceCapabilities.mockResolvedValue({ platform: "pi" });
+    resetPlatformCache();
+    resetNodeStateStore();
+    getMinimaNodeStatus.mockRejectedValue(new Error("not under test"));
     guidedTourSeenSetting.set(true);
   });
 
@@ -154,6 +168,35 @@ describe("AppShell", () => {
     expect(screen.getByText("Version 1.1.0 is ready to install.")).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "View update" }));
+  });
+
+  it("shows the newest node state in the top bar, including starting", async () => {
+    getStatusOverview.mockResolvedValue({
+      generatedAt: "2026-12-14T12:00:00.000Z",
+      services: [{ name: "minima", ok: false, status: "error", checkedAt: "2026-12-14T12:00:00.000Z" }],
+    });
+    getMinimaNodeStatus.mockResolvedValue({ state: "starting", checkedAt: "2026-12-14T12:00:05.000Z" });
+
+    renderShell();
+    expect(await screen.findByText("Node starting")).toBeInTheDocument();
+    expect(screen.queryByText("Node offline")).not.toBeInTheDocument();
+  });
+
+  it("in the desktop app, never shows the Pi update notice", async () => {
+    getDataSourceCapabilities.mockResolvedValue({ platform: "desktop" });
+    getUpdateStatusSummary.mockClear();
+    getUpdateStatusSummary.mockResolvedValue({
+      checkedAt: "2026-08-20T00:00:00.000Z",
+      services: [{ service: "frontend", currentImage: "a", targetImage: "b", upToDate: false }],
+      currentVersion: "1.0.0",
+      availableVersion: "1.1.0",
+    });
+
+    renderShell();
+    await waitFor(() => expect(getDataSourceCapabilities).toHaveBeenCalled());
+    await act(async () => {});
+    expect(screen.queryByText("Update available")).not.toBeInTheDocument();
+    expect(getUpdateStatusSummary).not.toHaveBeenCalled();
   });
 
   it("dismisses the update notice for the current version without re-showing it", async () => {

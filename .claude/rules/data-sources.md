@@ -14,7 +14,7 @@
 - GPIO input sources define a BCM pin, edge, pull resistor, debounce, and active state. They are input-only and only watch pins while an enabled Automation workflow exists for the source.
 - BME sensor sources define sensor model, I2C bus, and I2C address. They are readable fetch sources, not event sources, and require the opt-in host-side sensor helper.
 - BH1750 sources use the same opt-in sensor helper with smbus2, bus 0–10 and address 0x23 or 0x5c. They are readable lux sources, not light/dark event sources; physical verification is recorded separately from driver capability.
-- Device System Data sources read local OS/device facts from the backend container only. Do not collect public-IP geolocation, GPS coordinates, Wi-Fi SSIDs/BSSIDs, MAC addresses, CPU serial numbers, or other stable hardware identifiers by default.
+- Device System Data sources read local OS/device facts from the backend's own environment (its container on the Pi, the PC itself on desktop). Never collect public IP addresses; collect the hostname and local IP addresses only when the source's `includeIdentifiers` is on (off by default). Do not collect public-IP geolocation, GPS coordinates, Wi-Fi SSIDs/BSSIDs, MAC addresses, CPU serial numbers, or other stable hardware identifiers by default.
 - Raspberry Pi Camera capture requires explicit camera device access and must stay opt-in because it grants host camera access and can record private images/video.
 - The optional local MQTT broker is a local service, not a configured device. Keep it off by default and document LAN exposure when enabling it.
 

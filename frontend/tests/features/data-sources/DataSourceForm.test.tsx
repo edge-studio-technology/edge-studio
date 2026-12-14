@@ -8,6 +8,8 @@ function fields(overrides: Partial<DeviceFormFields> = {}): DeviceFormFields {
   return {
     displayRotation: 0,
     setDisplayRotation: vi.fn(),
+    includeIdentifiers: false,
+    setIncludeIdentifiers: vi.fn(),
     name: "My device",
     setName: vi.fn(),
     description: "",
@@ -201,8 +203,17 @@ describe("DataSourceForm", () => {
 
   it("shows the device-system-data description with no configurable fields", () => {
     render(<DataSourceForm template={null} {...fields({ type: "device-system-data" })} />);
-    expect(screen.getByText(/reads local OS facts from this Pi/)).toBeInTheDocument();
+    expect(screen.getByText(/reads local OS facts from this device/)).toBeInTheDocument();
     expect(screen.queryByLabelText("URL")).not.toBeInTheDocument();
+  });
+
+  it("lets device identifiers be included for device-system-data", async () => {
+    const setIncludeIdentifiers = vi.fn();
+    render(<DataSourceForm template={null} {...fields({ type: "device-system-data", setIncludeIdentifiers })} />);
+    const checkbox = screen.getByRole("checkbox", { name: /Include device identifiers/ });
+    expect(checkbox).not.toBeChecked();
+    await userEvent.click(checkbox);
+    expect(setIncludeIdentifiers).toHaveBeenCalledWith(true);
   });
 
   it("shows URL/method fields for http-output, normalizing GET to POST in the select", () => {
