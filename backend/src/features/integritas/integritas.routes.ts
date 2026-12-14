@@ -84,6 +84,8 @@ integritasRouter.post("/stamp-file", requireRole("admin"), integritasStampRateLi
       proofStatus: "pending",
     });
     return res.json({ record, stamp: result });
+  } catch (error) {
+    return unexpected(res, "The file could not be stamped.", error);
   } finally {
     await fs.rm(file.path, { force: true });
   }
@@ -189,12 +191,18 @@ integritasRouter.post("/verify-proof-file", fileOperationRateLimiter, upload.sin
     const apiKey = requireIntegritasApiKey(res);
     if (!apiKey) return;
 
-    const text = await fs.readFile(file.path, "utf8");
-    const proofPayload = JSON.parse(text) as unknown;
+    let proofPayload: unknown;
+    try {
+      proofPayload = JSON.parse(await fs.readFile(file.path, "utf8")) as unknown;
+    } catch {
+      return badRequest(res, "proof file is not valid JSON", { field: "file" });
+    }
     if (!Array.isArray(proofPayload) || proofPayload.length === 0) return badRequest(res, "proof JSON must be a non-empty array", { field: "file" });
     const result = await verifyProof({ apiKey, proofPayload });
     if (!result.ok) return sendIntegritasError(res, result);
     return res.json({ response: result.response });
+  } catch (error) {
+    return unexpected(res, "The proof could not be verified.", error);
   } finally {
     await fs.rm(file.path, { force: true });
   }
