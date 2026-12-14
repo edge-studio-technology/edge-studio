@@ -12,6 +12,7 @@ type BackendOptions = {
   appSecret: string;
   minimaRpcPort: number;
   minimaRpcPassword: string;
+  minimaBackupsDir: string;
   marketplaceDeliverySecret: string;
   logFile: string;
 };
@@ -86,6 +87,7 @@ export async function startBackend(options: BackendOptions): Promise<RunningBack
       APP_SECRET: options.appSecret,
       MINIMA_RPC_PORT: String(options.minimaRpcPort),
       MINIMA_RPC_PASSWORD: options.minimaRpcPassword,
+      MINIMA_BACKUPS_DIR: options.minimaBackupsDir,
       EDGE_STUDIO_PLATFORM: "desktop",
       MARKETPLACE_DELIVERY_SECRET: options.marketplaceDeliverySecret,
       // The publisher runs on this machine, so it reads listing files from the backend's own folder.

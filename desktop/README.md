@@ -2,7 +2,7 @@
 
 The Windows and macOS app described in [ADR 0050](../docs/adr/0050-desktop-edge-studio-as-an-electron-app.md). It runs
 the shared backend and frontend in Electron, with a bundled Java runtime and the same Minima Core version as the Pi.
-Only Windows (x64) is pinned in `runtime.lock.json` so far; there is no installer, tray, or auto-update yet.
+Only Windows (x64) is pinned in `runtime.lock.json` so far; there is no installer or auto-update yet.
 
 ## Run it on Windows
 
@@ -36,6 +36,7 @@ Everything the app writes is in `%APPDATA%\Edge Studio`:
 | --- | --- |
 | `data\` | Edge Studio database and files |
 | `minima\` | Minima node data, including the wallet keys |
+| `minima\backups\` | Minima backups made from Edge Studio |
 | `logs\backend.log`, `logs\minima.log`, `logs\publisher.log` | Process output |
 | `app-secret.bin`, `minima-rpc-password.bin`, `marketplace-delivery-secret.bin` | Generated secrets, encrypted with the OS credential store |
 
@@ -53,5 +54,9 @@ Deleting `minima\` deletes the node's wallet. Back it up first.
 - The marketplace publisher runs in managed mode on `127.0.0.1` and reads its configuration from the backend with the
   delivery secret. As on the Pi, it is idle until Edge Studio is connected to the marketplace; buyers reach it through
   the marketplace relay.
+- Closing the window hides it; Edge Studio keeps running in the tray (notification area) so automations and
+  marketplace deliveries continue. Open or quit it from the tray icon. Starting it again opens the window;
+  starting it with `--quit` stops the running app.
+- While it runs, it keeps the system from sleeping (the screen can still turn off).
 - Quitting stops the publisher, asks the backend to stop, then sends Minima `quit` and waits up to 60 seconds before
   killing it.
