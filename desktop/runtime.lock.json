@@ -1,0 +1,16 @@
+{
+  "java": {
+    "release": "jdk-11.0.32.1+1",
+    "platforms": {
+      "win32-x64": {
+        "url": "https://github.com/adoptium/temurin11-binaries/releases/download/jdk-11.0.32.1%2B1/OpenJDK11U-jre_x64_windows_hotspot_11.0.32.1_1.zip",
+        "sha256": "f8c7da672f5dba36b6f870608820b6b598cfae91296929f1b8f21ef2f1e8a0dd"
+      }
+    }
+  },
+  "minima": {
+    "version": "1.1.2.31",
+    "url": "https://raw.githubusercontent.com/spartacusrex-minima/minima-core/c2a54a2e46b2c3a4fd541b80e7d7f5e7afe7d4da/jar/minima.jar",
+    "sha256": "c36e8a44f844aaddbead2479c0bb7d96310d826d94d1f28c74959537805e7f84"
+  }
+}

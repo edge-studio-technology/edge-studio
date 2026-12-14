@@ -2,8 +2,7 @@ import { env } from "../../config/env.js";
 import fs from "node:fs/promises";
 import fsSync from "node:fs";
 import path from "node:path";
-import crypto from "node:crypto";
-import { sha3HashHex } from "../../shared/crypto.js";
+import { createSha3Hasher, sha3HashHex } from "../../shared/crypto.js";
 import { parseResponseBody } from "../../shared/http.js";
 import { getDataSourceReadByProofId } from "../data-reads/dataReads.repository.js";
 import { getIntegritasApiKey, integritasApiKeySource } from "../settings/secrets.service.js";
@@ -47,11 +46,11 @@ export function getIntegritasConfig() {
 
 export function sha3HashFile(filePath: string) {
   return new Promise<string>((resolve, reject) => {
-    const hash = crypto.createHash("sha3-256");
+    const hasher = createSha3Hasher();
     const stream = fsSync.createReadStream(filePath);
-    stream.on("data", (chunk) => hash.update(chunk));
+    stream.on("data", (chunk) => hasher.update(chunk as Buffer));
     stream.on("error", reject);
-    stream.on("end", () => resolve(hash.digest("hex")));
+    stream.on("end", () => resolve(hasher.digestHex()));
   });
 }
 

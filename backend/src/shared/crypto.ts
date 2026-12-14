@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { sha3_256 } from "@noble/hashes/sha3.js";
 import { env } from "../config/env.js";
 
 export type EncryptedSecret = {
@@ -7,8 +8,24 @@ export type EncryptedSecret = {
   value: string;
 };
 
+type Sha3Hasher = { update(chunk: Uint8Array): void; digestHex(): string };
+
+// Electron's Node is built on BoringSSL, which has no SHA3; the desktop backend falls back to @noble/hashes (ADR 0050).
+const nativeSha3Available = crypto.getHashes().includes("sha3-256");
+
+export function createSha3Hasher(): Sha3Hasher {
+  if (nativeSha3Available) {
+    const hash = crypto.createHash("sha3-256");
+    return { update: (chunk) => void hash.update(chunk), digestHex: () => hash.digest("hex") };
+  }
+  const hash = sha3_256.create();
+  return { update: (chunk) => void hash.update(chunk), digestHex: () => Buffer.from(hash.digest()).toString("hex") };
+}
+
 export function sha3HashHex(bytesOrString: string | Buffer) {
-  return crypto.createHash("sha3-256").update(bytesOrString).digest("hex");
+  const hasher = createSha3Hasher();
+  hasher.update(typeof bytesOrString === "string" ? Buffer.from(bytesOrString, "utf8") : bytesOrString);
+  return hasher.digestHex();
 }
 
 export function sha256Hex(bytesOrString: string | Buffer) {

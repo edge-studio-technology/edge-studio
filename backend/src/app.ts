@@ -1,5 +1,7 @@
+import path from "node:path";
 import cookieParser from "cookie-parser";
 import express from "express";
+import { env } from "./config/env.js";
 import { authProtectedRouter, authPublicRouter } from "./features/auth/auth.routes.js";
 import { requireAuth } from "./features/auth/auth.middleware.js";
 import { setupRouter } from "./features/auth/setup.routes.js";
@@ -41,6 +43,13 @@ export function createApp() {
   app.use("/api/auth", authPublicRouter);
   app.use("/api/data-source-webhooks", dataSourcesWebhookRouter);
   app.use("/api/marketplace/delivery", marketplaceDeliveryRouter);
+
+  if (env.frontendDistDir) {
+    app.use(express.static(env.frontendDistDir));
+    app.get(/^\/(?!api(\/|$))/, (_request, response) => {
+      response.sendFile(path.join(env.frontendDistDir, "index.html"));
+    });
+  }
 
   app.use(requireAuth);
 

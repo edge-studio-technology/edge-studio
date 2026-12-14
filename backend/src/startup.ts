@@ -56,7 +56,7 @@ startMarketplaceSourceSync();
 
 const app = createApp();
 
-app.listen(env.port, "0.0.0.0", () => {
+app.listen(env.port, env.listenHost, () => {
   console.log(`edge-studio backend listening on port ${env.port}`);
   console.log(`File access root: ${env.hostFilesRoot}`);
   console.log(`Minima status URL: ${env.minimaStatusUrl}`);
@@ -83,3 +83,9 @@ function shutdown() {
 
 process.on("SIGTERM", shutdown);
 process.on("SIGINT", shutdown);
+
+// Windows delivers no SIGTERM to a child process, so the desktop app asks for a stop over Electron's parent port.
+type ElectronParentPort = { on(event: "message", listener: (message: { data: unknown }) => void): void };
+(process as NodeJS.Process & { parentPort?: ElectronParentPort }).parentPort?.on("message", ({ data }) => {
+  if (data === "shutdown") shutdown();
+});

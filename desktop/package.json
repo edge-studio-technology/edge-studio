@@ -1,0 +1,20 @@
+{
+  "name": "edge-studio-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "fetch-runtime": "node scripts/fetch-runtime.mjs",
+    "stage": "node scripts/stage-app.mjs",
+    "start": "tsc && electron ."
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.5",
+    "electron": "^45.7.0",
+    "typescript": "^5.9.3"
+  }
+}

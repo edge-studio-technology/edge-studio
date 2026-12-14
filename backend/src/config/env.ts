@@ -68,10 +68,15 @@ export const env = {
   displayHelperUrl: process.env.DISPLAY_HELPER_URL ?? "http://host.docker.internal:38183",
   displayHelperToken: process.env.DISPLAY_HELPER_TOKEN ?? "",
   port: Number(process.env.PORT ?? 3000),
+  listenHost: process.env.LISTEN_HOST ?? "0.0.0.0",
+  // Desktop builds serve the built frontend from the backend; on the Pi nginx serves it (ADR 0050).
+  frontendDistDir: process.env.FRONTEND_DIST_DIR ? resolveConfigPath(process.env.FRONTEND_DIST_DIR) : "",
   buildVersion: process.env.EDGE_STUDIO_BUILD_VERSION ?? "unknown",
   buildCommit: process.env.EDGE_STUDIO_BUILD_COMMIT ?? "unknown",
   hostFilesRoot: resolveHostFilesRoot(),
   minimaStatusUrl: resolveMinimaStatusUrl(),
+  // Set on desktop, where nothing outside the node limits who can reach its RPC port (ADR 0050).
+  minimaRpcPassword: process.env.MINIMA_RPC_PASSWORD ?? "",
   integritasConnectBaseUrl: process.env.INTEGRITAS_CONNECT_BASE_URL ?? "https://integritas.technology",
   integritasBaseUrl: process.env.INTEGRITAS_BASE_URL ?? "https://integritas.technology/core",
   integritasRequestId: process.env.INTEGRITAS_REQUEST_ID ?? "edge-studio",
@@ -84,6 +89,8 @@ export const env = {
   marketplaceUrl: process.env.MARKETPLACE_URL ?? "",
   marketplaceInstallationKey: process.env.MARKETPLACE_INSTALLATION_KEY ?? "",
   marketplaceDeliverySecret: process.env.MARKETPLACE_DELIVERY_SECRET ?? "",
+  // Where the publisher sees DATA_DIR/marketplace-files: its read-only mount on the Pi, the folder itself on desktop.
+  publisherListingFilesDir: process.env.PUBLISHER_LISTING_FILES_DIR ?? "/listing-files",
   databasePath,
   dataDir: resolveDataDir(databasePath),
   appSecret: process.env.APP_SECRET ?? "",

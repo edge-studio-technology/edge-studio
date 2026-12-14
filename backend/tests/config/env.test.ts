@@ -81,3 +81,34 @@ describe("resource limit configuration", () => {
     assert.equal(env.uploadMaxFileBytes, 4 * 1024 * 1024 * 1024);
   });
 });
+
+describe("desktop serving configuration", () => {
+  it("listens on every interface and serves no frontend by default", async () => {
+    vi.stubEnv("LISTEN_HOST", undefined);
+    vi.stubEnv("FRONTEND_DIST_DIR", undefined);
+    const env = await loadEnv({});
+
+    assert.equal(env.listenHost, "0.0.0.0");
+    assert.equal(env.frontendDistDir, "");
+  });
+
+  it("honours an explicit listen host and an absolute frontend folder", async () => {
+    const env = await loadEnv({ LISTEN_HOST: "127.0.0.1", FRONTEND_DIST_DIR: "/opt/edge-studio/frontend" });
+
+    assert.equal(env.listenHost, "127.0.0.1");
+    assert.equal(env.frontendDistDir, "/opt/edge-studio/frontend");
+  });
+});
+
+describe("publisher listing files folder", () => {
+  it("defaults to the publisher container's mount point", async () => {
+    vi.stubEnv("PUBLISHER_LISTING_FILES_DIR", undefined);
+    const env = await loadEnv({});
+    assert.equal(env.publisherListingFilesDir, "/listing-files");
+  });
+
+  it("uses the configured folder when the publisher shares the backend's filesystem", async () => {
+    const env = await loadEnv({ PUBLISHER_LISTING_FILES_DIR: "/srv/edge-studio/data/marketplace-files" });
+    assert.equal(env.publisherListingFilesDir, "/srv/edge-studio/data/marketplace-files");
+  });
+});

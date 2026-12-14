@@ -28,9 +28,15 @@ image (ADR 0046), and on the node's `keys`, `sign`, `verify` and `getaddress` RP
   or hides them. Feature code does not branch on the platform.
 - **Desktop processes.** The Electron main process starts:
   - the backend as a Node child process, listening only on `127.0.0.1` on a port Electron picks;
-  - the Java Minima Core node, the same version the Pi pins, with a `jlink` Java runtime per platform and its RPC on
-    `127.0.0.1`;
-  - the publisher as a Node child process, from a non-Docker build that the delivery repository publishes;
+  - the Java Minima Core node, the same version the Pi pins, downloaded from the `spartacusrex-minima/minima-core`
+    repository at a pinned commit and checked by sha256 (the same file as in the Pi's image), with a Temurin Java
+    runtime per platform pinned by checksum. The node has no setting to keep RPC on `127.0.0.1` and answers on every
+    interface, so the app always sets a random RPC password (`MINIMA_RPC_PASSWORD`) that the backend sends as HTTP
+    Basic auth;
+  - the publisher in managed mode as a Node child process on `127.0.0.1`, with a generated delivery secret. Its
+    code is the `/app` folder of the publisher image `docker-compose.yml` pins, checked against that digest, so the Pi
+    and desktop share one pin. The backend tells it the listing-files folder (`PUBLISHER_LISTING_FILES_DIR`), which
+    on desktop is the backend's own folder rather than the Pi's container mount;
   - a window that loads the frontend build.
 
   Runtime data lives in the OS application data folder.
@@ -59,15 +65,26 @@ image (ADR 0046), and on the node's `keys`, `sign`, `verify` and `getaddress` RP
 - **Tauri.** Smaller binaries, but the backend is Node.js, so it would need a bundled Node sidecar anyway.
 - **The C++ Minima node.** Not chosen: the Java node matches the Pi's Minima Core RPC surface, which publishing,
   backups and resync depend on.
+- **A separate desktop publisher build from the delivery repository's CI.** Not chosen: the repository is private, so
+  a public build of Edge Studio cannot fetch it anonymously, and a second artifact needs a second pin to keep in step
+  with the Pi's image.
 - **Platform checks throughout feature code.** Spreads the difference across the codebase instead of a few
   adapters.
 
 ## Consequences
 
-- The delivery repository must publish a non-Docker publisher build with each release, and Edge Studio pins it as it
-  pins the image.
-- `better-sqlite3` is a native module and must be rebuilt for each Electron platform and architecture in CI.
+- The desktop depends on the publisher image's layout: the publisher's code and production dependencies in `/app`,
+  copied by `COPY ... /app/...` steps, and no native modules. The fetch script fails if that changes.
+- The backend uses `better-sqlite3` 13 or later, whose bundled N-API binaries load in any Electron version without a
+  rebuild.
+- Electron's Node uses BoringSSL, which has no SHA3. The backend hashes with native SHA3-256 where the runtime has it
+  (the Pi) and with `@noble/hashes` otherwise; both give the same digest.
+- On Windows, Minima's RPC headers end in `\r\r\n` (its own `\r` for `rpccrlf` plus Java's `\r\n` line separator),
+  which Node 24 rejects. The app starts Java with `-Dline.separator=\n`, so the node writes the same bytes as on Linux.
 - Each installer carries a Java runtime for its platform (mac-arm64, mac-x64, win-x64).
+- Minima Core has no tagged releases; its jar is committed to the repository. Each Minima version bump updates the
+  image digest in `docker-compose.yml` and the commit and sha256 in `desktop/runtime.lock.json`, which must name the
+  same jar. The jar is Apache-2.0, so the installer must include its licence notice.
 - Code signing needs an Apple Developer ID and a Windows signing certificate; both are paid and approved separately.
 - The `Secure` session cookie needs the window to reach the backend from a secure origin; the first spike settles
   how.
@@ -76,3 +93,12 @@ image (ADR 0046), and on the node's `keys`, `sign`, `verify` and `getaddress` RP
 - Some device data is unavailable without extra privileges, such as temperature on Apple Silicon and on Windows
   without administrator rights.
 - A Minima node already running on the user's machine can clash with the bundled node's ports.
+
+## History
+
+- 2026-12-11: Windows spike: Minima RPC is protected by a generated password instead of a loopback binding; the Minima
+  jar comes from a pinned `minima-core` commit; `better-sqlite3` 13 removes the per-platform rebuild.
+- 2026-12-11: Windows spike testing: SHA3 falls back to `@noble/hashes` under Electron; Java runs with a `\n` line
+  separator so Minima's RPC responses are valid HTTP.
+- 2026-12-11: The desktop publisher comes from the Pi's pinned image instead of a separate build from the delivery
+  repository.
