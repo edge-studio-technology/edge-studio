@@ -134,6 +134,25 @@ describe("getMinimaNodeStatus", () => {
     assert.equal(status.state, "stopped");
   });
 
+  it("in the desktop app, reports the node process instead of a container", async () => {
+    const { env } = await import("../../../src/config/env.js");
+    const nodeProcess = await import("../../../src/features/minima/minima.node-process.js");
+    const listeners: ((message: { data: unknown }) => void)[] = [];
+    nodeProcess.connectDesktopNodeSupervisor({ on: (_event, listener) => listeners.push(listener), postMessage: () => undefined });
+    listeners[0]({ data: { type: "minima-node", node: { id: "minima-process", running: false, status: "exited", startedAt: "2026-12-14T10:00:00.000Z", restartCount: 3 } } });
+    fetchMinimaStatusMock.mockRejectedValue(new Error("fetch failed"));
+    env.platform = "desktop";
+    try {
+      const status = await minimaService.getMinimaNodeStatus();
+      assert.equal(status.state, "stopped");
+      assert.equal(status.container, null);
+      assert.deepEqual(status.nodeProcess, { running: false, startedAt: "2026-12-14T10:00:00.000Z", restartCount: 3 });
+      assert.equal(getMinimaContainerStatsMock.mock.calls.length, 0);
+    } finally {
+      env.platform = "pi";
+    }
+  });
+
   it("parses a full, healthy status response with no fallback RPC calls", async () => {
     const recentMs = Date.now() - 45_000;
     fetchMinimaStatusMock.mockResolvedValue(

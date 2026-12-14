@@ -15,14 +15,16 @@ import {
   parseStatusResponse
 } from "./minima.parse.js";
 import { fetchMinimaStatus, runMinimaPathCommand } from "./minima.rpc.js";
+import { env } from "../../config/env.js";
 import {
-  getContainerRestartBaseline,
-  restartComposeService,
-  startComposeService,
-  waitForContainerRestart,
-  type ContainerRestartBaseline
-} from "../status/docker.control.js";
-import { getComposeServiceContainer } from "../status/docker.service.js";
+  getMinimaNodeRestartBaseline,
+  inspectMinimaNodeProcess,
+  restartMinimaNodeProcess,
+  startMinimaNodeProcess,
+  waitForMinimaNodeRestart,
+  type MinimaNodeProcess,
+  type MinimaNodeRestartBaseline
+} from "./minima.node-process.js";
 import { normalizeMinimaRpcError } from "./minima.errors.js";
 import type { MinimaNodeState, MinimaNodeStatus, MinimaResyncTrigger } from "./minima.types.js";
 import { reserveMinimaMutation, getMinimaResyncSummary, startMinimaResync } from "./minima-resync.service.js";
@@ -45,12 +47,16 @@ export function saveMinimaConfig({ megammrHost }: { megammrHost: string }) {
   return getMinimaConfig();
 }
 
+function isNodeStopped(container: { state: string } | null, nodeProcess: MinimaNodeProcess | null) {
+  return (!!container && container.state !== "running") || (!!nodeProcess && !nodeProcess.running);
+}
+
 function deriveNodeState(
-  container: { state: string } | null,
+  stopped: boolean,
   rpcReachable: boolean,
   rpcOk: boolean
 ): MinimaNodeState {
-  if (container && container.state !== "running") return "stopped";
+  if (stopped) return "stopped";
   if (!rpcReachable || !rpcOk) return "error";
   return "running";
 }
@@ -62,6 +68,10 @@ function applyOperationOverride(state: MinimaNodeState): MinimaNodeState {
     return state;
   }
   return isMinimaOperationInProgress() ? "restarting" : state;
+}
+
+function describeNodeProcess(nodeProcess: MinimaNodeProcess | null) {
+  return nodeProcess ? { running: nodeProcess.running, startedAt: nodeProcess.startedAt, restartCount: nodeProcess.restartCount } : null;
 }
 
 function emptyNodeStatusFields() {
@@ -76,8 +86,10 @@ export async function getMinimaNodeStatus(): Promise<MinimaNodeStatus> {
   const checkedAt = new Date().toISOString();
   const config = getMinimaConfig();
 
-  const [containerStats, rpcResult] = await Promise.all([
-    getMinimaContainerStats().catch(() => null),
+  const desktop = env.platform === "desktop";
+  const [containerStats, nodeProcess, rpcResult] = await Promise.all([
+    desktop ? null : getMinimaContainerStats().catch(() => null),
+    desktop ? inspectMinimaNodeProcess() : null,
     fetchMinimaStatus().catch((error) => ({
       failed: true as const,
       error: normalizeMinimaRpcError(error instanceof Error ? error.message : "Unknown error")
@@ -85,9 +97,7 @@ export async function getMinimaNodeStatus(): Promise<MinimaNodeStatus> {
   ]);
 
   if ("failed" in rpcResult) {
-    const state = applyOperationOverride(
-      containerStats && containerStats.state !== "running" ? "stopped" : "error"
-    );
+    const state = applyOperationOverride(isNodeStopped(containerStats, nodeProcess) ? "stopped" : "error");
     const empty = emptyNodeStatusFields();
     const status = {
       checkedAt,
@@ -102,6 +112,7 @@ export async function getMinimaNodeStatus(): Promise<MinimaNodeStatus> {
             memory: containerStats.memory
           }
         : null,
+      nodeProcess: describeNodeProcess(nodeProcess),
       rpc: { ok: false, error: rpcResult.error },
       ...empty,
       storage: getMinimaStorageInfo(containerStats?.containerDisk),
@@ -144,7 +155,7 @@ export async function getMinimaNodeStatus(): Promise<MinimaNodeStatus> {
   const syncStatus = sync.status;
 
   const rpcReachable = rpcResult.ok;
-  const state = applyOperationOverride(deriveNodeState(containerStats, rpcReachable, parsed.rpcOk));
+  const state = applyOperationOverride(deriveNodeState(isNodeStopped(containerStats, nodeProcess), rpcReachable, parsed.rpcOk));
 
   const status = {
     checkedAt,
@@ -159,6 +170,7 @@ export async function getMinimaNodeStatus(): Promise<MinimaNodeStatus> {
           memory: containerStats.memory
         }
       : null,
+    nodeProcess: describeNodeProcess(nodeProcess),
     rpc: {
       ok: rpcReachable && parsed.rpcOk,
       error: !rpcReachable ? `HTTP ${rpcResult.status}` : parsed.rpcOk ? undefined : "Minima RPC returned status: false",
@@ -226,7 +238,7 @@ export function setAutoRestartEnabled(enabled: boolean) {
 const MINIMA_GRACEFUL_SHUTDOWN_TIMEOUT_MS = 5 * 60 * 1000;
 const MINIMA_GRACEFUL_SHUTDOWN_POLL_MS = 1000;
 
-async function performGracefulRestart(containerId: string, baseline: ContainerRestartBaseline) {
+async function performGracefulRestart(baseline: MinimaNodeRestartBaseline) {
   try {
     // `quit` has no dedicated console catalog entry (see .claude/rules/minima.md) — narrow,
     // wrapped internal use only, never a raw whitelist-able console command.
@@ -235,40 +247,33 @@ async function performGracefulRestart(containerId: string, baseline: ContainerRe
     // Expected: the node closes the RPC connection as part of shutting down.
   }
 
-  const cycled = await waitForContainerRestart(
-    containerId,
+  const cycled = await waitForMinimaNodeRestart(
     baseline,
     MINIMA_GRACEFUL_SHUTDOWN_TIMEOUT_MS,
     MINIMA_GRACEFUL_SHUTDOWN_POLL_MS
   );
 
   if (cycled) {
-    // Idempotent confirmation — `unless-stopped` has typically already relaunched it.
-    await startComposeService("minima").catch(() => undefined);
+    // Idempotent confirmation — `unless-stopped` (or the desktop app) has typically already relaunched it.
+    await startMinimaNodeProcess().catch(() => undefined);
   } else {
-    await restartComposeService("minima");
+    await restartMinimaNodeProcess();
   }
 }
 
 export async function restartMinimaContainer() {
   const release = reserveMinimaMutation();
   beginMinimaOperation("restart");
-  let container;
   let baseline;
   try {
-    container = await getComposeServiceContainer("minima");
-    if (!container) {
-      throw new Error('Docker container not found for service "minima"');
-    }
-
-    baseline = await getContainerRestartBaseline(container.Id);
+    baseline = await getMinimaNodeRestartBaseline();
   } catch (error) {
     endMinimaOperation();
     release();
     throw error;
   }
 
-  void performGracefulRestart(container.Id, baseline).catch((error) => {
+  void performGracefulRestart(baseline).catch((error) => {
     endMinimaOperation();
     console.error("Minima graceful restart failed:", error instanceof Error ? error.message : error);
   }).finally(release);
@@ -277,6 +282,6 @@ export async function restartMinimaContainer() {
     ok: true as const,
     state: "restarting" as const,
     service: "minima",
-    containerId: container.Id.slice(0, 12)
+    containerId: baseline.id.slice(0, 12)
   };
 }

@@ -36,6 +36,8 @@ import {
   stopRetentionScheduler,
 } from "./features/retention/retention.service.js";
 import { ensureDeviceId } from "./features/status/device.service.js";
+import { connectDesktopNodeSupervisor } from "./features/minima/minima.node-process.js";
+import { electronParentPort } from "./shared/electron-parent-port.js";
 import {
   startMarketplaceSourceSync,
   stopMarketplaceSourceSync,
@@ -85,7 +87,7 @@ process.on("SIGTERM", shutdown);
 process.on("SIGINT", shutdown);
 
 // Windows delivers no SIGTERM to a child process, so the desktop app asks for a stop over Electron's parent port.
-type ElectronParentPort = { on(event: "message", listener: (message: { data: unknown }) => void): void };
-(process as NodeJS.Process & { parentPort?: ElectronParentPort }).parentPort?.on("message", ({ data }) => {
+electronParentPort?.on("message", ({ data }) => {
   if (data === "shutdown") shutdown();
 });
+if (electronParentPort) connectDesktopNodeSupervisor(electronParentPort);

@@ -71,6 +71,8 @@ export type MinimaNodeStatus = {
     metricsObservedAt?: string | null;
     memory: { usage: string | null; limit: string | null } | null;
   } | null;
+  /** Desktop app only; the Pi reports the node through `container`. */
+  nodeProcess?: { running: boolean; startedAt: string; restartCount: number } | null;
   rpc: {
     ok: boolean;
     error?: string;
