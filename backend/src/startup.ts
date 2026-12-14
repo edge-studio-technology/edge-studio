@@ -36,6 +36,12 @@ import {
   stopRetentionScheduler,
 } from "./features/retention/retention.service.js";
 import { ensureDeviceId } from "./features/status/device.service.js";
+import { connectDesktopNodeSupervisor } from "./features/minima/minima.node-process.js";
+import { electronParentPort } from "./shared/electron-parent-port.js";
+import {
+  startMarketplaceSourceSync,
+  stopMarketplaceSourceSync,
+} from "./features/marketplace/marketplace.service.js";
 
 runMigrations();
 await ensureDeviceId();
@@ -48,10 +54,11 @@ startMqttIngestion();
 startGpioIngestion();
 startSessionCleanupScheduler();
 startRetentionScheduler();
+startMarketplaceSourceSync();
 
 const app = createApp();
 
-app.listen(env.port, "0.0.0.0", () => {
+app.listen(env.port, env.listenHost, () => {
   console.log(`edge-studio backend listening on port ${env.port}`);
   console.log(`File access root: ${env.hostFilesRoot}`);
   console.log(`Minima status URL: ${env.minimaStatusUrl}`);
@@ -71,9 +78,16 @@ function shutdown() {
   stopGpioOutputHolders();
   stopSessionCleanupScheduler();
   stopRetentionScheduler();
+  stopMarketplaceSourceSync();
   db.close();
   process.exit(0);
 }
 
 process.on("SIGTERM", shutdown);
 process.on("SIGINT", shutdown);
+
+// Windows delivers no SIGTERM to a child process, so the desktop app asks for a stop over Electron's parent port.
+electronParentPort?.on("message", ({ data }) => {
+  if (data === "shutdown") shutdown();
+});
+if (electronParentPort) connectDesktopNodeSupervisor(electronParentPort);

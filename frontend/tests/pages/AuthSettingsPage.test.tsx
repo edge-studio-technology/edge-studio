@@ -8,6 +8,8 @@ import type { AdminCredentialType } from "../../src/features/auth/adminCredentia
 
 const credentialType: AdminCredentialType = "pin";
 const signOut = vi.fn();
+const platform = vi.hoisted(() => ({ current: "pi" as "pi" | "desktop" | null }));
+vi.mock("../../src/app/usePlatform", () => ({ usePlatform: () => platform.current }));
 vi.mock("../../src/features/storage-history/RetentionSettingsPanel", () => ({ RetentionSettingsPanel: () => null }));
 vi.mock("../../src/features/storage-history/CameraRetentionSettingsPanel", () => ({ CameraRetentionSettingsPanel: () => null }));
 vi.mock("../../src/features/auth/SessionSettingsPanel", () => ({ SessionSettingsPanel: () => <div>Session settings panel</div> }));
@@ -15,7 +17,20 @@ vi.mock("../../src/features/auth/hooks", () => ({
   useAuth: () => ({ user: { credentialType }, credentialType: "pin", signOut }),
 }));
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  platform.current = "pi";
+});
+
+it("in the desktop app, explains updating and uninstalling without the Pi update page or command", () => {
+  platform.current = "desktop";
+  render(<MemoryRouter><AuthSettingsPage /></MemoryRouter>, { wrapper: ToastProvider });
+
+  expect(screen.queryByRole("button", { name: "Check for updates" })).not.toBeInTheDocument();
+  expect(screen.queryByText(/uninstall\.sh/)).not.toBeInTheDocument();
+  expect(screen.getByText(/Run the installer for a newer version/)).toBeInTheDocument();
+  expect(screen.getByText(/Settings → Apps → Installed apps/)).toBeInTheDocument();
+});
 
 it("loads the storage inventory only after opening the storage history section", async () => {
   const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({

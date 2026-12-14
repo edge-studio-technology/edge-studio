@@ -121,6 +121,7 @@ export const inputTemplates: DataSourceTemplate[] = [
       includePerformance: true,
       includeNetwork: true,
       includeLocation: true,
+      includeIdentifiers: false,
     },
   },
   {

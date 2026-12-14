@@ -29,6 +29,34 @@ function status(container: Partial<MinimaNodeStatus["container"]> | null): Minim
 }
 
 describe("MinimaContainerCard", () => {
+  it("in the desktop app, shows the node process instead of container telemetry", () => {
+    const startedAt = "2026-12-14T10:00:00.000Z";
+    render(
+      <MinimaContainerCard
+        status={{ ...status(null), nodeProcess: { running: true, startedAt, restartCount: 3 } }}
+        loading={false}
+        onRestart={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("Node process")).toBeInTheDocument();
+    expect(screen.queryByText("Container health")).not.toBeInTheDocument();
+    expect(screen.queryByText("CPU load")).not.toBeInTheDocument();
+    expect(screen.getByText("Running")).toBeInTheDocument();
+    expect(screen.getByText(new Date(startedAt).toLocaleString())).toBeInTheDocument();
+    expect(screen.getByText("3")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /restart/i })).toBeInTheDocument();
+  });
+
+  it("in the desktop app, shows a stopped node process", () => {
+    render(
+      <MinimaContainerCard
+        status={{ ...status(null), nodeProcess: { running: false, startedAt: "2026-12-14T10:00:00.000Z", restartCount: 0 } }}
+        loading={false}
+      />,
+    );
+    expect(screen.getByText("Stopped")).toBeInTheDocument();
+  });
+
   it("renders CPU, memory, state, and runtime from container status", () => {
     render(
       <MinimaContainerCard

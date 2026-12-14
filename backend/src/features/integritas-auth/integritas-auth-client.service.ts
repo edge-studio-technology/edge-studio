@@ -9,6 +9,7 @@ import type {
   StartActivationInput,
   StartActivationResult,
 } from "./integritas-auth.types.js";
+import { withoutTrailingSlashes } from "../../shared/format.js";
 
 type ConnectSuccessBody<T> = {
   success: true;
@@ -34,7 +35,7 @@ export class IntegritasConnectError extends Error {
 }
 
 function connectBaseUrl() {
-  return env.integritasConnectBaseUrl.replace(/\/+$/, "");
+  return withoutTrailingSlashes(env.integritasConnectBaseUrl);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

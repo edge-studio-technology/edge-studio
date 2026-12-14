@@ -19,6 +19,7 @@ const DOCS_TOP_LEVEL = new Set([
   "TASKS.md",
   "frontend-design-system.md",
   "adr",
+  "context",
   "guides",
   "plans",
   "qa",

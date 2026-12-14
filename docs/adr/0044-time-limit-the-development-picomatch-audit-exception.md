@@ -1,7 +1,9 @@
 # 0044: Time-limit the development picomatch audit exception
 
-**Status:** Accepted
+**Status:** Accepted, exception removed 2026-12-01
 **Date:** 2026-11-18
+
+The exception described below no longer exists. GitHub withdrew GHSA-fc5q-39xc-vjpf on 2026-11-19, npm audit stopped reporting it, and the exception would have failed CI at expiry even without findings. `npm run audit:moderate` now blocks every moderate-or-higher finding in full and production audits with no exceptions. A future exception needs a new explicit review and the same bounds: one advisory, development-only, version-checked and time-limited.
 
 ## Context
 
@@ -26,3 +28,8 @@ Print the accepted advisory and expiry in CI. Preserve restricted fork workflow 
 ## Consequences
 
 Untrusted repository code and file patterns remain a development/CI risk. The exception is visible, version-bounded and temporary; it does not authorize privileged fork builds or claim a clean raw npm audit. CI resumes blocking on the deadline until the exception is removed or explicitly reviewed.
+
+## History
+
+- 2026-11-18: Exception accepted, expiring 2026-12-02 00:00 UTC.
+- 2026-12-01: Advisory withdrawn upstream (2026-11-19); exception and its checks removed before expiry.

@@ -1,6 +1,6 @@
 import type { StructuredError } from "../../shared/structured-error.js";
 
-export type MinimaNodeState = "running" | "stopped" | "error" | "restarting";
+export type MinimaNodeState = "running" | "starting" | "stopped" | "error" | "restarting";
 type MinimaSyncStatus = "active" | "stale" | "syncing" | "unavailable";
 
 export type MinimaResyncPhase = "starting" | "in_progress" | "recovering" | "completed" | "failed" | "unconfirmed";
@@ -31,6 +31,8 @@ export type MinimaNodeStatus = {
     metricsObservedAt?: string | null;
     memory: { usage: string | null; limit: string | null } | null;
   } | null;
+  /** The desktop app's Minima process; null on the Pi, where `container` describes the node. */
+  nodeProcess: { running: boolean; startedAt: string; restartCount: number } | null;
   rpc: {
     ok: boolean;
     error?: string;

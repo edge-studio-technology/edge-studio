@@ -274,7 +274,7 @@ export function DiagnosticsPage() {
         tone: isFullMatch ? "success" : "warning",
         title: isFullMatch ? "Full match" : "No match",
         message: reportUrl
-          ? `${isFullMatch ? "The proof matches the original data." : "The proof does not match."} Verification report saved on this Pi.`
+          ? `${isFullMatch ? "The proof matches the original data." : "The proof does not match."} Verification report saved on this device.`
           : isFullMatch
             ? "The proof matches the original data."
             : "The proof does not match.",

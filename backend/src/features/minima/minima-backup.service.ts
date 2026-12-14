@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import { runWalletReplacement } from "../address-book/wallet-replacement.service.js";
 import path from "node:path";
+import { env } from "../../config/env.js";
 import { findUserById } from "../auth/auth.repository.js";
 import { verifyPassword } from "../auth/password.service.js";
 import { decryptSecret, encryptSecret, type EncryptedSecret } from "../../shared/crypto.js";
@@ -29,11 +30,10 @@ export async function verifyCurrentPassword(userId: string | undefined, currentP
   if (!valid) throw new MinimaBackupError("Invalid current credential", 401);
 }
 
-// Fixed container path for the shared backend<->minima volume — see docker-compose.yml
-// (`${MINIMA_DATA_DIR:-./minima}/backups:/minima-backups`), mirroring the hardcoded
-// /home/minima/data constant in minima.docker.ts. Relative to the minima container's own
-// data dir this is `backups/`, which is the path used in RPC commands below.
-const backupsRoot = path.resolve("/minima-backups");
+// The folder shared with the node — on the Pi the backend<->minima volume (docker-compose.yml,
+// `${MINIMA_DATA_DIR:-./minima}/backups:/minima-backups`). Minima resolves `backups/` in the RPC
+// commands below against its working directory, which is this same folder's parent.
+const backupsRoot = path.resolve(env.minimaBackupsDir);
 const autoBackupSetting = "minima_auto_backup_enabled";
 const backupPasswordSetting = "minima_backup_password_enc";
 

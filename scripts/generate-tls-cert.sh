@@ -14,14 +14,32 @@ case "$DATA_DIR" in
 esac
 
 CERT_DAYS="${INTEGRITAS_TLS_CERT_DAYS:-825}"
-LAN_IP="${INTEGRITAS_TLS_IP:-$(hostname -I 2>/dev/null | awk '{print $1}')}"
+# Every LAN IPv4 address, so the certificate holds on Ethernet and Wi-Fi alike. Docker's bridge and veth addresses are
+# left out: they are not reachable from the LAN and change as networks come and go.
+lan_ipv4_addresses() {
+  if command -v ip >/dev/null 2>&1; then
+    ip -4 -o addr show scope global 2>/dev/null | awk '$2 !~ /^(docker|br-|veth)/ { sub(/\/.*/, "", $4); print $4 }'
+  else
+    hostname -I 2>/dev/null | awk '{print $1}'
+  fi
+}
+LAN_IPS="$({ [ -n "${INTEGRITAS_TLS_IP:-}" ] && echo "$INTEGRITAS_TLS_IP"; lan_ipv4_addresses; } | awk 'NF && !seen[$0]++')"
 
 mkdir -p "$CERT_DIR"
 chmod 700 "$CERT_DIR"
 
+# An existing certificate is kept while it names every current address; a new address renews it.
 if [ -f "$CERT_DIR/server.crt" ] && [ -f "$CERT_DIR/server.key" ] && [ "${INTEGRITAS_TLS_FORCE:-}" != "1" ]; then
-  echo "TLS certificate already exists in $CERT_DIR (set INTEGRITAS_TLS_FORCE=1 to regenerate)"
-  exit 0
+  names="$(openssl x509 -noout -ext subjectAltName -in "$CERT_DIR/server.crt" 2>/dev/null | tr -d '\n' || true)"
+  missing=""
+  for ip in $LAN_IPS; do
+    case "$names," in *"IP Address:$ip,"*) ;; *) missing="$missing $ip" ;; esac
+  done
+  if [ -z "$missing" ]; then
+    echo "TLS certificate already exists in $CERT_DIR (set INTEGRITAS_TLS_FORCE=1 to regenerate)"
+    exit 0
+  fi
+  echo "TLS certificate does not name$missing; regenerating"
 fi
 
 OPENSSL_CNF="$CERT_DIR/openssl.cnf"
@@ -46,9 +64,11 @@ DNS.2 = edge-studio
 IP.1 = 127.0.0.1
 EOF
 
-if [ -n "$LAN_IP" ]; then
-  printf 'IP.2 = %s\n' "$LAN_IP" >> "$OPENSSL_CNF"
-fi
+n=2
+for ip in $LAN_IPS; do
+  printf 'IP.%d = %s\n' "$n" "$ip" >> "$OPENSSL_CNF"
+  n=$((n + 1))
+done
 
 openssl req -x509 -nodes -days "$CERT_DAYS" -newkey rsa:2048 \
   -keyout "$CERT_DIR/server.key" \

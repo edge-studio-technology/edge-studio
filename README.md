@@ -29,6 +29,28 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) for public requests, development and rev
 
 Edge Studio code and documentation are available under the [MIT License](LICENSE). Third-party dependencies and separately licensed material retain their own licenses and notices.
 
+## Code signing policy
+
+The Windows desktop installer is built from this repository by the [Desktop installer workflow](.github/workflows/desktop-windows.yml) on GitHub-hosted runners. Signing is being set up: free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org). Until then, installers are unsigned.
+
+Team roles:
+
+- Committers and reviewers: [members of edge-studio-technology](https://github.com/orgs/edge-studio-technology/people). Changes from outside contributors are reviewed before they are merged.
+- Approvers: [owners of edge-studio-technology](https://github.com/orgs/edge-studio-technology/people?query=role%3Aowner). Each release is approved for signing by hand.
+
+The signed files are Edge Studio's own. Bundled open-source components (the Eclipse Temurin Java runtime, Minima Core and Electron) are included unchanged under their own licenses.
+
+### Privacy
+
+Edge Studio sends data only to the services it is built to use, and keeps everything else on your device:
+
+- **Minima network:** the bundled Minima node connects to Minima peers, fetches a peer list from `spartacusrex.com` and uses `megammr.minima.global` to resync, like any Minima node.
+- **Integritas:** when you connect Edge Studio to Integritas, it sends the hashes you choose to stamp, and the feedback you choose to send, to `integritas.technology`.
+- **Data Marketplace:** when you connect to the marketplace, it sends your listings and serves the data you sell to buyers.
+- **Your own devices and services:** the HTTP, webhook and MQTT sources and targets you configure.
+
+Edge Studio has no analytics or telemetry. Device system data includes the hostname and local IP addresses only when a source opts in, and never public IP addresses.
+
 ## Installation On Raspberry Pi
 
 Testing changes from your own fork? Follow [the fork-to-Pi installation checklist](docs/guides/contributor-quickstart.md#fork-source-build-on-a-disposable-pi), which builds your branch with `DEV_MODE=true` and verifies the expected commit. The normal command below installs the official release.
@@ -163,6 +185,25 @@ https://localhost:8080
 
 Your browser will warn about the self-signed certificate. That is expected — choose Advanced / Continue. Traffic is encrypted after that.
 
+## Installation On Windows
+
+Edge Studio also runs as a desktop app on Windows 10 and 11 (x64), with its own Minima node. Download
+`Edge-Studio-Setup-<version>.exe` from the [latest release](https://github.com/edge-studio-technology/edge-studio/releases/latest)
+and run it.
+
+- It installs for your Windows user only, without admin rights, and adds a Start-menu shortcut.
+- The installer is not code-signed yet, so Windows SmartScreen shows "Windows protected your PC". Choose
+  **More info → Run anyway**.
+- The desktop app offers the features that do not need Raspberry Pi hardware: Integritas Connect and stamping, HTTP,
+  webhook and MQTT devices, "This PC system data", automation workflows, the Data Marketplace, and the Minima node and
+  wallet.
+- It keeps running in the tray when you close the window, and keeps the PC from sleeping while it runs.
+- Your wallet and data live in `%APPDATA%\Edge Studio`. Uninstall it from **Settings → Apps → Installed apps**; your
+  wallet and data are kept until you delete that folder.
+- To update, install a newer release over the current one.
+
+Building it yourself and how it works: [desktop/README.md](desktop/README.md).
+
 ## Uninstalling Edge Studio
 
 Run this from your home directory in the Pi terminal or over SSH:
@@ -249,6 +290,9 @@ INTEGRITAS_POLL_INTERVAL_SECONDS=30
 INTEGRITAS_PROOF_POLL_TIMEOUT_MINUTES=5
 INTEGRITAS_DEVICE_POLL_INTERVAL_SECONDS=5
 INTEGRITAS_PORTAL_URL=
+MARKETPLACE_URL=
+MARKETPLACE_INSTALLATION_KEY=
+MARKETPLACE_DELIVERY_SECRET=
 COOKIE_SECURE=true
 # Legacy one-time seeds; manage session limits in Settings -> Security afterwards.
 # SESSION_MAX_AGE_DAYS=7
@@ -350,7 +394,7 @@ The Wallet page exposes allowlisted wallet/account actions through the backend:
 
 `COOKIE_SECURE` controls the session cookie `Secure` flag. The Docker deploy uses HTTPS with `COOKIE_SECURE=true` (`https://<pi-ip>:8080`). Native dev uses HTTP on `http://localhost:3030` with `COOKIE_SECURE=false`.
 
-TLS certificates are stored in `DATA_DIR/certs` (`server.crt`, `server.key`). The installer generates them automatically. To regenerate after a Pi IP change:
+TLS certificates are stored in `DATA_DIR/certs` (`server.crt`, `server.key`). The installer generates them automatically; the certificate names every LAN IPv4 address of the device (Ethernet and Wi-Fi, not Docker's bridges) and is renewed on the next install when the device has an address it does not name. To renew it by hand, for example after a Pi IP change:
 
 ```bash
 cd /opt/edge-studio
@@ -384,7 +428,7 @@ curl -fsSL https://raw.githubusercontent.com/edge-studio-technology/edge-studio/
 
 ## Local Development
 
-`npm run audit:moderate` checks development and production dependencies in backend, frontend and update-agent. A narrowly scoped picomatch development advisory exception expires on 2026-12-02; see [the accepted risk and audit boundaries](docs/adr/0044-time-limit-the-development-picomatch-audit-exception.md). Other moderate or higher findings remain blocking.
+`npm run audit:moderate` checks development and production dependencies in backend, frontend and update-agent. Any moderate or higher finding blocks, with no exceptions.
 
 Copy the example environment file:
 
@@ -393,6 +437,8 @@ cp .env.example .env
 ```
 
 For local development on a non-Pi machine, change `HOST_FILES_DIR` to a directory that exists on your machine.
+
+The Windows/macOS desktop app is in development; see [desktop/README.md](./desktop/README.md) to run it.
 
 ### Local Pi SSH access for development
 
@@ -587,6 +633,43 @@ If the Integritas API key is missing or the hosted endpoint is unavailable, the 
 
 The CLI does not send session cookies in V1. Operational CLI commands that call protected APIs return `401 Unauthorized` until a future CLI auth story is added. Use the browser UI for authenticated operations.
 
+## Data Marketplace
+
+**Marketplace** in the sidebar connects this installation to the Edge Studio Data Marketplace, a separate service where data from Integritas-verified devices is sold. It is off until connected.
+
+**Connect in the app (ADR 0049).** Ask the marketplace operator for this installation's key (`esk_...`). Open **Marketplace**, check the address (`https://market.edgestudio.technology` by default), paste the key and choose **Connect**. The marketplace checks the key before Edge Studio saves it, encrypted with `APP_SECRET`; it is never shown again. The page then shows the seller this installation publishes as, once the marketplace has named it, and **Disconnect**. The marketplace publisher picks up the connection within a minute; nothing needs a restart.
+
+**Or set it in the environment** (headless installs). The environment wins over a connection made in the app, which the page then shows read-only:
+
+1. Set the key with the marketplace address in `.env`:
+
+   ```env
+   MARKETPLACE_URL=https://marketplace.example
+   MARKETPLACE_INSTALLATION_KEY=esk_...
+   # Generated by the installer; shared with the marketplace publisher (below):
+   MARKETPLACE_DELIVERY_SECRET=<openssl rand -hex 32>
+   ```
+
+   A local staging marketplace may use a private test CA. Put its public root certificate in the installation's
+   data directory and set `MARKETPLACE_CA_CERT_PATH=/data/marketplace-ca.crt`. Leave this empty for a marketplace
+   with publicly trusted HTTPS; never copy a CA private key into Edge Studio.
+
+2. Recreate the backend container (`docker compose up -d backend`) so it reads the new values. A reinstall keeps them. `MARKETPLACE_URL` must be `https`; plain `http` is accepted only for `localhost`/`127.0.0.1` during development.
+3. Open **Marketplace**. The page says where it is connected.
+
+The page has two tabs:
+
+- **My listings** lists your listings on the marketplace. With none yet, it explains how to create one and opens the listing wizard. The wizard offers exactly two product types: **Dataset/File** (one-off purchase, seller-hosted download) and **Live Stream** (monthly subscription, seller-hosted stream); billing and delivery method follow the type. Drafts are published, paused and unpublished from the list. **Preview** shows a listing as buyers will see it in the catalogue, and **Edit** opens the wizard with its fields filled in (type and source stay as they are). On a listing that is or was on sale, a change to the price, licence, format or availability makes a new version and needs the rights declaration accepted again; buyers keep the version they bought. An optional two-letter **Country** feeds the catalogue's country filter. Only your own sources are offered, and only verified ones can be chosen. Marketplace earnings are paid to a payout wallet: at the first publish Edge Studio sets this node's own address, signed with the node's key. To change it, use **Marketplace payouts** on the Wallet page; the marketplace accepts a change only when it is signed by the node that set the wallet first, emails you about it, and pays the new address after 24 hours. A **Dataset/File** listing's data file is the newest reading of its source that Integritas has confirmed on chain, exactly as stamped, so buyers can verify it (ADR 0048). Edge Studio attaches it when the draft is saved, and at publish if there is none yet; the listing shows which reading it is and its SHA3-256 fingerprint, and **Use newest reading** replaces it. A source with no confirmed stamp yet cannot be published. The marketplace catalogue shows the listing offline whenever Edge Studio has no file for it. Edge Studio keeps it in `DATA_DIR/marketplace-files`, and the marketplace publisher that runs beside Edge Studio serves it to buyers (ADR 0046).
+- **Catalogue** searches all published listings by words, category and type. **Buy on marketplace** opens the listing on the marketplace website in a new tab, so purchases use the same checkout and entitlements as any buyer. **Details** fetches the listing fresh, with the seller's live delivery status.
+
+If the marketplace cannot be reached, the page shows "Marketplace service unavailable" (listings) or "Marketplace unavailable" (catalogue) with **Retry**; earlier results are hidden rather than shown as live. The rest of Edge Studio is unaffected.
+
+**What leaves the Pi.** The backend pushes each input device (not output targets) to the marketplace at start-up and whenever a device is added, edited or deleted, or one of its Integritas proofs becomes ready: the device's ID and name, whether it is verified, its number of ready proofs and its newest ready proof (proof reference `integritas:uid:<uid>`, the SHA3-256 data fingerprint, the time it was stamped and the Minima node's Maxima public key). Device configuration, readings and credentials are never sent. Deleted devices are removed from the marketplace. If the marketplace is unreachable, pushes retry every minute while the backend runs.
+
+**Roles.** Edge Studio has one local role, `admin`, which acts on the marketplace as the installation's `owner` (may create and publish listings). The marketplace's read-only `viewer` role is supported by the page, but no Edge Studio role maps to it yet, and the marketplace's delegated `publisher` role is not used.
+
+**Marketplace publisher.** The publisher (delivery service) serves buyers your files, streams and accepted quest deliveries. It ships with Edge Studio as the `publisher` service (Compose profile `marketplace`, an image pinned by digest; ADR 0046): the installer always enables it and generates `MARKETPLACE_DELIVERY_SECRET`; it waits idle until Edge Studio is connected (ADR 0049). It shares the backend's network, reads its configuration from `GET /api/marketplace/delivery/publisher-config` (files, streams, sources, and the relay credential the marketplace issues to this installation) every minute, and reports to the marketplace through Edge Studio, because only Edge Studio holds the installation key. It sees only `DATA_DIR/marketplace-files`, `DATA_DIR/marketplace-deliveries` and `DATA_DIR/marketplace-trust` (a private marketplace CA copied there by the installer), read-only. Buyers reach it through the marketplace relay. See [Backend API](#backend-api) for its endpoints.
+
 ## CLI
 
 The browser UI and CLI both call the same backend API. The backend does not run arbitrary shell commands, and the CLI does not duplicate business logic.
@@ -768,7 +851,7 @@ backend container
   - Reads Docker resource usage through /var/run/docker.sock
 
 minima container
-  - minimaglobal/minimacore
+  - minimaglobal/minimacore, Minima 1.1.2.31 pinned by digest
   - P2P port ${MINIMA_P2P_PORT:-9003}
   - RPC port ${MINIMA_RPC_PORT:-9005}
   - Persistent data in ${MINIMA_DATA_DIR:-./minima}
@@ -905,6 +988,33 @@ The address book hides the pending destination and refreshes it every 30 seconds
 Empty/invalid/offline discovery keeps the local recipient pending and retries later. Completion remains durably uncertain until the RPC returns, including across a backend restart during replacement. If the RPC throws or times out, a pool still containing the old address is insufficient to confirm completion: the contact stays blocked until a different destination is verified or a subsequent replacement request completes and is verified. Replacing wallet files or calling RPC outside Edge Studio does not notify this mechanism. Reroll is out of scope.
 
 `POST /api/wallet/receive-address` samples a random default address from the wallet pool for the Receive QR view. It can differ from the stable This device destination; both belong to the wallet when verified.
+
+Data Marketplace (session required; listing create/edit/transition are admin-only):
+
+```http
+GET   /api/marketplace/status
+GET   /api/marketplace/publisher/sources
+GET   /api/marketplace/publisher/listings
+GET   /api/marketplace/publisher/earnings
+POST  /api/marketplace/publisher/listings
+PATCH /api/marketplace/publisher/listings/:id
+POST  /api/marketplace/publisher/listings/:id/transitions
+GET   /api/marketplace/catalogue?q=&category=&type=
+GET   /api/marketplace/catalogue/:id
+```
+
+`GET /api/marketplace/status` returns `{ configured, url, role, source, sellerId }` (`source`: `env`, `app` or `none`); it never returns the installation key or delivery secret. `PUT /api/marketplace/connection` with `{ url, key }` (admin) checks the key with the marketplace and saves it: `422 marketplace_key_refused` when the marketplace refuses it, `503` when it cannot be reached, `409` when the environment sets the key. `DELETE /api/marketplace/connection` (admin) disconnects. The other routes call the marketplace route of the same name with the installation key, the signed-in user's ID and the mapped role (`admin` → `owner`). A transition forwards only `{ to }`. When the marketplace is not configured the backend answers `503` with `errorCode: "marketplace_not_configured"`; when it cannot be reached or answers 5xx, `503` with `errorCode: "marketplace_unavailable"`. Marketplace `401/403/404/409/422` answers pass through with their status, a readable `error`, `field` when the marketplace named one, and `errorCode: "marketplace_<marketplace error>"`.
+
+Data Marketplace delivery service (no session; `Authorization: Bearer <MARKETPLACE_DELIVERY_SECRET>`):
+
+```http
+GET  /api/marketplace/delivery/publisher-config        → { relay, sources, streams, files }
+GET  /api/marketplace/delivery/sources/:id/reads?after=<cursor>
+PUT  /api/marketplace/delivery/sources/:id/address     { "address": "https://host[:port]" | null }
+POST /api/marketplace/delivery/sources/:id/heartbeat   { "lastDataAt"?: "<ISO time>", "intervalSeconds"?: <int> }
+```
+
+`:id` is the Edge Studio device ID, URL-encoded. The address change is forwarded to the marketplace's `PUT /api/integration/sources/:id/delivery` as `owner`; `null` clears it. The heartbeat is forwarded to `POST /api/integration/sources/:id/heartbeat` as `publisher`, with only `lastDataAt` and `intervalSeconds`. Both act as user `edge-studio`. A missing or wrong secret, or an unset `MARKETPLACE_DELIVERY_SECRET`, answers `401`; an address that is neither a string nor `null` answers `400`. Otherwise the answer follows the rules above: `2xx` when the marketplace accepted it, the marketplace's own `4xx` (for example `404` for an unknown device or `422` for an address that is not a public `https` origin), and `503` when the marketplace cannot be reached. The delivery service retries on its next beat.
 
 Integritas:
 

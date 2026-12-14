@@ -1,11 +1,14 @@
+import path from "node:path";
 import cookieParser from "cookie-parser";
 import express from "express";
+import { env } from "./config/env.js";
 import { authProtectedRouter, authPublicRouter } from "./features/auth/auth.routes.js";
 import { requireAuth } from "./features/auth/auth.middleware.js";
 import { setupRouter } from "./features/auth/setup.routes.js";
 import { automationRouter } from "./features/automation/automation.routes.js";
 import { dataReadsRouter } from "./features/data-reads/dataReads.routes.js";
 import { feedbackRouter } from "./features/feedback/feedback.routes.js";
+import { marketplaceDeliveryRouter, marketplaceRouter } from "./features/marketplace/marketplace.routes.js";
 import {
   dataSourcesRouter,
   dataSourcesWebhookRouter,
@@ -39,6 +42,14 @@ export function createApp() {
   app.use("/api/setup", setupRouter);
   app.use("/api/auth", authPublicRouter);
   app.use("/api/data-source-webhooks", dataSourcesWebhookRouter);
+  app.use("/api/marketplace/delivery", marketplaceDeliveryRouter);
+
+  if (env.frontendDistDir) {
+    app.use(express.static(env.frontendDistDir));
+    app.get(/^\/(?!api(\/|$))/, (_request, response) => {
+      response.sendFile(path.join(env.frontendDistDir, "index.html"));
+    });
+  }
 
   app.use(requireAuth);
 
@@ -58,6 +69,7 @@ export function createApp() {
   app.use("/api/wallet", walletRouter);
   app.use("/api/wallet/address-book", addressBookRouter);
   app.use("/api/preferences", preferencesRouter);
+  app.use("/api/marketplace", marketplaceRouter);
 
   app.use(uploadErrorHandler);
 

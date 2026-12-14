@@ -2,11 +2,11 @@ import { env } from "../../config/env.js";
 import fs from "node:fs/promises";
 import fsSync from "node:fs";
 import path from "node:path";
-import crypto from "node:crypto";
-import { sha3HashHex } from "../../shared/crypto.js";
+import { createSha3Hasher, sha3HashHex } from "../../shared/crypto.js";
 import { parseResponseBody } from "../../shared/http.js";
 import { getDataSourceReadByProofId } from "../data-reads/dataReads.repository.js";
 import { getIntegritasApiKey, integritasApiKeySource } from "../settings/secrets.service.js";
+import { queueMarketplaceSourceSync } from "../marketplace/marketplace.service.js";
 import { updateProofStatus, type IntegritasProofRecord } from "./integritas.repository.js";
 import type { IntegritasApiFailure, IntegritasErrorCode, IntegritasOperation, IntegritasStatusItem } from "./integritas.types.js";
 
@@ -46,11 +46,11 @@ export function getIntegritasConfig() {
 
 export function sha3HashFile(filePath: string) {
   return new Promise<string>((resolve, reject) => {
-    const hash = crypto.createHash("sha3-256");
+    const hasher = createSha3Hasher();
     const stream = fsSync.createReadStream(filePath);
-    stream.on("data", (chunk) => hash.update(chunk));
+    stream.on("data", (chunk) => hasher.update(chunk as Buffer));
     stream.on("error", reject);
-    stream.on("end", () => resolve(hash.digest("hex")));
+    stream.on("end", () => resolve(hasher.digestHex()));
   });
 }
 
@@ -76,12 +76,16 @@ export function applyPollResultToRecord(recordId: string, proofUid: string, resu
   const payload = result.proofPayloads.find((item) => normalizeProofUid(item.uid) === normalizedUid)?.proofPayload ?? null;
   const proofStatus = payload ? "ready" : statusItem?.error || statusItem?.status === false ? "failed" : "pending";
 
-  return updateProofStatus(recordId, {
+  const record = updateProofStatus(recordId, {
     proofStatus,
     proofPayload: payload ?? undefined,
     statusResponse: result,
     proofError: statusItem?.error ?? null
   });
+  // A new ready proof changes the source's attestation count and latest proof on the marketplace.
+  const sourceId = proofStatus === "ready" ? getDataSourceReadByProofId(recordId)?.data_source_id : null;
+  if (sourceId) queueMarketplaceSourceSync(sourceId);
+  return record;
 }
 
 function sleep(ms: number) {
@@ -356,7 +360,9 @@ export async function writeProofSourceZip(record: IntegritasProofRecord) {
   return filePath;
 }
 
-async function stampedSourceFile(record: IntegritasProofRecord) {
+/** The bytes a proof stamped, rebuilt from its reading, for the proof ZIP and a marketplace listing's data file (A20).
+ * Throws when the reading is gone or was not a success. The caller compares the bytes with the stamped hash. */
+export async function stampedSourceFile(record: IntegritasProofRecord) {
   const read = getDataSourceReadByProofId(record.id);
   if (!read || read.status !== "success" || !read.preview_json) throw new Error(ZIP_SOURCE_UNAVAILABLE);
 

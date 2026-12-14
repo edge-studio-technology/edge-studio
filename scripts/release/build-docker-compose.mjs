@@ -77,6 +77,10 @@ services:
       INTEGRITAS_PROOF_POLL_TIMEOUT_MINUTES: \${INTEGRITAS_PROOF_POLL_TIMEOUT_MINUTES:-5}
       INTEGRITAS_DEVICE_POLL_INTERVAL_SECONDS: \${INTEGRITAS_DEVICE_POLL_INTERVAL_SECONDS:-5}
       INTEGRITAS_PORTAL_URL: \${INTEGRITAS_PORTAL_URL:-}
+      MARKETPLACE_URL: \${MARKETPLACE_URL:-}
+      MARKETPLACE_INSTALLATION_KEY: \${MARKETPLACE_INSTALLATION_KEY:-}
+      MARKETPLACE_DELIVERY_SECRET: \${MARKETPLACE_DELIVERY_SECRET:-}
+      NODE_EXTRA_CA_CERTS: \${MARKETPLACE_CA_CERT_PATH:-}
       MINIMA_HEALTH_POLL_INTERVAL_SECONDS: \${MINIMA_HEALTH_POLL_INTERVAL_SECONDS:-60}
       MINIMA_STALL_BLOCK_AGE_SECONDS: \${MINIMA_STALL_BLOCK_AGE_SECONDS:-300}
       MINIMA_AUTO_RESYNC: \${MINIMA_AUTO_RESYNC:-false}
@@ -176,24 +180,57 @@ services:
     networks:
       - integritas
 
+  # ADR 0046: the marketplace publisher (delivery service) ships with Edge Studio. Always enabled by the installer with the
+  # "marketplace" profile; idle until Edge Studio is connected (ADR 0049). It shares the backend's network, so it reaches the
+  # backend on 127.0.0.1:3000 and its own port stays private; buyers reach it through the marketplace relay. It reads
+  # its files, streams and relay credential from the backend, and sees only these read-only folders.
+  publisher:
+    image: ghcr.io/edge-studio-technology/edge-marketplace-publisher@sha256:a32ab8f2d65fef6063548f84c340d4aa9ac9454a149bf5ec4fcc2926a5e248e5
+    profiles:
+      - marketplace
+    network_mode: service:backend
+    depends_on:
+      - backend
+    environment:
+      MARKETPLACE_URL: \${MARKETPLACE_URL:-}
+      EDGE_STUDIO_URL: http://127.0.0.1:3000
+      EDGE_STUDIO_DELIVERY_SECRET: \${MARKETPLACE_DELIVERY_SECRET:-}
+      QUEST_DELIVERIES_DIR: /quest-deliveries
+      NODE_EXTRA_CA_CERTS: /marketplace-trust/ca.crt
+      PORT: 8443
+    volumes:
+      - \${DATA_DIR:-./data}/marketplace-files:/listing-files:ro
+      - \${DATA_DIR:-./data}/marketplace-deliveries:/quest-deliveries:ro
+      - \${DATA_DIR:-./data}/marketplace-trust:/marketplace-trust:ro
+    restart: unless-stopped
+    logging: *default-logging
+
   minima:
-    image: minimaglobal/minima:dev
+    # Minima 1.1.2.31 (the "latest" image of 2026-10-06), pinned by digest: the image has no version tags, and an
+    # unpinned image left installations on different versions (1.1.2.6 lacked commands Edge Studio used).
+    image: minimaglobal/minimacore@sha256:bf737cfcb9176e0c992dce2b80846f7e914a607d0d2c59894d590bfd202bc379
     stop_grace_period: 60s
     environment:
-      minima_mdsenable: "false"
+      # minima_mdsenable: "false"
       minima_rpcenable: "true"
       minima_rpccrlf: "true"
       minima_p2pnodes: "https://spartacusrex.com/minimapeers.txt"
+      minima_rescuenode: "megammr.minima.global:9001"
     ports:
       - "\${MINIMA_P2P_PORT:-9003}:9003"
       - "\${MINIMA_RPC_BIND:-127.0.0.1}:\${MINIMA_RPC_PORT:-9005}:9005"
     volumes:
       - \${MINIMA_DATA_DIR:-./minima}:/home/minima/data
+      - \${MINIMA_DATA_DIR:-./minima}/backups:/home/minima/backups
     restart: unless-stopped
     logging: *default-logging
     networks:
       - integritas
 
+  # ADR 0046: the marketplace publisher (delivery service) ships with Edge Studio. Always enabled by the installer with the
+  # "marketplace" profile; idle until Edge Studio is connected (ADR 0049). It shares the backend's network, so it reaches the
+  # backend on 127.0.0.1:3000 and its own port stays private; buyers reach it through the marketplace relay. It reads
+  # its files, streams and relay credential from the backend, and sees only these read-only folders.
 networks:
   integritas:
     name: edge-studio
@@ -251,6 +288,12 @@ INTEGRITAS_POLL_INTERVAL_SECONDS=30
 INTEGRITAS_PROOF_POLL_TIMEOUT_MINUTES=5
 INTEGRITAS_DEVICE_POLL_INTERVAL_SECONDS=5
 INTEGRITAS_PORTAL_URL=
+
+# Data Marketplace (see README: Data Marketplace). Leave empty to keep the marketplace off.
+MARKETPLACE_URL=
+MARKETPLACE_INSTALLATION_KEY=
+MARKETPLACE_DELIVERY_SECRET=
+MARKETPLACE_CA_CERT_PATH=
 
 # Minima configuration
 MINIMA_HEALTH_POLL_INTERVAL_SECONDS=60

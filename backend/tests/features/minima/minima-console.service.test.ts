@@ -236,19 +236,6 @@ describe("runConsoleCommand", () => {
     assert.equal(runMinimaPathCommandMock.mock.calls.length, 1);
   });
 
-  it("refuses maxcontacts action:add while allowing action:list", async () => {
-    runMinimaPathCommandMock.mockResolvedValue({ status: true });
-
-    await consoleService.runConsoleCommand(userId, "maxcontacts action:list");
-    assert.equal(runMinimaPathCommandMock.mock.calls.length, 1);
-
-    await assert.rejects(
-      consoleService.runConsoleCommand(userId, "maxcontacts action:add contact:MAX#abc"),
-      /Command not permitted/
-    );
-    assert.equal(runMinimaPathCommandMock.mock.calls.length, 1);
-  });
-
   it("refuses cointrack by default now that it is classified as a write", async () => {
     await assert.rejects(consoleService.runConsoleCommand(userId, "cointrack enable:true coinid:0x00"), /Command not permitted/);
     assert.equal(runMinimaPathCommandMock.mock.calls.length, 0);

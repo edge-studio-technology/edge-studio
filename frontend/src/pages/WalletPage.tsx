@@ -24,6 +24,7 @@ import { SendPaymentModal } from "../features/wallet/SendPaymentModal";
 import { ReceiveAddressModal } from "../features/wallet/ReceiveAddressModal";
 import { WalletHero } from "../features/wallet/WalletHero";
 import { WalletHistoryPanel } from "../features/wallet/WalletHistoryPanel";
+import { MarketplacePayoutWallet } from "../features/marketplace/MarketplacePayoutWallet";
 import { useMinimaStatusRefresh } from "../features/minima/useMinimaStatusRefresh";
 import { applyPaginatedPage } from "../lib/paginated";
 
@@ -160,7 +161,7 @@ export function WalletPage() {
     <Page title="Wallet" desc="Manage your Minima wallet and transactions.">
       {minimaConfirmedUnavailable ? (
         <ErrorAlert status="warning" title="Minima isn't running" className="w-full max-w-none">
-          Wallet actions are unavailable. Try restarting the Minima container.
+          Wallet actions are unavailable. Try restarting the Minima node from the Minima page.
         </ErrorAlert>
       ) : null}
 
@@ -173,6 +174,8 @@ export function WalletPage() {
         onReceive={() => setReceiveOpen(true)}
         onInfo={() => setInfoOpen(true)}
       />
+
+      <MarketplacePayoutWallet />
 
       <Card className="gap-detail-close flex w-full flex-col">
         <TabList

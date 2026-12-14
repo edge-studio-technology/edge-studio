@@ -24,7 +24,10 @@
 
 ### Follow-ups from finished work
 
-- [ ] By 2026-12-02 00:00 UTC, install a suitable picomatch patch and remove the approved development-only audit exception, or explicitly review its continued risk before expiry. Other advisories and production dependencies remain blocking — see [ADR 0044](./adr/0044-time-limit-the-development-picomatch-audit-exception.md).
+- [x] Data Marketplace PR [#189](https://github.com/edge-studio-technology/edge-studio/pull/189) merged into `dev` on 2026-12-03 after live acceptance on the Pi (listing lifecycle, catalogue, Integritas evidence, offline recovery, file and stream delivery, Stripe sandbox payments and subscriptions, quests). See `edgeMarketPlace/docs/TESTING-HANDOFF-2026-11-30.md`.
+- [ ] Marketplace: an audited operator action to reset a payout-wallet binding, for a seller who lost the node key that set it (ADR 0047).
+- [ ] Live-check marketplace installation revocation with the shipped publisher (ADR 0046): revoking the installation stops the publisher's relay connection within 60 s, and a new installation key given to the installer restores it. Not run on the development Pi on 2026-12-04, because it replaces the Pi's installation key.
+- [ ] Data Marketplace follow-ups from live testing (`edgeMarketPlace/docs/LIVE-TESTING.md`): payout wallet authorisation has no route or screen (A15, needs a decision on #1381).
 - [ ] Compare candidate Pi readiness/overview timings with the measured 2 s/4 s baseline once approved Docker diagnostic access is restored, and browser-check navigation, restart/resync/payment refresh, logout isolation and first-open settings/backups; wallet live-sync timing remains unmeasured.
 - [ ] Finish #861 Dashboard/status API disk warnings and generated proof-download cleanup; proof-linked camera protection is implemented and the user confirmed recommended Pi verification.
 - [ ] Retry local Docker image validation when the daemon is running; the user's successful Pi verification is recorded separately.
@@ -45,7 +48,7 @@
 ### Security
 
 - [ ] Confirm the two provisional V1.5 product decisions and record them in ADR 0010: accept the unauthenticated first-boot admin claim under the trusted-LAN model (review finding [2]), and keep the anonymous, off-by-default MQTT broker (finding [5], DEVICE-IO-04/05 stay open).
-- [ ] Digest-pin the third-party images outside the signed manifest (`minimaglobal/minimacore`, `eclipse-mosquitto:2`, `minimaglobal/minima:dev`, `alpine:3.20`) and document the manual pin-bump procedure (finding [6]).
+- [ ] Digest-pin the third-party images outside the signed manifest (`minimaglobal/minimacore` done 2026-12-03 at Minima 1.1.2.31, also in the Docker Desktop package, which no longer uses `minimaglobal/minima:dev`; still `eclipse-mosquitto:2`, `alpine:3.20`) and document the manual pin-bump procedure (finding [6]).
 - [ ] Run the V1.5 manual transport checks on a Pi: `curl -vk https://<pi-ip>:8080/api/health` gives TLS 1.2/1.3 and 200; plain `http://` is refused or 400; the certificate SAN includes the Pi's LAN IP; the session cookie is `Secure`, `HttpOnly`, `SameSite=Strict`; optionally, a login capture shows no readable password.
 - [ ] Finish remaining storage lifecycle work: scoped manual cleanup/size policies (#819), Dashboard/export cleanup (#861) and payload-copy reduction (#860); the configured lifecycle is recorded in ADR 0022.
 
@@ -78,6 +81,8 @@
 
 ## Done
 
+- [x] Shipped the marketplace publisher with Edge Studio (ADR 0046, #213–#219): digest-pinned image in the `marketplace` Compose profile, configured by Edge Studio, relay credential issued by the marketplace, data files uploaded in My listings. The development Pi was migrated on 2026-12-04; file, stream and quest deliveries passed through the relay with no hand configuration.
+- [x] Removed the development-only picomatch audit exception after GHSA-fc5q-39xc-vjpf was withdrawn; `npm run audit:moderate` now blocks every moderate-or-higher finding with no exceptions. All six full/production app audits passed and the audit gate tests were rewritten (ADR 0044).
 - [x] Implemented and physically verified PIM576 output through a narrow opt-in SPI helper and the existing Control device block, with setup/editing, custom-variable workflow, rotations, repeated/concurrent writes, disable/re-enable and keep-data uninstall/reinstall on Pi 4/Debian 13/aarch64. Exact-head Linux CI and local application/build/Docker/Python checks passed, the contributor completed the MIT checkbox, and accessible photo/evidence are attached to ready PR #198. Documented Windows root-script and physical evidence limits remain visible.
 - [x] Recorded contributor-reported BH1750 physical success on Raspberry Pi 4 Model B Rev 1.4, Debian 13.6 (trixie)/aarch64 at implementation commit `e8fbe5329a218f5d9d43354a534f1bbf57d9a95d`, with a supplied 12.5-lux workflow preview at bus 1/address 0x23. Updated scoped evidence in the guide/catalog; individual test-case results and Linux CI remain separate.
 - [x] Implemented BH1750 lux reads through the existing I2C helper, backend/API/workflows, device setup/editing and in-app/operator guides. Full application coverage suites, lint/docs/Knip/typechecks, builds, application audits, Compose configuration and 37 Python tests passed; full check retains Windows root-script failures and Docker image build is blocked by the unavailable Linux daemon. Physical verification and publication remain separate follow-ups.

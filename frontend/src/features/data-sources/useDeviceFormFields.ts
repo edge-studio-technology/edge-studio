@@ -30,6 +30,7 @@ export function useDeviceFormFields() {
   const [bmeBus, setBmeBus] = useState("1");
   const [bmeAddress, setBmeAddress] = useState<NonNullable<DataSource["config"]["address"]>>("0x76");
   const [method, setMethod] = useState<"GET" | "POST" | "PUT" | "PATCH">("GET");
+  const [includeIdentifiers, setIncludeIdentifiers] = useState(false);
 
   function fillFields(
     nextName: string,
@@ -60,6 +61,7 @@ export function useDeviceFormFields() {
     setBmeBus(String(config.bus ?? 1));
     setBmeAddress(config.address ?? (nextType === "bh1750-sensor" ? "0x23" : "0x76"));
     setMethod(config.method ?? "GET");
+    setIncludeIdentifiers(config.includeIdentifiers === true);
   }
 
   function fillFromTemplate(template: DataSourceTemplate) {
@@ -94,12 +96,15 @@ export function useDeviceFormFields() {
     setBmeBus("1");
     setBmeAddress("0x76");
     setMethod("GET");
+    setIncludeIdentifiers(false);
   }
 
   return {
     fields: {
       displayRotation,
       setDisplayRotation,
+      includeIdentifiers,
+      setIncludeIdentifiers,
       name,
       setName,
       description,

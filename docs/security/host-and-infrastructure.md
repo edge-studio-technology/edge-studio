@@ -254,7 +254,7 @@ Status: **Mitigated (Phase 5, 2026-09-09).** Review finding [13]. See
 
 ## Dependency And Image Supply Chain
 
-Risk: Docker images and npm packages are pulled from external registries. Tags such as `minimaglobal/minimacore` (untagged) and `eclipse-mosquitto:2` are mutable.
+Risk: Docker images and npm packages are pulled from external registries. Tags such as `eclipse-mosquitto:2` are mutable. `minimaglobal/minimacore` publishes no version tags, so it is pinned by digest to Minima 1.1.2.31 in `docker-compose.yml` and `docker-compose.testnet.yml`. To move to a newer Minima: read the new multi-architecture digest (`docker buildx imagetools inspect minimaglobal/minimacore:latest`), check the version and the RPC commands Edge Studio uses (`keys`, `sign`, `status`) on a test Pi after taking a node backup, then update both files.
 
 Impact: Unexpected updates, compromised dependencies, reproducibility issues.
 

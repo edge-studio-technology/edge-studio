@@ -45,6 +45,10 @@ MINIMA_RPC_PORT_INPUT="${MINIMA_RPC_PORT-}"
 INTEGRITAS_CONNECT_BASE_URL_INPUT="${INTEGRITAS_CONNECT_BASE_URL-}"
 INTEGRITAS_BASE_URL_INPUT="${INTEGRITAS_BASE_URL-}"
 INTEGRITAS_REQUEST_ID_INPUT="${INTEGRITAS_REQUEST_ID-}"
+MARKETPLACE_URL_INPUT="${MARKETPLACE_URL-}"
+MARKETPLACE_INSTALLATION_KEY_INPUT="${MARKETPLACE_INSTALLATION_KEY-}"
+MARKETPLACE_DELIVERY_SECRET_INPUT="${MARKETPLACE_DELIVERY_SECRET-}"
+MARKETPLACE_CA_CERT_PATH_INPUT="${MARKETPLACE_CA_CERT_PATH-}"
 MANIFEST_URL_INPUT="${MANIFEST_URL-}"
 RUNTIME_BUNDLE_URL_INPUT="${RUNTIME_BUNDLE_URL-}"
 DEV_MODE_INPUT="${DEV_MODE-}"
@@ -86,6 +90,10 @@ MINIMA_RPC_PORT="${MINIMA_RPC_PORT:-9005}"
 INTEGRITAS_CONNECT_BASE_URL="${INTEGRITAS_CONNECT_BASE_URL:-https://integritas.technology}"
 INTEGRITAS_BASE_URL="${INTEGRITAS_BASE_URL:-https://integritas.technology/core}"
 INTEGRITAS_REQUEST_ID="${INTEGRITAS_REQUEST_ID:-edge-studio}"
+MARKETPLACE_URL="${MARKETPLACE_URL:-}"
+MARKETPLACE_INSTALLATION_KEY="${MARKETPLACE_INSTALLATION_KEY:-}"
+MARKETPLACE_DELIVERY_SECRET="${MARKETPLACE_DELIVERY_SECRET:-}"
+MARKETPLACE_CA_CERT_PATH="${MARKETPLACE_CA_CERT_PATH:-}"
 MANIFEST_URL="${MANIFEST_URL:-$DEFAULT_MANIFEST_URL}"
 RUNTIME_BUNDLE_URL="${RUNTIME_BUNDLE_URL:-}"
 DEV_MODE="${DEV_MODE:-false}"
@@ -679,6 +687,10 @@ load_existing_config() {
   INTEGRITAS_CONNECT_BASE_URL="${INTEGRITAS_CONNECT_BASE_URL_INPUT:-${INTEGRITAS_CONNECT_BASE_URL:-https://integritas.technology}}"
   INTEGRITAS_BASE_URL="${INTEGRITAS_BASE_URL_INPUT:-${INTEGRITAS_BASE_URL:-https://integritas.technology/core}}"
   INTEGRITAS_REQUEST_ID="${INTEGRITAS_REQUEST_ID_INPUT:-${INTEGRITAS_REQUEST_ID:-edge-studio}}"
+  MARKETPLACE_URL="${MARKETPLACE_URL_INPUT:-${MARKETPLACE_URL:-}}"
+  MARKETPLACE_INSTALLATION_KEY="${MARKETPLACE_INSTALLATION_KEY_INPUT:-${MARKETPLACE_INSTALLATION_KEY:-}}"
+  MARKETPLACE_DELIVERY_SECRET="${MARKETPLACE_DELIVERY_SECRET_INPUT:-${MARKETPLACE_DELIVERY_SECRET:-}}"
+  MARKETPLACE_CA_CERT_PATH="${MARKETPLACE_CA_CERT_PATH_INPUT:-${MARKETPLACE_CA_CERT_PATH:-}}"
   MANIFEST_URL="${MANIFEST_URL_INPUT:-$DEFAULT_MANIFEST_URL}"
   RUNTIME_BUNDLE_URL="${RUNTIME_BUNDLE_URL_INPUT:-${RUNTIME_BUNDLE_URL:-}}"
   if [ -z "$RUNTIME_BUNDLE_URL_INPUT" ]; then
@@ -721,6 +733,49 @@ ensure_sensor_helper_token() {
 
   log "Generating SENSOR_HELPER_TOKEN for local sensor helper"
   SENSOR_HELPER_TOKEN="$(openssl rand -hex 32)"
+}
+
+# ADR 0046: the marketplace publisher ships with Edge Studio (Compose profile "marketplace"). ADR 0049: it always runs,
+# idle until Edge Studio is connected to a marketplace, in the app or with MARKETPLACE_URL and
+# MARKETPLACE_INSTALLATION_KEY here.
+ensure_marketplace_delivery_secret() {
+  if [ -n "$MARKETPLACE_DELIVERY_SECRET" ]; then
+    return
+  fi
+
+  log "Generating MARKETPLACE_DELIVERY_SECRET for the marketplace publisher"
+  MARKETPLACE_DELIVERY_SECRET="$(openssl rand -hex 32)"
+}
+
+# The publisher gets only its own trust folder, never Edge Studio's data folder. A private marketplace CA (a
+# MARKETPLACE_CA_CERT_PATH under /data) is copied there; without one it stays empty and public CAs apply.
+# Every folder the publisher mounts is created here, owned by the backend's user: a mount source Docker has to create
+# itself is owned by root, and the backend could then not store data files there.
+prepare_marketplace_trust() {
+  local folder
+  for folder in marketplace-files marketplace-deliveries; do
+    mkdir -p "$(resolved_data_dir)/$folder"
+    chown -R 1000:1000 "$(resolved_data_dir)/$folder"
+  done
+  local trust_dir
+  trust_dir="$(resolved_data_dir)/marketplace-trust"
+  mkdir -p "$trust_dir"
+  rm -f "$trust_dir/ca.crt"
+  case "$MARKETPLACE_CA_CERT_PATH" in
+    "") ;;
+    /data/*)
+      local source_cert
+      source_cert="$(resolved_data_dir)/${MARKETPLACE_CA_CERT_PATH#/data/}"
+      if [ -f "$source_cert" ]; then
+        cp "$source_cert" "$trust_dir/ca.crt"
+        chmod 644 "$trust_dir/ca.crt"
+      else
+        log "MARKETPLACE_CA_CERT_PATH points to a missing file; the marketplace publisher trusts public CAs only"
+      fi
+      ;;
+    *) log "MARKETPLACE_CA_CERT_PATH is outside /data; the marketplace publisher trusts public CAs only" ;;
+  esac
+  chown -R 1000:1000 "$trust_dir"
 }
 
 resolved_data_dir() {
@@ -1085,6 +1140,7 @@ write_env_file() {
   local compose_profiles=()
   [ "$enable_mqtt_broker_runtime" = "true" ] && compose_profiles+=(mqtt)
   is_truthy "$DEV_MODE" || compose_profiles+=(update-agent)
+  compose_profiles+=(marketplace)
   local compose_profiles_joined
   compose_profiles_joined="$(IFS=,; echo "${compose_profiles[*]:-}")"
 
@@ -1136,6 +1192,10 @@ MINIMA_RPC_PORT=$MINIMA_RPC_PORT
 INTEGRITAS_CONNECT_BASE_URL=$INTEGRITAS_CONNECT_BASE_URL
 INTEGRITAS_BASE_URL=$INTEGRITAS_BASE_URL
 INTEGRITAS_REQUEST_ID=$INTEGRITAS_REQUEST_ID
+MARKETPLACE_URL=$MARKETPLACE_URL
+MARKETPLACE_INSTALLATION_KEY=$MARKETPLACE_INSTALLATION_KEY
+MARKETPLACE_DELIVERY_SECRET=$MARKETPLACE_DELIVERY_SECRET
+MARKETPLACE_CA_CERT_PATH=$MARKETPLACE_CA_CERT_PATH
 COOKIE_SECURE=true
 MANIFEST_URL=$MANIFEST_URL
 RUNTIME_BUNDLE_URL=$RUNTIME_BUNDLE_URL
@@ -1336,6 +1396,7 @@ main() {
   ensure_host_agent_token
   ensure_camera_helper_token
   ensure_sensor_helper_token
+  ensure_marketplace_delivery_secret
   detect_docker_gid
   detect_gpio_gid
   normalize_mqtt_broker_config
@@ -1345,6 +1406,7 @@ main() {
   resolve_images
   download_app
   prepare_runtime_directories
+  prepare_marketplace_trust
   write_env_file
   install_host_agent
   apply_hardware_shortcuts_via_host_agent

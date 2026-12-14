@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef } from "react";
 import type { MinimaNodeStatus } from "../../app/types";
 import { getMinimaNodeStatus } from "./minimaApi";
 import { subscribeReadCacheInvalidation } from "../../lib/readCache";
+import { publishNodeState } from "./nodeStateStore";
 
 const DEFAULT_INTERVAL_MS = 30_000;
 const RESTARTING_INTERVAL_MS = 3_000;
@@ -39,6 +40,7 @@ export function useMinimaStatusRefresh(
       const version = ++requestVersion.current;
       try {
         const status = await getMinimaNodeStatus(force ? { force: true } : undefined);
+        publishNodeState({ state: status.state, checkedAt: status.checkedAt });
         if (version === requestVersion.current) onStatusRef.current(status);
         return status;
       } catch (error) {
@@ -68,6 +70,7 @@ export function useMinimaStatusRefresh(
         if (cancelled || version !== tickVersion) return;
         const nextDelay =
           status?.state === "restarting" ||
+          status?.state === "starting" ||
           status?.resync?.busy ||
           status?.container?.metricsPending
             ? RESTARTING_INTERVAL_MS

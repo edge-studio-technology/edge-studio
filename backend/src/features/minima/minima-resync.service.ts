@@ -1,8 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { getMinimaRuntimeSettings } from "./minima-settings.service.js";
 import { recordAuditEvent } from "../auth/audit.service.js";
-import { getComposeServiceContainer, inspectContainer } from "../status/docker.service.js";
-import { startComposeService } from "../status/docker.control.js";
+import { inspectMinimaNodeProcess, startMinimaNodeProcess } from "./minima.node-process.js";
 import { redactDeep, redactSecrets } from "../../shared/redact.js";
 import { systemError, type StructuredError } from "../../shared/structured-error.js";
 import { getSetting, saveSetting } from "../settings/settings.repository.js";
@@ -206,31 +205,30 @@ function unconfirmed(id: string, message: string) {
 async function observeResync(id: string, active: () => boolean) {
   let operation = readOperation();
   if (!operation?.reserved || operation.id !== id || !operation.baseline) return;
-  const container = await getComposeServiceContainer("minima").catch(() => null);
-  const info = container ? await inspectContainer(container.Id).catch(() => null) : null;
+  const info = await inspectMinimaNodeProcess().catch(() => null);
   if (!active()) return;
   operation = readOperation();
   if (!operation?.reserved || operation.id !== id) return;
   const baseline = operation.baseline!;
-  const cycled = !!info && (container!.Id !== baseline.containerId || info.RestartCount !== baseline.restartCount || info.State.StartedAt !== baseline.startedAt);
+  const cycled = !!info && (info.id !== baseline.containerId || info.restartCount !== baseline.restartCount || info.startedAt !== baseline.startedAt);
   if (cycled && !operation.cycleObservedAt) {
     updateMinimaResyncOperation(id, { phase: operation.outcome ? "unconfirmed" : "recovering", message: "Node process cycle observed; checking RPC and chain readiness.", cycleObservedAt: new Date().toISOString() });
     operation = readOperation()!;
   }
-  if (info && !info.State.Running && info.State.Status === "exited" && operation.completionEvidence && !operation.recoveryStartAttempted && !operation.outcome) {
+  if (info && !info.running && info.status === "exited" && operation.completionEvidence && !operation.recoveryStartAttempted && !operation.outcome) {
     updateMinimaResyncOperation(id, { phase: "recovering", message: "Starting the stopped node after confirmed resync completion.", recoveryStartAttempted: true });
     try {
-      await startComposeService("minima");
+      await startMinimaNodeProcess();
       if (!active()) return;
       updateMinimaResyncOperation(id, { phase: "recovering", message: "Resync completed and the node stopped; starting the node." });
     } catch (error) {
       if (!active()) return;
       updateMinimaResyncOperation(id, { phase: "failed", outcome: "failed", message: "Resync completed but starting the node failed; check the host before recovery.",
-        errorDetails: systemError({ type: "minima_resync_start_failed", message: "Starting the node after resync failed.", nativeMessage: error instanceof Error ? error.message : "Unknown Docker error" }) });
+        errorDetails: systemError({ type: "minima_resync_start_failed", message: "Starting the node after resync failed.", nativeMessage: error instanceof Error ? error.message : "Unknown error" }) });
     }
     return;
   }
-  if (operation.cycleObservedAt && info?.State.Running && operation.responseSettled) {
+  if (operation.cycleObservedAt && info?.running && operation.responseSettled) {
     const result = await fetchMinimaStatus().catch(() => null);
     if (!active()) return;
     const parsed = parseStatusResponse(result?.body);
@@ -280,17 +278,16 @@ async function dispatchResync(id: string, host: string) {
   const owner = startObserver(id);
   const active = () => observer === owner;
   try {
-    const container = await getComposeServiceContainer("minima");
-    if (!container) throw new Error("Minima Docker container not found");
-    const info = await inspectContainer(container.Id);
-    if (!info.State.Running) throw new Error("Minima node is not running");
+    const info = await inspectMinimaNodeProcess();
+    if (!info) throw new Error("Minima node process not found");
+    if (!info.running) throw new Error("Minima node is not running");
     if (!active()) return;
     updateMinimaResyncOperation(id, { phase: "starting", message: "Node process baseline captured.",
-      baseline: { containerId: container.Id, restartCount: info.RestartCount, startedAt: info.State.StartedAt } });
+      baseline: { containerId: info.id, restartCount: info.restartCount, startedAt: info.startedAt } });
   } catch (error) {
     if (!active()) return;
     updateMinimaResyncOperation(id, { phase: "failed", outcome: "failed", reserved: false, message: "Could not inspect the node before dispatch; no resync request was sent.",
-      errorDetails: systemError({ type: "minima_resync_preflight_failed", message: "Could not inspect the node before resync.", nativeMessage: error instanceof Error ? error.message : "Unknown Docker error" }) });
+      errorDetails: systemError({ type: "minima_resync_preflight_failed", message: "Could not inspect the node before resync.", nativeMessage: error instanceof Error ? error.message : "Unknown error" }) });
     stopMinimaResyncObserver();
     return;
   }

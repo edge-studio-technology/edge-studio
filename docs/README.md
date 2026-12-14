@@ -12,6 +12,7 @@ docs/
 ├── SESSION.md                  scratch log for the session in progress
 ├── frontend-design-system.md   frontend styling; ui/ vs patterns/ placement
 ├── adr/                        decision records — one current record per topic
+├── context/                    project context for agents (read first)
 ├── guides/                     hardware and developer how-tos
 ├── plans/                      plans for active or upcoming work only
 ├── qa/gaps.md                  open QA, security, and test gaps
@@ -81,7 +82,13 @@ per-topic rules in `.agents/rules/`, `.claude/rules/`, and `.cursor/rules/`.
 | [0041](./adr/0041-separate-deployment-configuration-from-runtime-settings.md) | Deployment/runtime settings boundary; Minima policy migrates once to SQLite and changes live |
 | [0042](./adr/0042-separate-node-readiness-from-resource-telemetry.md) | Current node readiness is independent of shared resource telemetry; bounded read snapshots retain navigation responsiveness |
 | [0043](./adr/0043-license-edge-studio-under-mit.md) | Project code/docs and source contributions use MIT; third-party licenses remain applicable |
-| [0044](./adr/0044-time-limit-the-development-picomatch-audit-exception.md) | One development-only picomatch advisory exception, version-bounded and expiring 2026-12-02; production and unrelated findings still block |
+| [0044](./adr/0044-time-limit-the-development-picomatch-audit-exception.md) | Temporary picomatch audit exception, removed 2026-12-01 after the advisory was withdrawn; every moderate+ finding blocks |
+| [0045](./adr/0045-data-marketplace-integration.md) | Data Marketplace: backend-held installation key, admin as owner, fixed route allowlist, source/proof push, delivery-service relay |
+| [0046](./adr/0046-ship-the-marketplace-publisher-with-edge-studio.md) | The publisher ships with Edge Studio as a pinned image; Edge Studio configures it; the marketplace issues relay credentials |
+| [0047](./adr/0047-set-the-marketplace-payout-wallet-from-edge-studio.md) | Edge Studio sets the marketplace payout wallet, signed by its node key; the marketplace pins that key for later changes |
+| [0048](./adr/0048-attach-a-stamped-reading-as-a-file-listings-data-file.md) | A file listing's data file is the newest stamped reading of its source, attached by Edge Studio; no manual upload |
+| [0049](./adr/0049-connect-to-the-marketplace-in-the-app.md) | An admin connects to the marketplace in the app; the key is stored encrypted, the environment wins, the publisher always runs |
+| [0050](./adr/0050-desktop-edge-studio-as-an-electron-app.md) | Windows/macOS Edge Studio is one Electron app in this repository, sharing the backend and frontend; the platform is chosen at start-up |
 
 ### Retired ADRs
 

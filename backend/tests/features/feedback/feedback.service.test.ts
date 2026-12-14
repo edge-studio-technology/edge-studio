@@ -148,6 +148,21 @@ describe("getEmptyFeedbackDocument", () => {
     }
   });
 
+  it("in the desktop app, reports the installer's build version as the app version", async () => {
+    const { env } = await import("../../../src/config/env.js");
+    const original = { version: env.buildVersion, platform: env.platform };
+    env.buildVersion = "0.46.0";
+    env.platform = "desktop";
+    try {
+      assert.equal(service.getEmptyFeedbackDocument(user).metadata.app.version, "0.46.0");
+      env.buildVersion = "unknown";
+      assert.equal(service.getEmptyFeedbackDocument(user).metadata.app.version, "Unknown version");
+    } finally {
+      env.buildVersion = original.version;
+      env.platform = original.platform;
+    }
+  });
+
   it("reports a null build identity for an unlabelled build", async () => {
     const { env } = await import("../../../src/config/env.js");
     const original = env.buildVersion;

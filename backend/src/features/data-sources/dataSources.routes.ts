@@ -8,6 +8,7 @@ import { getEnabledAutomationWorkflowForDataSource, listAutomationWorkflowsUsing
 import { recordPushAutomationPayload } from "../automation/automation.service.js";
 import { createDataSource, deleteDataSource, findWebhookDataSource, getDataSource, listDataSources, updateDataSource, updateDataSourceReadResult } from "./dataSources.repository.js";
 import { syncMqttDataSources } from "./mqttIngestion.service.js";
+import { queueMarketplaceSourceSync } from "../marketplace/marketplace.service.js";
 import { getGpioInputCapability, syncGpioDataSources } from "./gpioIngestion.service.js";
 import { pulseGpioOutput } from "./gpioOutput.service.js";
 import { publishMqttOutput } from "./mqttOutput.service.js";
@@ -57,7 +58,9 @@ dataSourcesRouter.get("/capabilities", async (_req, res) => {
       publicPort: env.mqttPublicPort
     },
     camera: await getCameraCapability(),
-    sensors: await getSensorHelperCapability()
+    sensors: await getSensorHelperCapability(),
+    platform: env.platform,
+    deviceTypes: supportedDeviceTypes()
   });
 });
 
@@ -67,7 +70,7 @@ dataSourcesRouter.post("/", requireRole("admin"), async (req, res) => {
   const description = typeof req.body?.description === "string" ? req.body.description : "";
 
   if (!name) return badRequest(res, "name is required", { field: "name" });
-  if (!isSupportedDeviceType(type)) return badRequest(res, "Only HTTP JSON API, webhook, MQTT, GPIO input/output, Pi Camera, BME sensor, BH1750 sensor, Device System Data, HTTP output, MQTT output, and PIM576 SPI display devices are supported", { type });
+  if (!supportedDeviceTypes().includes(type)) return badRequest(res, unsupportedDeviceTypeMessage(), { type });
 
   try {
     const config = parseDataSourceConfig(type, req.body?.config);
@@ -75,6 +78,7 @@ dataSourcesRouter.post("/", requireRole("admin"), async (req, res) => {
     const record = createDataSource({ name, type, description, config });
     syncMqttDataSources();
     syncGpioDataSources();
+    queueMarketplaceSourceSync(record.id);
     return res.json({ item: serializeDataSource(record) });
   } catch (error) {
     return badRequest(res, error instanceof Error ? error.message : "Invalid data source", { type });
@@ -89,6 +93,7 @@ dataSourcesRouter.delete("/:id", requireRole("admin"), (req, res) => {
   deleteDataSource(req.params.id);
   syncMqttDataSources();
   syncGpioDataSources();
+  queueMarketplaceSourceSync(req.params.id);
   res.json({ deleted: true });
 });
 
@@ -101,7 +106,7 @@ dataSourcesRouter.patch("/:id", requireRole("admin"), async (req, res) => {
   const description = typeof req.body?.description === "string" ? req.body.description : "";
 
   if (!name) return badRequest(res, "name is required", { field: "name" });
-  if (!isSupportedDeviceType(type)) return badRequest(res, "Only HTTP JSON API, webhook, MQTT, GPIO input/output, Pi Camera, BME sensor, BH1750 sensor, Device System Data, HTTP output, MQTT output, and PIM576 SPI display devices are supported", { type });
+  if (!supportedDeviceTypes().includes(type)) return badRequest(res, unsupportedDeviceTypeMessage(), { type });
 
   try {
     const config = parseDataSourceConfig(type, req.body?.config, JSON.parse(existing.config) as unknown);
@@ -109,6 +114,7 @@ dataSourcesRouter.patch("/:id", requireRole("admin"), async (req, res) => {
     const record = updateDataSource(req.params.id, { name, type, description, config });
     syncMqttDataSources();
     syncGpioDataSources();
+    queueMarketplaceSourceSync(req.params.id);
     return res.json({ item: serializeDataSource(record!) });
   } catch (error) {
     return badRequest(res, error instanceof Error ? error.message : "Invalid data source", { type, sourceId: existing.id });
@@ -174,9 +180,16 @@ dataSourcesRouter.post("/:id/test-output", requireRole("admin"), async (req, res
   }
 });
 
-function isSupportedDeviceType(type: string) {
-  if (type === "spi-display") return true;
-  return type === "json-api" || type === "webhook" || type === "mqtt" || type === "gpio-input" || type === "gpio-output" || type === "pi-camera" || type === "bme-sensor" || type === "bh1750-sensor" || type === "device-system-data" || type === "http-output" || type === "mqtt-output";
+const HARDWARE_FREE_DEVICE_TYPES = ["json-api", "webhook", "mqtt", "device-system-data", "http-output", "mqtt-output"];
+const PI_HARDWARE_DEVICE_TYPES = ["gpio-input", "gpio-output", "pi-camera", "bme-sensor", "bh1750-sensor", "spi-display"];
+
+function supportedDeviceTypes() {
+  return env.platform === "desktop" ? HARDWARE_FREE_DEVICE_TYPES : [...HARDWARE_FREE_DEVICE_TYPES, ...PI_HARDWARE_DEVICE_TYPES];
+}
+
+function unsupportedDeviceTypeMessage() {
+  if (env.platform === "desktop") return "This device type needs Raspberry Pi hardware. The desktop app supports HTTP JSON, webhook, MQTT, HTTP output, MQTT output and Device System Data devices.";
+  return "Only HTTP JSON API, webhook, MQTT, GPIO input/output, Pi Camera, BME sensor, BH1750 sensor, Device System Data, HTTP output, MQTT output, and PIM576 SPI display devices are supported";
 }
 
 function i2cSensorUrl(config: { sensor: string; bus: number; address: string }) {

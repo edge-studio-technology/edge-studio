@@ -48,6 +48,10 @@ describe("build-docker-compose.mjs", () => {
     );
     assert.match(compose, /HOST_AGENT_URL: \$\{HOST_AGENT_URL:-http:\/\/host\.docker\.internal:38182\}/);
     assert.match(compose, /HOST_AGENT_TOKEN: \$\{HOST_AGENT_TOKEN:-\}/);
+    assert.match(compose, /MARKETPLACE_INSTALLATION_KEY: \$\{MARKETPLACE_INSTALLATION_KEY:-\}/);
+    assert.match(compose, /NODE_EXTRA_CA_CERTS: \$\{MARKETPLACE_CA_CERT_PATH:-\}/);
+    assert.match(envExample, /^MARKETPLACE_DELIVERY_SECRET=$/m);
+    assert.match(envExample, /^MARKETPLACE_CA_CERT_PATH=$/m);
     assert.match(envExample, /MANIFEST_URL=https:\/\/edgestudio\.technology\/manifest\/development\/manifest\.json/);
     assert.match(envExample, /HOST_AGENT_URL=http:\/\/host\.docker\.internal:38182/);
     assert.match(envExample, /^EDGE_STUDIO_DOCKER_SUBNET=172\.30\.0\.0\/24$/m);
@@ -71,6 +75,31 @@ describe("build-docker-compose.mjs", () => {
     for (const service of ["backend", "frontend", "update-agent", "minima"]) {
       assert.match(serviceBlock(compose, service), /\n    logging: \*default-logging\n/, service);
     }
+  });
+
+  // ADR 0046: release installs get the same marketplace publisher as source installs.
+  it("adds the marketplace publisher under its profile, pinned by digest, in the backend's network, as in the source", () => {
+    const result = spawnSync(process.execPath, [scriptPath, manifestPath, "development", dir], { encoding: "utf8" });
+    assert.equal(result.status, 0, result.stderr);
+    const service = (text: string) => text.replace(/\r\n/g, "\n").match(/^  publisher:\n[\s\S]*?(?=\n  [a-z-]+:\n|\n\S)/m)?.[0];
+    const released = service(readFileSync(join(dir, "docker-compose.yml"), "utf8"));
+    assert.ok(released, "the release compose has no publisher service");
+    assert.match(released, /image: ghcr\.io\/edge-studio-technology\/edge-marketplace-publisher@sha256:[0-9a-f]{64}/);
+    assert.match(released, /profiles:\n\s+- marketplace/);
+    assert.match(released, /network_mode: service:backend/);
+    assert.equal(released, service(readFileSync(join(process.cwd(), "docker-compose.yml"), "utf8")));
+  });
+
+  // minimaglobal/minima:dev is no longer used anywhere: the Docker Desktop package runs the same pinned minimacore,
+  // configured the same way, as every installed Edge Studio.
+  it("runs the same pinned minimacore node as the source docker-compose.yml, never minimaglobal/minima", () => {
+    const result = spawnSync(process.execPath, [scriptPath, manifestPath, "development", dir], { encoding: "utf8" });
+    assert.equal(result.status, 0, result.stderr);
+    const released = readFileSync(join(dir, "docker-compose.yml"), "utf8").replace(/\r\n/g, "\n");
+    const minima = (text: string) => text.match(/^  minima:\n[\s\S]*?(?=\n  [a-z-]+:\n|\nnetworks:)/m)?.[0];
+    assert.doesNotMatch(released, /minimaglobal\/minima[:@\s]/);
+    assert.match(minima(released) ?? "", /image: minimaglobal\/minimacore@sha256:[0-9a-f]{64}/);
+    assert.equal(minima(released), minima(readFileSync(join(process.cwd(), "docker-compose.yml"), "utf8").replace(/\r\n/g, "\n")));
   });
 
   it("keeps the same log rotation policy as the source docker-compose.yml", () => {
