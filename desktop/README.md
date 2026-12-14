@@ -2,7 +2,7 @@
 
 The Windows and macOS app described in [ADR 0050](../docs/adr/0050-desktop-edge-studio-as-an-electron-app.md). It runs
 the shared backend and frontend in Electron, with a bundled Java runtime and the same Minima Core version as the Pi.
-Only Windows (x64) is pinned in `runtime.lock.json` so far; there is no installer or auto-update yet.
+Only Windows (x64) is pinned in `runtime.lock.json` so far; the installer is unsigned and there is no auto-update yet.
 
 ## Run it on Windows
 
@@ -27,6 +27,25 @@ npm start
   `docker-compose.yml` pins, verifying every digest.
 - `stage` copies the built backend and frontend into `staged/` and installs the backend's production dependencies.
   Run it again after rebuilding either.
+
+## Build the Windows installer
+
+After `fetch-runtime` and `stage` (above), from `desktop`:
+
+```bat
+npm run dist
+```
+
+This writes `release\Edge Studio Setup <version>.exe`, using the root `package.json` version. The installer:
+
+- installs for the current Windows user only, into `%LOCALAPPDATA%\Programs\edge-studio-desktop`, without admin
+  rights, and adds a Start-menu shortcut and an uninstaller;
+- asks a running Edge Studio to quit (`--quit`) and waits for Minima to shut down before replacing files;
+- carries Minima Core's licence in `resources\runtime\minima\LICENSE`;
+- leaves `%APPDATA%\Edge Studio` (wallet and data) in place when uninstalled.
+
+It is not code-signed, so Windows SmartScreen shows "Windows protected your PC". Choose **More info → Run anyway**.
+That is fine for testing; customer builds need signing.
 
 ## Where things live
 
