@@ -185,6 +185,25 @@ https://localhost:8080
 
 Your browser will warn about the self-signed certificate. That is expected — choose Advanced / Continue. Traffic is encrypted after that.
 
+## Installation On Windows
+
+Edge Studio also runs as a desktop app on Windows 10 and 11 (x64), with its own Minima node. Download
+`Edge-Studio-Setup-<version>.exe` from the [latest release](https://github.com/edge-studio-technology/edge-studio/releases/latest)
+and run it.
+
+- It installs for your Windows user only, without admin rights, and adds a Start-menu shortcut.
+- The installer is not code-signed yet, so Windows SmartScreen shows "Windows protected your PC". Choose
+  **More info → Run anyway**.
+- The desktop app offers the features that do not need Raspberry Pi hardware: Integritas Connect and stamping, HTTP,
+  webhook and MQTT devices, "This PC system data", automation workflows, the Data Marketplace, and the Minima node and
+  wallet.
+- It keeps running in the tray when you close the window, and keeps the PC from sleeping while it runs.
+- Your wallet and data live in `%APPDATA%\Edge Studio`. Uninstall it from **Settings → Apps → Installed apps**; your
+  wallet and data are kept until you delete that folder.
+- To update, install a newer release over the current one.
+
+Building it yourself and how it works: [desktop/README.md](desktop/README.md).
+
 ## Uninstalling Edge Studio
 
 Run this from your home directory in the Pi terminal or over SSH:
