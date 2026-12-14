@@ -4,6 +4,55 @@ All notable changes to `edge-studio` are documented in this file.
 
 New releases are prepared by release-please from Conventional commit subjects; see [the release guide](docs/guides/releases.md). Earlier entries retain their original Keep a Changelog format.
 
+## [0.47.0](https://github.com/edge-studio-technology/edge-studio/compare/v0.46.0...v0.47.0) (2026-12-14)
+
+
+### Features
+
+* **desktop:** devices, tray, backups, installer and node lifecycle for the desktop app ([#236](https://github.com/edge-studio-technology/edge-studio/issues/236)) ([ec80302](https://github.com/edge-studio-technology/edge-studio/commit/ec80302b9b36a25fdcfc29815d1b018dd54073ff))
+* **desktop:** run Edge Studio on Windows with a bundled Minima node ([#230](https://github.com/edge-studio-technology/edge-studio/issues/230)) ([92de32c](https://github.com/edge-studio-technology/edge-studio/commit/92de32c437000beed7a59bd87c547fa6f1664ba6))
+* **marketplace:** attach the newest stamped reading as a file listing's data file ([#227](https://github.com/edge-studio-technology/edge-studio/issues/227)) ([d0e6ff4](https://github.com/edge-studio-technology/edge-studio/commit/d0e6ff44d14f2fa63161c2dae7c79bd3aa225f8a))
+* **marketplace:** connect Edge Studio to the Data Marketplace ([52b5851](https://github.com/edge-studio-technology/edge-studio/commit/52b5851544821db3dcd4dcd250609f2f5e873d67))
+* **marketplace:** connect to the marketplace from the Marketplace page ([#228](https://github.com/edge-studio-technology/edge-studio/issues/228)) ([6b15c08](https://github.com/edge-studio-technology/edge-studio/commit/6b15c0859d61414cbdbe949a72be204503eb07f7))
+* **marketplace:** edit and preview listings, with a country for the catalogue filter ([#225](https://github.com/edge-studio-technology/edge-studio/issues/225)) ([4bf785c](https://github.com/edge-studio-technology/edge-studio/commit/4bf785c83296bdc00b29ffccc4cd6fd28ea938b3))
+* **marketplace:** serve the shipped publisher its configuration ([84e9ad0](https://github.com/edge-studio-technology/edge-studio/commit/84e9ad04992d1a12df6eeb0dbe9b251bd6c7adcb))
+* **marketplace:** serve the shipped publisher its configuration ([24fbfb6](https://github.com/edge-studio-technology/edge-studio/commit/24fbfb6e23bfa3addd904ad4701cd9808020a757))
+* **marketplace:** set the payout wallet from Edge Studio, signed by the node key ([#224](https://github.com/edge-studio-technology/edge-studio/issues/224)) ([458a59c](https://github.com/edge-studio-technology/edge-studio/commit/458a59c1c7958212d02ca40a0e830f6fa9eb0bb6))
+* **marketplace:** ship the marketplace publisher with Edge Studio ([beb7563](https://github.com/edge-studio-technology/edge-studio/commit/beb756368289581dc7da8e6eb451b59e5a0dbdb0))
+* **marketplace:** ship the marketplace publisher with Edge Studio ([6a41340](https://github.com/edge-studio-technology/edge-studio/commit/6a413400d69f75cc4e74f79b1854283127d6c5de))
+* **marketplace:** trust configured private CA ([5da741c](https://github.com/edge-studio-technology/edge-studio/commit/5da741c23a791f902b91a0e85ba1a183c55f410c))
+* **marketplace:** upload a file listing's data file in Edge Studio ([854ad60](https://github.com/edge-studio-technology/edge-studio/commit/854ad6083af2cd8e73749f8e4a03efe3a1d73b7c))
+* **marketplace:** upload a file listing's data file in Edge Studio ([69532ba](https://github.com/edge-studio-technology/edge-studio/commit/69532bad2a6b07490de5c9be45ecffabd053e2e8))
+
+
+### Bug Fixes
+
+* **backend:** answer failed stamp and proof file uploads instead of hanging ([#232](https://github.com/edge-studio-technology/edge-studio/issues/232)) ([bd8a27b](https://github.com/edge-studio-technology/edge-studio/commit/bd8a27bf837a2b81963a9ae4b2c9253f88840355))
+* **backend:** trim trailing slashes from marketplace and Integritas addresses in linear time ([#240](https://github.com/edge-studio-technology/edge-studio/issues/240)) ([0115c85](https://github.com/edge-studio-technology/edge-studio/commit/0115c85ea726a5d151849994300d7219f22f8bd3))
+* **ci:** restore PR checks (title trigger, ws advisory) ([ed13886](https://github.com/edge-studio-technology/edge-studio/commit/ed13886def543869238002681d4f46334781f92f))
+* **deps:** bump react-router-dom to 7.18.7 ([264bcda](https://github.com/edge-studio-technology/edge-studio/commit/264bcda540f462aa04d79ab0fbf020c0bb1235e9))
+* **deps:** bump react-router-dom to 7.18.7 ([3317121](https://github.com/edge-studio-technology/edge-studio/commit/331712116141d965ada4575bc9fd1f0d6d5f15e3))
+* **deps:** bump ws to 8.23.1 ([9676bda](https://github.com/edge-studio-technology/edge-studio/commit/9676bda0a13c00ef3d53cf5deaa08badd94191ae))
+* **install:** create the publisher's mount folders owned by the backend user ([#219](https://github.com/edge-studio-technology/edge-studio/issues/219)) ([b29a15a](https://github.com/edge-studio-technology/edge-studio/commit/b29a15abc5d1fb6dea2facada84d1acccdf27e50))
+* **install:** name every LAN address in the TLS certificate ([#221](https://github.com/edge-studio-technology/edge-studio/issues/221)) ([9034752](https://github.com/edge-studio-technology/edge-studio/commit/90347525db8cff7248255706584966822ac105d0))
+* **marketplace:** ask for a new relay credential after the installation key changes ([#226](https://github.com/edge-studio-technology/edge-studio/issues/226)) ([c8526de](https://github.com/edge-studio-technology/edge-studio/commit/c8526de83114e4256a336e02721dd27b4e514896))
+* **marketplace:** exclude display output sources ([825ec4f](https://github.com/edge-studio-technology/edge-studio/commit/825ec4f5eb925e8d7bbe4d0712f20285d0386f22))
+* **marketplace:** index quest deliveries for the delivery service ([a7a924a](https://github.com/edge-studio-technology/edge-studio/commit/a7a924a982ae36bd8f82ef5c17ee586b8e15077a))
+* **marketplace:** index quest deliveries for the delivery service ([76db6b9](https://github.com/edge-studio-technology/edge-studio/commit/76db6b9666190e4c5c7b95e88b2f549aa865ebca))
+* **marketplace:** offer no slot request on full quests ([c5b29c7](https://github.com/edge-studio-technology/edge-studio/commit/c5b29c7d499beb9926d9ff544d57b35bf1b4f8aa))
+* **marketplace:** offer no slot request on full quests ([46ee213](https://github.com/edge-studio-technology/edge-studio/commit/46ee213c77333b4831f89a1e73b8e461fa1ada96))
+* **marketplace:** publish a file listing only once its data file is uploaded ([#223](https://github.com/edge-studio-technology/edge-studio/issues/223)) ([bde9b99](https://github.com/edge-studio-technology/edge-studio/commit/bde9b9974b3f56110560d374e8b5bd7b0ea8581d))
+* **marketplace:** read the signature Minima sign returns ([02ee73e](https://github.com/edge-studio-technology/edge-studio/commit/02ee73e4b773062c87881135d33e9a563e0491a1))
+* **marketplace:** show listings when data files cannot be read ([0b265e0](https://github.com/edge-studio-technology/edge-studio/commit/0b265e063ea3f068a3a5224b615b4132676de62c))
+* **marketplace:** show why the buyer rejected a quest delivery ([4be7acf](https://github.com/edge-studio-technology/edge-studio/commit/4be7acf02ea143642ad05302e352f2666228b5f8))
+* **marketplace:** show why the buyer rejected a quest delivery ([0b3ba1b](https://github.com/edge-studio-technology/edge-studio/commit/0b3ba1b51079d852c4b294e292ebbbaffa4bfce7))
+* **marketplace:** use supported Minima signing keys ([e694f28](https://github.com/edge-studio-technology/edge-studio/commit/e694f282f6c5eee8083d0bac293d427aa69dd781))
+* **minima:** pin the Minima node image to 1.1.2.31 ([5207f7a](https://github.com/edge-studio-technology/edge-studio/commit/5207f7ae71b15aab901ca534fdbf6c07dcb93118))
+* **minima:** pin the Minima node image to 1.1.2.31 ([d4e4db9](https://github.com/edge-studio-technology/edge-studio/commit/d4e4db9fde4e2feec8545470db55903a3450a817))
+* **minima:** remove console commands the pinned Minima lacks ([#222](https://github.com/edge-studio-technology/edge-studio/issues/222)) ([d04799a](https://github.com/edge-studio-technology/edge-studio/commit/d04799aeadef756b3b10bf9a4e5ddf3f125e7df9))
+* **release:** run the pinned minimacore in the Docker Desktop package ([d351c2c](https://github.com/edge-studio-technology/edge-studio/commit/d351c2c56f3b8a19a1ee10a70222274c48180474))
+* **release:** run the pinned minimacore in the Docker Desktop package ([a90ec72](https://github.com/edge-studio-technology/edge-studio/commit/a90ec7265bc1262f1bb4e0c290c113ce5b079b63))
+
 ## [0.46.0](https://github.com/edge-studio-technology/edge-studio/compare/v0.45.1...v0.46.0) (2026-11-26)
 
 
