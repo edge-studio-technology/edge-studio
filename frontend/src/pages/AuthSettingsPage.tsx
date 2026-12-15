@@ -31,6 +31,9 @@ import { StorageHistoryPanel } from "../features/storage-history/StorageHistoryP
 import { RetentionSettingsPanel } from "../features/storage-history/RetentionSettingsPanel";
 import { CameraRetentionSettingsPanel } from "../features/storage-history/CameraRetentionSettingsPanel";
 
+// The desktop backend only listens on 127.0.0.1, so this page is shown in the app window on the machine it runs on.
+const isMac = () => /Macintosh/.test(navigator.userAgent);
+
 /** Long enough to read the confirmation before the forced re-login. */
 const SIGN_OUT_AFTER_CREDENTIAL_CHANGE_MS = 3000;
 
@@ -173,7 +176,9 @@ export function AuthSettingsPage() {
                 title="Software update"
               >
                 <p className="type-body text-text-secondary m-0">
-                  Run the installer for a newer version of Edge Studio. Your wallet and data are kept.
+                  {isMac()
+                    ? "Open the disk image of a newer version and drag Edge Studio to Applications, replacing the old one. Your wallet and data are kept."
+                    : "Run the installer for a newer version of Edge Studio. Your wallet and data are kept."}
                 </p>
               </SubSection>
               <SubSection
@@ -181,8 +186,9 @@ export function AuthSettingsPage() {
                 title="Uninstall Edge Studio"
               >
                 <p className="type-body text-text-secondary m-0">
-                  Remove Edge Studio in Windows Settings → Apps → Installed apps. Your wallet and data stay in
-                  %APPDATA%\Edge Studio until you delete that folder.
+                  {isMac()
+                    ? "Drag Edge Studio from Applications to the Bin (Trash). Your wallet and data stay in ~/Library/Application Support/Edge Studio until you delete that folder."
+                    : "Remove Edge Studio in Windows Settings → Apps → Installed apps. Your wallet and data stay in %APPDATA%\\Edge Studio until you delete that folder."}
                 </p>
               </SubSection>
             </div>

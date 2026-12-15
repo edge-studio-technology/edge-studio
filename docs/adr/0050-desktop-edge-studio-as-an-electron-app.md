@@ -134,3 +134,6 @@ image (ADR 0046), and on the node's `keys`, `sign`, `verify` and `getaddress` RP
 - 2026-12-15: The Minima node starts without stdin, as in the Pi's container. Minima's console reader otherwise kept
   the JVM alive after the node stopped itself (quit, resync), so Restart fell back to a forced restart after 5 minutes
   and a resync never recovered.
+- 2026-12-15: macOS disk images for Intel and Apple Silicon, built on a GitHub-hosted Mac for each release; signed
+  ad-hoc only until there is an Apple Developer ID for signing and notarization, which also needs the hardened runtime
+  and entitlements for the bundled Java runtime.

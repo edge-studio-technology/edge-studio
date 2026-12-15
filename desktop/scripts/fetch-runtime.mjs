@@ -59,11 +59,13 @@ async function fetchJava() {
 
   const extracted = path.join(workDir, "extracted");
   extractArchive(archive, extracted);
-  // Temurin archives hold one top-level folder (for example jdk-11.0.32.1+1-jre).
+  // Temurin archives hold one top-level folder (for example jdk-11.0.32.1+1-jre); on macOS the runtime itself is in
+  // its Contents/Home.
   const [topLevel] = fs.readdirSync(extracted);
+  const macHome = path.join(extracted, topLevel, "Contents", "Home");
   fs.rmSync(javaDir, { recursive: true, force: true });
   fs.mkdirSync(path.dirname(javaDir), { recursive: true });
-  fs.renameSync(path.join(extracted, topLevel), javaDir);
+  fs.renameSync(fs.existsSync(macHome) ? macHome : path.join(extracted, topLevel), javaDir);
   fs.writeFileSync(marker, entry.sha256);
   fs.rmSync(workDir, { recursive: true, force: true });
   console.log(`Java ready in ${javaDir}`);
