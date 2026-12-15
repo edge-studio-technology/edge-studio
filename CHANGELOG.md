@@ -4,6 +4,14 @@ All notable changes to `edge-studio` are documented in this file.
 
 New releases are prepared by release-please from Conventional commit subjects; see [the release guide](docs/guides/releases.md). Earlier entries retain their original Keep a Changelog format.
 
+## [0.47.1](https://github.com/edge-studio-technology/edge-studio/compare/v0.47.0...v0.47.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **desktop:** build the Windows installer without compiling better-sqlite3 ([365ac4c](https://github.com/edge-studio-technology/edge-studio/commit/365ac4c0c768c3129e278ecf8fdda769c88d59c3))
+* **desktop:** build the Windows installer without compiling better-sqlite3 ([4f63a61](https://github.com/edge-studio-technology/edge-studio/commit/4f63a61e1234fc35dec3e5f73503a323b2852fc0))
+
 ## [0.47.0](https://github.com/edge-studio-technology/edge-studio/compare/v0.46.0...v0.47.0) (2026-12-14)
 
 
