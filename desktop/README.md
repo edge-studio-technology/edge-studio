@@ -2,7 +2,8 @@
 
 The Windows and macOS app described in [ADR 0050](../docs/adr/0050-desktop-edge-studio-as-an-electron-app.md). It runs
 the shared backend and frontend in Electron, with a bundled Java runtime and the same Minima Core version as the Pi.
-Only Windows (x64) is pinned in `runtime.lock.json` so far; the installer is unsigned and there is no auto-update yet.
+Java runtimes are pinned in `runtime.lock.json` for Windows (x64) and macOS (x64 and arm64). Neither build is signed
+yet, and there is no auto-update yet.
 
 ## Run it on Windows
 
@@ -49,6 +50,28 @@ Windows runner for each release tag, or when started by hand, and uploads it as 
 
 It is not code-signed, so Windows SmartScreen shows "Windows protected your PC". Choose **More info → Run anyway**.
 That is fine for testing; customer builds need signing.
+
+## Build the macOS app
+
+The [macOS workflow](../.github/workflows/desktop-mac.yml) builds `release/Edge-Studio-<version>-x64.dmg` and
+`release/Edge-Studio-<version>-arm64.dmg` on a GitHub-hosted Mac for each release tag, or when started by hand, and
+attaches them to the release. On a Mac the same build is:
+
+```sh
+npm install                                  # repository root
+npm --prefix backend run build
+npm --prefix frontend run build
+cd desktop
+npm ci
+node scripts/fetch-runtime.mjs darwin-x64
+node scripts/fetch-runtime.mjs darwin-arm64
+NPM_CONFIG_IGNORE_SCRIPTS=true npm run stage
+CSC_IDENTITY_AUTO_DISCOVERY=false npm run dist:mac
+```
+
+The app is signed ad-hoc only, since Apple Silicon runs no unsigned code. Without an Apple Developer ID it is not
+notarized, so macOS asks the user to allow it under **System Settings → Privacy & Security → Open Anyway** the first
+time. macOS builds can only be made on macOS.
 
 ## Where things live
 

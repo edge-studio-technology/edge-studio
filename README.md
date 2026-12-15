@@ -204,6 +204,20 @@ and run it.
 
 Building it yourself and how it works: [desktop/README.md](desktop/README.md).
 
+## Installation On macOS
+
+The desktop app also runs on macOS, on Apple Silicon and Intel Macs. Download the disk image for your Mac from the
+[latest release](https://github.com/edge-studio-technology/edge-studio/releases/latest): `Edge-Studio-<version>-arm64.dmg`
+for Apple Silicon (M1 and later) or `Edge-Studio-<version>-x64.dmg` for Intel. Open it and drag Edge Studio to
+Applications.
+
+- The app is not signed with an Apple Developer ID or notarized yet, so macOS will not open it with a double-click the
+  first time. Try to open it once, then choose **System Settings → Privacy & Security → Open Anyway**.
+- It offers the same features as the Windows app, and keeps running in the menu bar when you close the window.
+- Your wallet and data live in `~/Library/Application Support/Edge Studio`. To uninstall, drag Edge Studio from
+  Applications to the Bin; your wallet and data are kept until you delete that folder.
+- To update, install a newer release the same way, replacing the old app.
+
 ## Uninstalling Edge Studio
 
 Run this from your home directory in the Pi terminal or over SSH:
