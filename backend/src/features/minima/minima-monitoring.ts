@@ -22,6 +22,7 @@ type MinimaStatusForMonitoring = Pick<MinimaNodeStatus, "state" | "sync">;
 export function detectStall(status: MinimaStatusForMonitoring) {
   return (
     status.state === "running" &&
+    status.sync.status !== "syncing" &&
     status.sync.blockAgeSeconds !== null &&
     status.sync.blockAgeSeconds > getMinimaRuntimeSettings().stallBlockAgeSeconds
   );

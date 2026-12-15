@@ -162,6 +162,46 @@ describe("getMinimaNodeStatus", () => {
     assert.equal((await minimaService.getMinimaNodeStatus()).state, "starting");
   });
 
+  it("reports an old last block as syncing while a just-started node catches up, and as stale once it has had time", async () => {
+    const { env } = await import("../../../src/config/env.js");
+    const nodeProcess = await import("../../../src/features/minima/minima.node-process.js");
+    const listeners: ((message: { data: unknown }) => void)[] = [];
+    nodeProcess.connectDesktopNodeSupervisor({ on: (_event, listener) => listeners.push(listener), postMessage: () => undefined });
+    const report = (startedAt: string) => listeners[0]({ data: { type: "minima-node", node: { id: "minima-process", running: true, status: "running", startedAt, restartCount: 0 } } });
+    const twentyHoursAgo = Date.now() - 20 * 60 * 60_000;
+    fetchMinimaStatusMock.mockResolvedValue(
+      rpcOk({ status: true, response: { chain: { block: "2471203", timemilli: String(twentyHoursAgo) }, network: { connected: 0 }, memory: {} } })
+    );
+    env.platform = "desktop";
+    try {
+      report(new Date(Date.now() - 60_000).toISOString());
+      let status = await minimaService.getMinimaNodeStatus();
+      assert.equal(status.sync.status, "syncing");
+      assert.equal(status.monitoring.stallDetected, false);
+
+      report(new Date(Date.now() - 20 * 60_000).toISOString());
+      status = await minimaService.getMinimaNodeStatus();
+      assert.equal(status.sync.status, "stale");
+      assert.equal(status.monitoring.stallDetected, true);
+    } finally {
+      env.platform = "pi";
+    }
+  });
+
+  it("on the Pi, reports an old last block as syncing while a just-started container catches up", async () => {
+    fetchMinimaStatusMock.mockResolvedValue(
+      rpcOk({ status: true, response: { chain: { block: "2471203", timemilli: String(Date.now() - 20 * 60 * 60_000) }, network: { connected: 0 }, memory: {} } })
+    );
+    getMinimaContainerStatsMock.mockResolvedValue({ state: "running", status: "Up 1 minute", cpuPercent: null, memory: null, containerDisk: null });
+    getComposeServiceContainerMock.mockResolvedValue({ Id: "abc" });
+    const { inspectContainer } = await import("../../../src/features/status/docker.service.js");
+    vi.mocked(inspectContainer).mockResolvedValueOnce({ Id: "abc", RestartCount: 0, State: { StartedAt: new Date(Date.now() - 60_000).toISOString(), Running: true, Status: "running" } });
+
+    const status = await minimaService.getMinimaNodeStatus();
+    assert.equal(status.sync.status, "syncing");
+    assert.equal(status.monitoring.stallDetected, false);
+  });
+
   it("in the desktop app, reports the node process instead of a container", async () => {
     const { env } = await import("../../../src/config/env.js");
     const nodeProcess = await import("../../../src/features/minima/minima.node-process.js");
