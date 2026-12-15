@@ -2,7 +2,8 @@
 
 The Windows and macOS app described in [ADR 0050](../docs/adr/0050-desktop-edge-studio-as-an-electron-app.md). It runs
 the shared backend and frontend in Electron, with a bundled Java runtime and the same Minima Core version as the Pi.
-Only Windows (x64) is pinned in `runtime.lock.json` so far; the installer is unsigned and there is no auto-update yet.
+Only Windows (x64) is pinned in `runtime.lock.json` so far; the installer is unsigned, and auto-update
+(`src/autoUpdate.ts`, electron-updater with GitHub Releases) is built but switched off until it is signed (ADR 0050).
 
 ## Run it on Windows
 
