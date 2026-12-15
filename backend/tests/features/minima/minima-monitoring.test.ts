@@ -37,6 +37,10 @@ describe("detectStall", () => {
   it("is true when running with block age past the threshold", () => {
     assert.equal(monitoring.detectStall({ state: "running", sync: { blockAgeSeconds: 301 } as never }), true);
   });
+
+  it("is false while a just-started node is still syncing, however old its last block", () => {
+    assert.equal(monitoring.detectStall({ state: "running", sync: { status: "syncing", blockAgeSeconds: 72_000 } as never }), false);
+  });
 });
 
 describe("snapshot recording", () => {
