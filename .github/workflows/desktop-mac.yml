@@ -1,0 +1,98 @@
+name: Desktop app (macOS)
+
+# Builds the unsigned (ad-hoc signed) macOS disk images, for Intel and Apple Silicon, from source on a GitHub-hosted
+# runner and uploads them as an artifact; for a release tag it also attaches them to that GitHub Release. Signing and
+# notarization wait for an Apple Developer ID; see docs/adr/0050-desktop-edge-studio-as-an-electron-app.md.
+
+permissions:
+  contents: read
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build and attach the disk images to (empty: build the selected branch only)"
+        required: false
+
+jobs:
+  disk-images:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      # better-sqlite3 ships prebuilt binaries for every platform, so nothing is compiled and one staged backend serves
+      # both architectures.
+      - name: Install backend and frontend dependencies
+        run: |
+          npm ci --prefix backend --ignore-scripts
+          npm ci --prefix frontend
+
+      - name: Build backend and frontend
+        run: |
+          npm --prefix backend run build
+          npm --prefix frontend run build
+
+      - name: Install desktop dependencies
+        working-directory: desktop
+        run: npm ci
+
+      - name: Test desktop
+        working-directory: desktop
+        run: npm test
+
+      - name: Fetch the pinned runtimes and stage the app
+        working-directory: desktop
+        env:
+          NPM_CONFIG_IGNORE_SCRIPTS: "true"
+        run: |
+          node scripts/fetch-runtime.mjs darwin-x64
+          node scripts/fetch-runtime.mjs darwin-arm64
+          npm run stage
+
+      - name: Build the disk images
+        working-directory: desktop
+        env:
+          # No signing identity yet: do not look for one in the keychain; the config signs ad-hoc.
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: npm run dist:mac -- --publish never
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: edge-studio-macos-disk-images
+          path: desktop/release/*.dmg
+          if-no-files-found: error
+
+  attach-to-release:
+    needs: disk-images
+    if: startsWith(github.ref, 'refs/tags/') || inputs.tag != ''
+    runs-on: ubuntu-latest
+    # Only this short job gets write access; the build job, which runs the build scripts, stays read-only.
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: edge-studio-macos-disk-images
+          path: disk-images
+
+      - name: Attach the disk images to the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          # Dev and test tags have no GitHub Release; release-please creates one for each production tag.
+          if ! gh release view "$TAG" > /dev/null 2>&1; then
+            echo "::notice::No GitHub Release for $TAG; the disk images stay a workflow artifact."
+            exit 0
+          fi
+          gh release upload "$TAG" disk-images/*.dmg --clobber

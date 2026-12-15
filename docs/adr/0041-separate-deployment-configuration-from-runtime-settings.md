@@ -25,6 +25,8 @@ Minima monitoring settings use one atomic settings document. Its first read, nor
 
 The admin API rejects non-numbers, fractions and out-of-range values, and saves the settings and actor/old/new audit event in one transaction. Health polling accepts 10–3600 seconds, stall detection 60–86400 seconds, and automatic-resync cooldown 1–10080 minutes. These are conservative operator guardrails against accidental high-frequency work or effectively unbounded delays, not measured performance limits. Defaults remain 60 seconds, 300 seconds, disabled automatic resync, and a 30-minute cooldown.
 
+For 10 minutes after the Minima node starts, a last block older than the stall threshold is reported as syncing, not stale, and is not a stall: no warning and no automatic resync. A node that has just started still reports the last block it saw before it stopped, so a reinstall, reboot or restart would otherwise warn about, or resync, a node that is only catching up with its peers. The start time comes from the desktop app's node supervisor or the Docker container.
+
 Changes apply without restarting Minima or the backend. A changed interval replaces the timer without immediately polling; other policy changes are read on the next use. Saving does not cancel or replay an existing resync, clear its reservation, reset the cooldown, or enable the separately disabled automatic node-restart feature.
 
 Export eligibility is explicit and independent of storage location. A later #643 export must allowlist portable settings and resolve device/workflow dependencies (#230/#620). It must not dump the settings table or clone infrastructure values, local identities, sessions, `APP_SECRET`, helper credentials or wallet keys. Secret transfer and full device migration need their own encrypted design; history remains separate under ADR 0040.
@@ -55,5 +57,6 @@ Legacy environment inputs remain wired through Compose for migration compatibili
 
 ## History
 
+- 2026-12-15: Stall detection ignores the first 10 minutes after the node starts, while it catches up.
 - 2026-11-03: Added credential-confirmed session policy, inclusive expiry and transactional existing-session enforcement without extending absolute expiries or restoring expired sessions.
 - 2026-11-03: Moved camera retention to a separate SQLite document; retained optional camera enablement and helper configuration as deployment settings.

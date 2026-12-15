@@ -1,6 +1,9 @@
+import fs from "node:fs";
 import path from "node:path";
 import { app, BrowserWindow, dialog, Menu, nativeImage, powerSaveBlocker, shell, Tray } from "electron";
+import electronUpdater from "electron-updater";
 import { openAppLink, secureWebPreferences } from "./appLinks.js";
+import { startAutoUpdates } from "./autoUpdate.js";
 import { startBackend, stopBackend, type RunningBackend } from "./backendService.js";
 import { MINIMA_RPC_PORT, startMinimaNode, stopMinimaNode } from "./minimaNode.js";
 import { createMinimaSupervisor, type MinimaNodeCommand } from "./minimaSupervisor.js";
@@ -13,6 +16,8 @@ const resourcesRoot = app.isPackaged ? process.resourcesPath : app.getAppPath();
 const platformTarget = `${process.platform}-${process.arch}`;
 const userDataDir = app.getPath("userData");
 const logsDir = path.join(userDataDir, "logs");
+// Off until the installer is code signed, so an update is checked against the signer and not only a checksum (ADR 0050).
+const AUTO_UPDATE_ENABLED = false;
 
 let minimaSupervisor: ReturnType<typeof createMinimaSupervisor> | undefined;
 let minimaRpcPassword = "";
@@ -78,6 +83,24 @@ function createTray(iconFile: string) {
   tray.on("click", showMainWindow);
 }
 
+async function askToRestartForUpdate(version: string) {
+  const options = {
+    type: "info" as const,
+    title: "Update ready",
+    message: `Edge Studio ${version} is ready to install.`,
+    detail: "Edge Studio and the Minima node stop while it installs, then start again. Automations pause until then.",
+    buttons: ["Restart now", "Later"],
+    defaultId: 0,
+    cancelId: 1,
+  };
+  const { response } = mainWindow ? await dialog.showMessageBox(mainWindow, options) : await dialog.showMessageBox(options);
+  return response === 0;
+}
+
+function logUpdate(message: string) {
+  fs.appendFileSync(path.join(logsDir, "updates.log"), `${new Date().toISOString()} ${message}\n`);
+}
+
 function isMinimaNodeCommand(command: unknown): command is MinimaNodeCommand {
   return command === "report" || command === "start" || command === "restart";
 }
@@ -130,6 +153,9 @@ async function startEdgeStudio() {
   // Lets the screen sleep but not the system, so the node, automations and the publisher stay reachable.
   powerSaveBlocker.start("prevent-app-suspension");
   openMainWindow(backend.url);
+  if (AUTO_UPDATE_ENABLED && app.isPackaged) {
+    startAutoUpdates({ updater: electronUpdater.autoUpdater, askToRestart: askToRestartForUpdate, log: logUpdate });
+  }
 }
 
 async function stopEdgeStudio() {

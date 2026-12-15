@@ -58,6 +58,13 @@ function isNodeStarting(nodeProcess: MinimaNodeProcess | null) {
   return !!nodeProcess?.running && Date.now() - Date.parse(nodeProcess.startedAt) < NODE_STARTUP_GRACE_MS;
 }
 
+// A node that has just started reports the last block it saw before it stopped until it has caught up with its peers.
+const NODE_CATCH_UP_GRACE_MS = 10 * 60 * 1000;
+
+function isNodeCatchingUp(nodeProcess: MinimaNodeProcess | null) {
+  return !!nodeProcess?.running && Date.now() - Date.parse(nodeProcess.startedAt) < NODE_CATCH_UP_GRACE_MS;
+}
+
 function deriveNodeState(
   stopped: boolean,
   rpcReachable: boolean,
@@ -159,7 +166,10 @@ export async function getMinimaNodeStatus(): Promise<MinimaNodeStatus> {
     }
   }
 
-  const sync = deriveSyncStatus({ rpcOk: parsed.rpcOk, blockAgeSeconds });
+  let sync: { status: MinimaNodeStatus["sync"]["status"]; synced: boolean | null } = deriveSyncStatus({ rpcOk: parsed.rpcOk, blockAgeSeconds });
+  if (sync.status === "stale" && isNodeCatchingUp(desktop ? nodeProcess : await inspectMinimaNodeProcess().catch(() => null))) {
+    sync = { status: "syncing", synced: false };
+  }
   const synced = sync.synced;
   const syncStatus = sync.status;
 

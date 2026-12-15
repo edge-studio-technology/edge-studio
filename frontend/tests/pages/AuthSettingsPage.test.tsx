@@ -32,6 +32,17 @@ it("in the desktop app, explains updating and uninstalling without the Pi update
   expect(screen.getByText(/Settings → Apps → Installed apps/)).toBeInTheDocument();
 });
 
+it("in the desktop app on a Mac, explains uninstalling the macOS way", () => {
+  platform.current = "desktop";
+  vi.stubGlobal("navigator", { ...navigator, userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Electron/45.7.0" });
+  render(<MemoryRouter><AuthSettingsPage /></MemoryRouter>, { wrapper: ToastProvider });
+
+  expect(screen.getByText(/drag Edge Studio to Applications, replacing the old one/)).toBeInTheDocument();
+  expect(screen.getByText(/Drag Edge Studio from Applications to the Bin/)).toBeInTheDocument();
+  expect(screen.getByText(/~\/Library\/Application Support\/Edge Studio/)).toBeInTheDocument();
+  expect(screen.queryByText(/Installed apps/)).not.toBeInTheDocument();
+});
+
 it("loads the storage inventory only after opening the storage history section", async () => {
   const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
     totalBytes: 1024,
