@@ -28,5 +28,6 @@ for (const file of ["package.json", "package-lock.json"]) {
 fs.cpSync(frontendDist, path.join(stagedDir, "frontend"), { recursive: true });
 
 console.log("Installing backend production dependencies...");
-execSync("npm ci --omit=dev --no-audit --no-fund", { cwd: stagedBackend, stdio: "inherit" });
+// No install scripts: better-sqlite3 then loads its bundled prebuilt binary, so staging needs no C++ build tools.
+execSync("npm ci --omit=dev --ignore-scripts --no-audit --no-fund", { cwd: stagedBackend, stdio: "inherit" });
 console.log(`Staged backend and frontend in ${stagedDir}`);

@@ -12,18 +12,29 @@ on:
     tags:
       - "v*"
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build and attach the installer to (empty: build the selected branch only)"
+        required: false
 
 jobs:
   installer:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.ref }}
 
       - uses: actions/setup-node@v7
         with:
           node-version: 22
 
-      - run: npm install
+      # better-sqlite3 ships prebuilt binaries for every platform, so nothing is compiled: the runner's Visual Studio is
+      # newer than node-gyp supports, and building the backend only runs TypeScript.
+      - name: Install backend and frontend dependencies
+        run: |
+          npm ci --prefix backend --ignore-scripts
+          npm ci --prefix frontend
 
       - name: Build backend and frontend
         run: |
@@ -40,6 +51,9 @@ jobs:
 
       - name: Fetch the pinned runtime and stage the app
         working-directory: desktop
+        env:
+          # Also covers tags whose staging script still runs install scripts.
+          NPM_CONFIG_IGNORE_SCRIPTS: "true"
         run: |
           npm run fetch-runtime
           npm run stage
@@ -56,7 +70,7 @@ jobs:
 
   attach-to-release:
     needs: installer
-    if: startsWith(github.ref, 'refs/tags/')
+    if: startsWith(github.ref, 'refs/tags/') || inputs.tag != ''
     runs-on: ubuntu-latest
     # Only this short job gets write access; the build job, which runs the build scripts, stays read-only.
     permissions:
@@ -71,10 +85,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           # Dev and test tags have no GitHub Release; release-please creates one for each production tag.
-          if ! gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
-            echo "::notice::No GitHub Release for $GITHUB_REF_NAME; the installer stays a workflow artifact."
+          if ! gh release view "$TAG" > /dev/null 2>&1; then
+            echo "::notice::No GitHub Release for $TAG; the installer stays a workflow artifact."
             exit 0
           fi
-          gh release upload "$GITHUB_REF_NAME" installer/*.exe --clobber
+          gh release upload "$TAG" installer/*.exe --clobber
