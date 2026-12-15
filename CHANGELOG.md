@@ -4,6 +4,24 @@ All notable changes to `edge-studio` are documented in this file.
 
 New releases are prepared by release-please from Conventional commit subjects; see [the release guide](docs/guides/releases.md). Earlier entries retain their original Keep a Changelog format.
 
+## [0.48.0](https://github.com/edge-studio-technology/edge-studio/compare/v0.47.1...v0.48.0) (2026-12-15)
+
+
+### Features
+
+* **desktop:** auto-update from GitHub Releases, switched off until the installer is signed ([cb350d3](https://github.com/edge-studio-technology/edge-studio/commit/cb350d3915b6d9e1751a6db17c26e2d915c75891))
+* **desktop:** auto-update from GitHub Releases, switched off until the installer is signed ([c901676](https://github.com/edge-studio-technology/edge-studio/commit/c90167686f0380f8b1c46b0df1557c852d3c4949))
+* **desktop:** build unsigned macOS disk images for Intel and Apple Silicon ([29dd764](https://github.com/edge-studio-technology/edge-studio/commit/29dd764fc97d907c262d501bfa508448fa617ca0))
+* **desktop:** build unsigned macOS disk images for Intel and Apple Silicon ([331aa8b](https://github.com/edge-studio-technology/edge-studio/commit/331aa8b8b74de73da36958ef802f6290b18a4c3b))
+
+
+### Bug Fixes
+
+* **desktop:** let the Minima node exit after a restart or resync ([f26cd77](https://github.com/edge-studio-technology/edge-studio/commit/f26cd773dd2e1147a61a7dd29e2d79bfb26dbac6))
+* **desktop:** let the Minima node exit after a restart or resync ([c0bbc6d](https://github.com/edge-studio-technology/edge-studio/commit/c0bbc6dbead4db6b948e6f050cb07103dfdcf3af))
+* **minima:** do not report a chain stall while a just-started node catches up ([9245a6c](https://github.com/edge-studio-technology/edge-studio/commit/9245a6cd20949aa025df9259ac7998ed15845709))
+* **minima:** do not report a chain stall while a just-started node catches up ([19b8e8c](https://github.com/edge-studio-technology/edge-studio/commit/19b8e8c952b9ae868affbe67b28a7da6bebc6edf))
+
 ## [0.47.1](https://github.com/edge-studio-technology/edge-studio/compare/v0.47.0...v0.47.1) (2026-12-15)
 
 
