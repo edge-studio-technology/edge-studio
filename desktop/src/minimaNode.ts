@@ -35,6 +35,9 @@ export function startMinimaNode({ javaHome, jarFile, dataDir, logFile, rpcPasswo
     {
       cwd: dataDir,
       windowsHide: true,
+      // No stdin, as in the Pi's container: Minima's console reader would otherwise keep the JVM alive after the node
+      // stops itself (quit, a resync), so the process never exits and is never restarted.
+      stdio: ["ignore", "pipe", "pipe"],
       env: {
         ...process.env,
         minima_rpcenable: "true",
