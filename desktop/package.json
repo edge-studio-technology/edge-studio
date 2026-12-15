@@ -22,5 +22,8 @@
     "electron": "^45.7.0",
     "electron-builder": "^26.18.0",
     "typescript": "^5.9.3"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
   }
 }

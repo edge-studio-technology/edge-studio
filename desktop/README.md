@@ -4,6 +4,7 @@ The Windows and macOS app described in [ADR 0050](../docs/adr/0050-desktop-edge-
 the shared backend and frontend in Electron, with a bundled Java runtime and the same Minima Core version as the Pi.
 Java runtimes are pinned in `runtime.lock.json` for Windows (x64) and macOS (x64 and arm64). Neither build is signed
 yet, and there is no auto-update yet.
+Auto-update (`src/autoUpdate.ts`, electron-updater with GitHub Releases) is built but switched off until it is signed (ADR 0050).
 
 ## Run it on Windows
 

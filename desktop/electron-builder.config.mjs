@@ -11,6 +11,9 @@ export default {
   extraMetadata: { version: rootPackage.version },
   directories: { output: "release", buildResources: "build" },
   files: ["dist/**/*", "package.json"],
+  // Writes latest.yml beside the installer and tells electron-updater to look for updates in this repository's
+  // releases; the release workflow uploads both (ADR 0050).
+  publish: { provider: "github", owner: "edge-studio-technology", repo: "edge-studio" },
   // main.ts looks for these under process.resourcesPath when packaged.
   extraResources: [
     { from: "staged", to: "staged" },
