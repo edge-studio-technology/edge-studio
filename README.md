@@ -200,7 +200,7 @@ and run it.
 - It keeps running in the tray when you close the window, and keeps the PC from sleeping while it runs.
 - Your wallet and data live in `%APPDATA%\Edge Studio`. Uninstall it from **Settings → Apps → Installed apps**; your
   wallet and data are kept until you delete that folder.
-- To update, install a newer release over the current one.
+- To update, install a newer release over the current one. Automatic updates come once the installer is code signed.
 
 Building it yourself and how it works: [desktop/README.md](desktop/README.md).
 

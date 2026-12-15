@@ -52,8 +52,13 @@ image (ADR 0046), and on the node's `keys`, `sign`, `verify` and `getaddress` RP
   app prevents system sleep while it runs, so buyers and automations keep working. Quitting from the tray stops
   everything.
 - **Uninstall keeps the Minima data folder.** The node key is the seller's marketplace identity (ADR 0047).
-- **Updates.** Desktop updates through signed installers and the Electron auto-updater. The update agent and host
-  agent remain Pi-only.
+- **Updates.** Desktop updates through electron-updater from this repository's GitHub Releases: the release workflow
+  attaches `latest.yml` and the installer's blockmap after the installer. The app checks at start and every 6 hours,
+  downloads in the background and installs only when the user picks **Restart now**; the installer then stops the app
+  and the Minima node cleanly. It stays switched off (`AUTO_UPDATE_ENABLED`) until the installer is code signed: until
+  then an update is checked only against a checksum in the same release, so whoever controls a maintainer's GitHub
+  account could push code to every desktop install, a weaker guarantee than the Pi's Ed25519-signed manifests. With
+  signing, the updater also checks the installer's publisher. The update agent and host agent remain Pi-only.
 
 ## Alternatives considered
 
@@ -124,3 +129,5 @@ image (ADR 0046), and on the node's `keys`, `sign`, `verify` and `getaddress` RP
   a GitHub-hosted build. The `Desktop installer (Windows)` workflow builds the unsigned installer on release tags or by
   hand and uploads it as the artifact SignPath signs. Windows shows SignPath Foundation as the publisher; each release
   is approved for signing by hand.
+- 2026-12-15: Auto-update through electron-updater and GitHub Releases, built but switched off until the installer
+  is code signed.
