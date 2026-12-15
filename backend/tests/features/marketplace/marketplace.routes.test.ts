@@ -827,3 +827,24 @@ describe("A15 payout wallet", () => {
     assert.equal(puts().length, 1);
   });
 });
+
+describe("loyalty seller link", () => {
+  it("needs an admin", async () => {
+    assert.equal((await request(server).post("/api/marketplace/loyalty-link").set("x-test-role", "viewer")).status, 403);
+    assert.equal(fetchMock.mock.calls.length, 0);
+  });
+
+  it("answers 503 while the marketplace is not configured", async () => {
+    env.marketplaceInstallationKey = "";
+    const res = await request(server).post("/api/marketplace/loyalty-link");
+    assert.equal(res.status, 503);
+    assert.equal(res.body.errorCode, "marketplace_not_configured");
+  });
+
+  it("answers 409 without calling anything while this installation is not linked to Integritas", async () => {
+    const res = await request(server).post("/api/marketplace/loyalty-link");
+    assert.equal(res.status, 409);
+    assert.equal(res.body.errorCode, "integritas_not_connected");
+    assert.equal(fetchMock.mock.calls.length, 0);
+  });
+});

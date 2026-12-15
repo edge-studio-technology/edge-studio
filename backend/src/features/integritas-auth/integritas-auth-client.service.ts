@@ -249,3 +249,19 @@ export const integritasConnectClient = {
   getMe,
   refreshToken,
 };
+
+/**
+ * POST /api/loyalty/identities/link — hands Integritas a Marketplace-signed loyalty link token, so the
+ * Marketplace seller of this installation is linked to the Integritas user this device belongs to.
+ * @param accessToken this device's Connect access token.
+ * @param linkToken the token from the Marketplace's `GET /api/publisher/loyalty-link`.
+ * @returns the linked seller id and how many earlier Marketplace facts were attributed.
+ */
+export async function linkLoyaltySeller(accessToken: string, linkToken: string): Promise<{ marketplaceSellerId: string; attributed: number }> {
+  return connectRequest<{ marketplaceSellerId: string; attributed: number }>({
+    method: "POST",
+    path: "/api/loyalty/identities/link",
+    body: { token: linkToken },
+    accessToken,
+  });
+}
