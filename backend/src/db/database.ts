@@ -383,6 +383,34 @@ export function runMigrations() {
   `);
 
   db.exec(`
+    CREATE TABLE IF NOT EXISTS loyalty_uptime_minutes (
+      day TEXT NOT NULL,
+      minute INTEGER NOT NULL,
+      PRIMARY KEY (day, minute)
+    );
+    CREATE TABLE IF NOT EXISTS loyalty_uptime_boots (
+      day TEXT NOT NULL,
+      boot_id TEXT NOT NULL,
+      recorded_at TEXT NOT NULL,
+      PRIMARY KEY (day, boot_id)
+    );
+    CREATE TABLE IF NOT EXISTS loyalty_uptime_days (
+      day TEXT PRIMARY KEY,
+      nonce TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS loyalty_uptime_reports (
+      day TEXT PRIMARY KEY,
+      body TEXT NOT NULL,
+      hash TEXT NOT NULL,
+      state TEXT NOT NULL,
+      attempts INTEGER NOT NULL DEFAULT 0,
+      last_error TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )
+  `);
+
+  db.exec(`
     CREATE TABLE IF NOT EXISTS integritas_account_cache (
       id TEXT PRIMARY KEY DEFAULT 'default',
       payload_json TEXT NOT NULL,

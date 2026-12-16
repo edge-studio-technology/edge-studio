@@ -286,3 +286,27 @@ export async function linkLoyaltyWallet(
     accessToken,
   });
 }
+
+/** POST /api/loyalty/checkin — witness check-in; returns server time, the next challenge and the day's report nonce. */
+export async function loyaltyCheckin(
+  accessToken: string,
+  challenge?: string,
+): Promise<{ serverTime: string; day: string; challenge: string; nonce: string }> {
+  return connectRequest<{ serverTime: string; day: string; challenge: string; nonce: string }>({
+    method: "POST",
+    path: "/api/loyalty/checkin",
+    body: challenge === undefined ? {} : { challenge },
+    accessToken,
+  });
+}
+
+/** GET /api/loyalty/config — the active loyalty config; only its version is read here. */
+export async function getLoyaltyConfigVersion(accessToken: string): Promise<number> {
+  const config = await connectRequest<{ ver: number }>({ method: "GET", path: "/api/loyalty/config", accessToken });
+  return config.ver;
+}
+
+/** POST /api/loyalty/report — one daily uptime report, sent exactly as built. */
+export async function submitLoyaltyReport(accessToken: string, report: unknown): Promise<unknown> {
+  return connectRequest<unknown>({ method: "POST", path: "/api/loyalty/report", body: report, accessToken });
+}
