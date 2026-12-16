@@ -146,6 +146,29 @@ describe("bindLoyaltyWallet", () => {
     assert.equal(fetchMock.mock.calls.length, 0);
   });
 
+  it("Should_ReportNodeCannotSign_When_MinimaIsUnreachableForAGivenAddress", async () => {
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url.startsWith("https://ums.example/")) return reply(...umsDefault(new URL(url).pathname));
+      throw new TypeError("fetch failed");
+    });
+
+    const result = await service.bindLoyaltyWallet(ADDRESS);
+
+    assert.equal("refused" in result && result.refused.status, 503);
+    assert.equal("refused" in result && result.refused.errorCode, "node_cannot_sign");
+    assert.equal(umsCalls().length, 0);
+  });
+
+  it("Should_ReportIntegritasUnavailable_When_TheTokenRefreshFails", async () => {
+    tokens.getValidAccessToken.mockRejectedValue(new Error("Integritas Connect request timed out"));
+    answer();
+
+    const result = await service.bindLoyaltyWallet();
+
+    assert.deepEqual(result, { refused: { status: 503, errorCode: "integritas_unavailable", message: "Integritas could not be reached. Try again later." } });
+    assert.equal(fetchMock.mock.calls.length, 0);
+  });
+
   it("Should_ReportNodeCannotSign_When_SignFails", async () => {
     answer({ minima: (c) => (c.startsWith("sign ") ? { status: false, error: "Key not found" } : minimaDefault(c)) });
 

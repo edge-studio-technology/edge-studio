@@ -25,7 +25,12 @@ async function readWalletKey(chosen?: string): Promise<{ address: string; public
     }
     return refused(503, "node_cannot_sign", "This node did not give a wallet address to bind. Nothing was changed.");
   }
-  const { body } = await runMinimaPathCommand(`scripts address:${chosen}`);
+  let body: unknown;
+  try {
+    ({ body } = await runMinimaPathCommand(`scripts address:${chosen}`));
+  } catch {
+    return refused(503, "node_cannot_sign", "This node's Minima wallet could not be read. Nothing was changed.");
+  }
   const record = body as { status?: unknown; response?: { simple?: unknown; publickey?: unknown; miniaddress?: unknown } } | null;
   const script = record?.status === true ? record.response : undefined;
   if (script?.simple !== true || typeof script.publickey !== "string" || !HEX_KEY.test(script.publickey) || typeof script.miniaddress !== "string") {
@@ -38,7 +43,12 @@ export async function bindLoyaltyWallet(chosenAddress?: string): Promise<Loyalty
   const chosen = chosenAddress?.trim();
   if (chosen !== undefined && !isMinimaAddress(chosen)) return refused(400, "invalid_address", "Enter a Minima address (Mx… or 0x…).");
 
-  const access = await getValidAccessToken();
+  let access: Awaited<ReturnType<typeof getValidAccessToken>>;
+  try {
+    access = await getValidAccessToken();
+  } catch {
+    return refused(503, "integritas_unavailable", "Integritas could not be reached. Try again later.");
+  }
   if (!access.ok) {
     return access.status === "revoked"
       ? refused(409, "integritas_device_revoked", "This installation's Integritas device was revoked. Reconnect Integritas first.")
