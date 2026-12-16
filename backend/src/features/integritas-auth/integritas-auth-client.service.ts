@@ -265,3 +265,24 @@ export async function linkLoyaltySeller(accessToken: string, linkToken: string):
     accessToken,
   });
 }
+
+/** POST /api/loyalty/wallet/challenge — a one-time text this device signs to prove it controls a wallet. */
+export async function requestLoyaltyWalletChallenge(accessToken: string): Promise<{ challenge: string; expiresAt: string }> {
+  return connectRequest<{ challenge: string; expiresAt: string }>({ method: "POST", path: "/api/loyalty/wallet/challenge", body: {}, accessToken });
+}
+
+/**
+ * POST /api/loyalty/wallet — the signed challenge proving this device controls the wallet.
+ * @returns `bound` for the first wallet, `unchanged`, or `pending_confirmation` when a different wallet awaits website confirmation.
+ */
+export async function linkLoyaltyWallet(
+  accessToken: string,
+  proof: { challenge: string; address: string; publicKey: string; signature: string },
+): Promise<{ status: "bound" | "unchanged" | "pending_confirmation"; address: string }> {
+  return connectRequest<{ status: "bound" | "unchanged" | "pending_confirmation"; address: string }>({
+    method: "POST",
+    path: "/api/loyalty/wallet",
+    body: proof,
+    accessToken,
+  });
+}
