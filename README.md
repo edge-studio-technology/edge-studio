@@ -1022,6 +1022,14 @@ POST  /api/marketplace/loyalty-link
 
 `POST /api/marketplace/loyalty-link` (admin) links this installation's marketplace seller to its Integritas account for loyalty points: it fetches a 10-minute, single-use token from the marketplace's `GET /api/publisher/loyalty-link` and posts it to Integritas Connect `POST /api/loyalty/identities/link` with this device's access token, answering `{ sellerId, attributed }`. The token is never returned or stored. It answers `409` with `errorCode` `integritas_not_connected` or `integritas_device_revoked` before calling anything, `409` with `loyalty_seller_taken`, `loyalty_account_has_other_seller` or `loyalty_token_used` when Integritas refuses the link, `502 loyalty_link_rejected` when Integritas rejects the token (usually different `LOYALTY_LINK_SECRET` values on the marketplace and Integritas), and `503 integritas_unavailable` when Integritas cannot be reached; marketplace answers follow the rules above.
 
+Loyalty rewards wallet (session required, admin only):
+
+```http
+POST  /api/loyalty/wallet     { "address"?: "Mx…" | "0x…" }
+```
+
+`POST /api/loyalty/wallet` binds the Minima wallet Integritas pays loyalty rewards to. Without `address` it uses a new address of this node; with one, the address must be a single-key address of this node's wallet. It asks Integritas Connect for a 10-minute, single-use challenge, signs it with that address's own key (`sign`), and posts the proof with this device's access token, answering `{ status, address }`. `status` is `bound` for the first wallet, `unchanged`, or `pending_confirmation`: a different wallet only applies once the account holder confirms it on the Integritas website (with 2FA when enabled), and then payouts pause for 24 hours. It answers `400 invalid_address` or `400 wallet_not_on_this_node` before contacting Integritas, `409 integritas_not_connected` or `integritas_device_revoked`, `502 loyalty_wallet_rejected` when Integritas refuses the proof, `503 node_cannot_sign` when this node cannot give an address or signature, and `503 loyalty_wallet_verifier_unavailable` or `integritas_unavailable` when Integritas cannot check it.
+
 Data Marketplace delivery service (no session; `Authorization: Bearer <MARKETPLACE_DELIVERY_SECRET>`):
 
 ```http
