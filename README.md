@@ -1015,9 +1015,12 @@ PATCH /api/marketplace/publisher/listings/:id
 POST  /api/marketplace/publisher/listings/:id/transitions
 GET   /api/marketplace/catalogue?q=&category=&type=
 GET   /api/marketplace/catalogue/:id
+POST  /api/marketplace/loyalty-link
 ```
 
 `GET /api/marketplace/status` returns `{ configured, url, role, source, sellerId }` (`source`: `env`, `app` or `none`); it never returns the installation key or delivery secret. `PUT /api/marketplace/connection` with `{ url, key }` (admin) checks the key with the marketplace and saves it: `422 marketplace_key_refused` when the marketplace refuses it, `503` when it cannot be reached, `409` when the environment sets the key. `DELETE /api/marketplace/connection` (admin) disconnects. The other routes call the marketplace route of the same name with the installation key, the signed-in user's ID and the mapped role (`admin` → `owner`). A transition forwards only `{ to }`. When the marketplace is not configured the backend answers `503` with `errorCode: "marketplace_not_configured"`; when it cannot be reached or answers 5xx, `503` with `errorCode: "marketplace_unavailable"`. Marketplace `401/403/404/409/422` answers pass through with their status, a readable `error`, `field` when the marketplace named one, and `errorCode: "marketplace_<marketplace error>"`.
+
+`POST /api/marketplace/loyalty-link` (admin) links this installation's marketplace seller to its Integritas account for loyalty points: it fetches a 10-minute, single-use token from the marketplace's `GET /api/publisher/loyalty-link` and posts it to Integritas Connect `POST /api/loyalty/identities/link` with this device's access token, answering `{ sellerId, attributed }`. The token is never returned or stored. It answers `409` with `errorCode` `integritas_not_connected` or `integritas_device_revoked` before calling anything, `409` with `loyalty_seller_taken`, `loyalty_account_has_other_seller` or `loyalty_token_used` when Integritas refuses the link, `502 loyalty_link_rejected` when Integritas rejects the token (usually different `LOYALTY_LINK_SECRET` values on the marketplace and Integritas), and `503 integritas_unavailable` when Integritas cannot be reached; marketplace answers follow the rules above.
 
 Data Marketplace delivery service (no session; `Authorization: Bearer <MARKETPLACE_DELIVERY_SECRET>`):
 
