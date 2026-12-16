@@ -1527,7 +1527,7 @@ function formatIntegritasStampError(stamp: IntegritasApiFailure) {
   if (isTransientIntegritasErrorCode(stamp.errorCode))
     return `${stamp.error} (${stamp.errorCode}): HTTP ${stamp.status}. Stamp will retry on the next run.`;
   if (isIntegritasUnauthorizedErrorCode(stamp.errorCode))
-    return "Integritas API key rejected. Update the API key before stamping can succeed.";
+    return "Integritas API key rejected. Reconnect on the Integritas page in Edge Studio, or check this device in your Integritas Connect account at integritas.technology.";
   if (stamp.errorCode === "payment_required") {
     return "Integritas plan limit reached. Upgrade the Integritas plan before stamping can succeed.";
   }
