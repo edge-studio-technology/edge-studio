@@ -101,10 +101,13 @@ export async function readNodePublicKey() {
   }
 }
 
+// A Raspberry Pi takes about 3.8 s to sign (Minima 1.1.2.31), too close to the 5 s default RPC timeout.
+const SIGN_TIMEOUT_MS = 30_000;
+
 /** Signs text (as UTF-8 hex, as the marketplace's `verify` expects) with the node's managed key. Null when it cannot. */
 export async function signTextWithNodeKey(text: string, publicKey: string): Promise<string | null> {
   try {
-    const signed = await runMinimaPathCommand(`sign publickey:${publicKey} data:0x${Buffer.from(text, "utf8").toString("hex").toUpperCase()}`);
+    const signed = await runMinimaPathCommand(`sign publickey:${publicKey} data:0x${Buffer.from(text, "utf8").toString("hex").toUpperCase()}`, SIGN_TIMEOUT_MS);
     // The node answers `sign` with the signature itself as `response` (checked live on Minima 1.1.2.6 and 1.1.2.31).
     const body = signed.body as { status?: unknown; response?: unknown } | null;
     return body?.status === true && typeof body.response === "string" && body.response ? body.response : null;
