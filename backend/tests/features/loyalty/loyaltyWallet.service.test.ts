@@ -169,6 +169,33 @@ describe("bindLoyaltyWallet", () => {
     assert.equal(fetchMock.mock.calls.length, 0);
   });
 
+  it("Should_WaitForASlowSign_When_TheNodeTakesLongerThanTheDefaultRpcTimeout", async () => {
+    // A Raspberry Pi takes about 3.8 s to sign (measured on Minima 1.1.2.31), close to the 5 s default RPC timeout.
+    vi.useFakeTimers();
+    try {
+      fetchMock.mockImplementation((url: string, init?: RequestInit) => {
+        const parsed = new URL(url);
+        if (parsed.origin === "https://ums.example") return Promise.resolve(reply(...umsDefault(parsed.pathname)));
+        const command = decodeURIComponent(parsed.pathname.slice(1));
+        if (!command.startsWith("sign ")) return Promise.resolve(reply(200, minimaDefault(command)));
+        return new Promise((resolve, reject) => {
+          const timer = setTimeout(() => resolve(reply(200, minimaDefault(command))), 8000);
+          init?.signal?.addEventListener("abort", () => {
+            clearTimeout(timer);
+            reject(new DOMException("This operation was aborted", "AbortError"));
+          });
+        });
+      });
+
+      const pending = service.bindLoyaltyWallet();
+      await vi.advanceTimersByTimeAsync(9000);
+
+      assert.deepEqual(await pending, { bound: true, status: "bound", address: MX });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("Should_ReportNodeCannotSign_When_SignFails", async () => {
     answer({ minima: (c) => (c.startsWith("sign ") ? { status: false, error: "Key not found" } : minimaDefault(c)) });
 
