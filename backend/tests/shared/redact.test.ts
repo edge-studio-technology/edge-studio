@@ -115,6 +115,11 @@ describe("redactDeep", () => {
     assert.equal(JSON.stringify(out).includes(SECRET), false);
   });
 
+  it("blanks a hardware identifier (MAC address) under any hardwareId key", () => {
+    const out = redactDeep({ hardwareId: "dc:a6:32:01:02:03", body: { hardware_id: "dc:a6:32:01:02:03" }, challenge: "c-1" });
+    assert.deepEqual(out, { hardwareId: "[redacted]", body: { hardware_id: "[redacted]" }, challenge: "c-1" });
+  });
+
   it("keys are matched on whole words, so tokenid and tokens survive", () => {
     const out = redactDeep({ tokenid: "0x00", tokenId: "0xFEED", tokens: ["a"], token: "Minima", pin: 17 });
     assert.deepEqual(out, { tokenid: "0x00", tokenId: "0xFEED", tokens: ["a"], token: "Minima", pin: 17 });

@@ -16,6 +16,7 @@ const api = vi.hoisted(() => ({
   bindLoyaltyReferral: vi.fn(),
 }));
 vi.mock("../../../src/features/loyalty/loyaltyApi", () => api);
+vi.mock("../../../src/features/loyalty/LoyaltyHardwareIdCard", () => ({ LoyaltyHardwareIdCard: () => null }));
 vi.mock("../../../src/features/auth/hooks", () => ({ useAuth: () => ({ user: { role: "admin" } }) }));
 
 const failure = (status: number, errorCode?: string) => Object.assign(new Error("refused"), { status, errorCode });

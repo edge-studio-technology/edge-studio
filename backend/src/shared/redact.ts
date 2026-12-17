@@ -10,7 +10,8 @@ const secretArgKeys = "seedphrase|seed_phrase|passphrase|password|phrase|private
 const secretKeyWords = [
   "password", "passphrase", "phrase", "mnemonic", "secret", "credential", "authorization",
   "apikey", "apisecret", "clientsecret", "privatekey", "privkey", "publickeyhash", "seedphrase",
-  "accesstoken", "refreshtoken", "sessiontoken", "authtoken", "apitoken", "bearertoken", "webhooktoken"
+  "accesstoken", "refreshtoken", "sessiontoken", "authtoken", "apitoken", "bearertoken", "webhooktoken",
+  "hardwareid" // a MAC address sent with loyalty check-ins: personal data, not a credential
 ];
 
 const stringRules: Array<[RegExp, string]> = [

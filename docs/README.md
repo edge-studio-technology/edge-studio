@@ -89,6 +89,7 @@ per-topic rules in `.agents/rules/`, `.claude/rules/`, and `.cursor/rules/`.
 | [0048](./adr/0048-attach-a-stamped-reading-as-a-file-listings-data-file.md) | A file listing's data file is the newest stamped reading of its source, attached by Edge Studio; no manual upload |
 | [0049](./adr/0049-connect-to-the-marketplace-in-the-app.md) | An admin connects to the marketplace in the app; the key is stored encrypted, the environment wins, the publisher always runs |
 | [0050](./adr/0050-desktop-edge-studio-as-an-electron-app.md) | Windows/macOS Edge Studio is one Electron app in this repository, sharing the backend and frontend; the platform is chosen at start-up |
+| [0051](./adr/0051-opt-in-hardware-identifier-on-loyalty-check-ins.md) | Loyalty check-ins carry the host MAC address only after admin opt-in, read by one fixed host-agent path; Integritas keeps a keyed hash |
 
 ### Retired ADRs
 

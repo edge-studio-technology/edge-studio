@@ -9,6 +9,7 @@ import { getLoyaltyEarnings, getLoyaltySummary, getLoyaltyToday, linkLoyaltySell
 import { formatCountdown, formatLp, formatUtcDate, nextUptimeStep, SOURCES } from "./loyaltyFormat";
 import type { EarningsRange, LoyaltyEarnings, LoyaltySummary, LoyaltyToday } from "./loyaltyTypes";
 import { LoyaltyEarnedGraph } from "./LoyaltyEarnedGraph";
+import { LoyaltyHardwareIdCard } from "./LoyaltyHardwareIdCard";
 import { LoyaltyHistory } from "./LoyaltyHistory";
 import { LoyaltyLoadMessage } from "./LoyaltyLoadMessage";
 import { LoyaltyReferrals } from "./LoyaltyReferrals";
@@ -252,6 +253,7 @@ export function RewardsView() {
         </Section>
         <ProgrammeRules rules={summary.data.rules} />
         <SellerLinkCard />
+        <LoyaltyHardwareIdCard />
         <LoyaltyReferrals />
       </div>
     );
@@ -277,6 +279,7 @@ export function RewardsView() {
         </Disclosure>
       </Card>
       <SellerLinkCard />
+      <LoyaltyHardwareIdCard />
       <LoyaltyReferrals />
     </div>
   );

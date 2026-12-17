@@ -24,6 +24,8 @@ DISPLAY_SERVICE_FILE = Path("/etc/systemd/system/edge-studio-display-helper.serv
 COMPOSE_OVERRIDE_FILE = APP_DIR / "docker-compose.override.yml"
 GPIO_OVERRIDE_MARKER = "# Managed by Edge Studio host-agent for GPIO support."
 SUPPRESS_RESTARTS = False
+NET_CLASS_DIR = Path("/sys/class/net")
+HARDWARE_ID_INTERFACES = ("eth0", "wlan0")
 HOST_RUNTIME_FILES = {
     "host-agent/edge_studio_host_agent.py": 0o644,
     "camera-helper/edge_studio_camera_helper.py": 0o644,
@@ -910,6 +912,26 @@ def disable_camera():
     return {"capability": camera_status(), "restart": restart}
 
 
+def normalise_mac(value):
+    parts = str(value or "").strip().lower().replace("-", ":").split(":")
+    if len(parts) != 6 or any(len(part) != 2 or part.strip("0123456789abcdef") for part in parts):
+        return None
+    if int(parts[0], 16) & 0x02 or all(part == "00" for part in parts):
+        return None  # locally administered (randomised, virtual) or unset
+    return ":".join(parts)
+
+
+def hardware_identity():
+    for interface in HARDWARE_ID_INTERFACES:
+        try:
+            address = normalise_mac((NET_CLASS_DIR / interface / "address").read_text(encoding="ascii"))
+        except (OSError, UnicodeDecodeError):
+            continue
+        if address:
+            return {"hardwareId": address}
+    return {"hardwareId": "none"}
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         print(f"{self.address_string()} - {fmt % args}")
@@ -953,6 +975,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(200, {"item": mqtt_status()})
             if path == "/capabilities/displays":
                 return self.send_json(200, {"item": display_status()})
+            if path == "/identity/hardware":
+                return self.send_json(200, hardware_identity())
             return self.send_json(404, {"error": "Not found"})
         except ValueError as error:
             return self.send_json(400, {"error": str(error), "capability": camera_status()})
