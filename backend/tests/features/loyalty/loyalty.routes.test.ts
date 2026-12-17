@@ -216,6 +216,8 @@ describe("referral routes (LP-11)", () => {
 
     assert.equal(res.status, 503);
     assert.equal(res.body.errorCode, "integritas_unavailable");
+  });
+});
 
 describe("/api/loyalty/hardware-id (FR-148 consent)", () => {
   beforeEach(() => {
