@@ -167,6 +167,17 @@ describe("linkMarketplaceSellerToLoyalty", () => {
     assert.equal(marketCalls().length, 1);
   });
 
+  it("Should_SignTheChallengeAndAskForTheSellerIdOnce_When_TheMarketplaceHasNoRelay", async () => {
+    // relayUrl is null on a Marketplace without RELAY_URL; the credential still names the seller.
+    answer([200, { token: LINK_TOKEN }], undefined, { credential: [201, { relayUrl: null, publisherId: "PA", secret: "relay-secret" }] });
+
+    assert.deepEqual(await service.linkMarketplaceSellerToLoyalty(OWNER), { linked: true, sellerId: "PA", attributed: 2 });
+    assert.deepEqual(await service.linkMarketplaceSellerToLoyalty(OWNER), { linked: true, sellerId: "PA", attributed: 2 });
+
+    assert.equal(calls().filter((c) => decodeURIComponent(c.url).includes("/sign ")).length, 2);
+    assert.equal(calls().filter((c) => c.url.endsWith("/relay-credential")).length, 1);
+  });
+
   it("Should_RefuseWithBindAPayoutWalletFirst_When_TheSellerHasNoPinnedNodeKey", async () => {
     answer([200, { token: LINK_TOKEN }], undefined, { challenge: [409, { error: "payout_wallet_required", message: "Marketplace says bind a wallet" }] });
 

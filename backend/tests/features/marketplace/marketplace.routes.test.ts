@@ -847,6 +847,23 @@ describe("A15 payout wallet", () => {
     assert.equal(puts().length, 0);
   });
 
+  it("refuses a challenge that is not text and never asks the node to sign it", async () => {
+    challenge = 42;
+    const response = await request(server).put("/api/marketplace/payout-wallet").send({ address: CHOSEN });
+    assert.ok(response.status >= 400);
+    assert.ok(!calls().some((c) => c.url.includes("/sign ")));
+    assert.equal(puts().length, 0);
+  });
+
+  it("signs the expected challenge on a marketplace without a relay, asking for the seller id once", async () => {
+    credential = { status: 201, body: { relayUrl: null, publisherId: "PA", secret: "relay-secret" } };
+    assert.equal((await request(server).put("/api/marketplace/payout-wallet").send({ address: CHOSEN })).status, 200);
+    assert.equal((await request(server).put("/api/marketplace/payout-wallet").send({ address: CHOSEN })).status, 200);
+    assert.equal(calls().filter((c) => c.url.includes("/sign ")).length, 2);
+    assert.equal(puts().length, 2);
+    assert.equal(calls().filter((c) => c.url.endsWith("/relay-credential")).length, 1);
+  });
+
   it("refuses with 503 and never asks the node to sign when this installation does not know its seller id", async () => {
     credential = { status: 404, body: { error: "not_found" } };
     const response = await request(server).put("/api/marketplace/payout-wallet").send({ address: CHOSEN });

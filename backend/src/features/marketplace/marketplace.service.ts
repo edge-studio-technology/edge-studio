@@ -221,13 +221,17 @@ export type PublisherConfig = {
   files: Record<string, { path: string; fingerprint: string }>;
   marketplaceUrl: string | null; // the publisher checks buyers' access here; null while not connected
 };
-type RelayCredential = NonNullable<PublisherConfig["relay"]>;
+// url is null on a marketplace without a relay: the credential is kept anyway, because it names the seller (#1576).
+type RelayCredential = { url: string | null; publisherId: string; secret: string };
 
 let relayCredential: RelayCredential | null = null;
 export const publisherCredentialFile = () => path.join(env.dataDir, "marketplace-relay-credential.json");
 
 const isCredential = (v: unknown): v is RelayCredential =>
-  !!v && typeof v === "object" && ["url", "publisherId", "secret"].every((k) => typeof (v as Record<string, unknown>)[k] === "string" && (v as Record<string, string>)[k] !== "");
+  !!v &&
+  typeof v === "object" &&
+  ((v as Record<string, unknown>).url === null || (typeof (v as Record<string, unknown>).url === "string" && (v as Record<string, string>).url !== "")) &&
+  ["publisherId", "secret"].every((k) => typeof (v as Record<string, unknown>)[k] === "string" && (v as Record<string, string>)[k] !== "");
 
 // A credential belongs to the installation that asked for it: after a new installation key (a revoked one replaced),
 // the relay refuses the old one. The file names the key it was issued for by a hash, never the key itself.
@@ -263,8 +267,8 @@ async function askForRelayCredential(): Promise<RelayCredential | null> {
   // Connected with another key (or disconnected) while asking: this credential is the previous seller's.
   if (installationKeyId() !== askedFor) return null;
   const body = result.body as { relayUrl?: unknown; publisherId?: unknown; secret?: unknown } | null;
-  const issued = { url: body?.relayUrl, publisherId: body?.publisherId, secret: body?.secret };
-  // A marketplace without relay credentials (404) or without a relay: the publisher runs without one.
+  const issued = { url: body?.relayUrl ?? null, publisherId: body?.publisherId, secret: body?.secret };
+  // A marketplace without relay credentials (404): nothing kept. Without a relay (url null): the publisher runs without one.
   if (result.status !== 201 || !isCredential(issued)) return null;
   fs.mkdirSync(path.dirname(publisherCredentialFile()), { recursive: true });
   fs.writeFileSync(publisherCredentialFile(), `${JSON.stringify({ forKey: installationKeyId(), credential: issued })}\n`, { mode: 0o600 });
@@ -292,7 +296,8 @@ export const IDLE_PUBLISHER_CONFIG: PublisherConfig = { relay: null, sources: []
 export async function getPublisherConfig(): Promise<PublisherConfig> {
   const sources = listDataSources().filter((source) => !isOutputTarget(source)).map((source) => source.id);
   const listings = await listOwnListings();
-  const relay = await relayCredentialForPublisher();
+  const credential = await relayCredentialForPublisher();
+  const relay = credential?.url ? { url: credential.url, publisherId: credential.publisherId, secret: credential.secret } : null;
   // A paused listing keeps serving buyers who already have access; an unpublished one is gone.
   const streams = Object.fromEntries(
     listings.filter((l) => l.type === "stream" && (l.state === "published" || l.state === "paused") && sources.includes(l.sourceId)).map((l) => [l.id, l.sourceId]),
@@ -413,10 +418,10 @@ export async function setPayoutWallet(actor: MarketplaceActor, chosen?: string):
   if (!isMinimaAddress(address)) return { refused: { status: 400, message: "Enter a Minima address (Mx… or 0x…).", errorCode: "invalid_address" } };
   const challenge = await marketplaceRequest("POST", "/api/publisher/payout-wallet/challenge", actor, {});
   const text = (challenge.body as { challenge?: unknown } | null)?.challenge;
-  if (challenge.status !== 201 || typeof text !== "string") return challenge;
+  if (challenge.status !== 201) return challenge;
   const unexpected = await refuseUnexpectedChallenge("wallet-binding", text);
   if (unexpected) return { refused: unexpected };
-  const signature = await signTextWithNodeKey(text, publicKey);
+  const signature = await signTextWithNodeKey(text as string, publicKey);
   if (!signature) return { refused: { status: 503, message: "This node could not sign the payout wallet with its managed Minima key. Nothing was changed.", errorCode: "node_cannot_sign" } };
   return marketplaceRequest("PUT", "/api/publisher/payout-wallet", actor, { address, publicKey, signature });
 }

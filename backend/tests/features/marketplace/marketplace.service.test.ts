@@ -361,6 +361,16 @@ describe("ADR 0046 publisher configuration", () => {
     assert.equal(calls().filter((c) => c.url.endsWith("/api/integration/relay-credential")).length, 2);
   });
 
+  it("serves no relay but knows the seller when the marketplace has no relay, and asks only once", async () => {
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) =>
+      url.endsWith("/api/integration/relay-credential") && init?.method === "POST" ? reply(201, { ...CREDENTIAL, relayUrl: null }) : reply(200, []),
+    );
+    assert.equal((await service.getPublisherConfig()).relay, null);
+    assert.equal((await service.getPublisherConfig()).relay, null);
+    assert.equal(service.knownSellerId(), "seller-1");
+    assert.equal(calls().filter((c) => c.url.endsWith("/api/integration/relay-credential")).length, 1);
+  });
+
   it("serves the rest without a relay when the marketplace has no relay credentials yet", async () => {
     marketplace(404);
     const config = await service.getPublisherConfig();
