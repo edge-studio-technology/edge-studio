@@ -55,6 +55,13 @@ describe("LoyaltyReferrals", () => {
     expect(screen.queryByLabelText("Invite code")).not.toBeInTheDocument();
   });
 
+  it("names only uptime as what the share counts today, never port forwarding or sales (FR-179, FR-80)", async () => {
+    renderSection();
+
+    expect(await screen.findByText(/You get 15% of the LP your friends earn from uptime\./)).toBeInTheDocument();
+    expect(screen.queryByText(/port forwarding|sales/)).not.toBeInTheDocument();
+  });
+
   it("shows the empty state without a forecast (TC-FR160-02)", async () => {
     api.getLoyaltyReferral.mockResolvedValue(referralPage({ items: [], total: 0, peopleCount: 0, totalEarnedLp: 0 }));
     renderSection();
@@ -113,7 +120,8 @@ describe("LoyaltyReferrals", () => {
       renderSection();
 
       expect(await screen.findByText(/You can add one code until 18 Dec 2026, 09:30 UTC\./)).toBeInTheDocument();
-      expect(screen.getByText(/Nothing is taken from your LP\. The person who invited you gets 15% on top/)).toBeInTheDocument();
+      expect(screen.getByText(/Nothing is taken from your LP\. The person who invited you gets 15% on top, for what you earn from uptime\./)).toBeInTheDocument();
+      expect(screen.queryByText(/port forwarding|sales/)).not.toBeInTheDocument(); // FR-179: not open yet
       expect(screen.getByText(/They will see your email with most letters hidden/)).toBeInTheDocument();
     });
 

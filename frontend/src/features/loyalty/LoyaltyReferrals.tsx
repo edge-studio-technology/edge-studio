@@ -108,7 +108,7 @@ function EnterCode({ view }: { view: LoyaltyReferralPage }) {
         onChange={(event) => setCode(event.target.value.replace(/[\s-]/g, "").toUpperCase().slice(0, CODE_LENGTH))}
       />
       <p className="type-meta text-text-tertiary m-0">
-        Nothing is taken from your LP. The person who invited you gets {view.sharePct}% on top, for what you earn from uptime, port forwarding and sales. You
+        Nothing is taken from your LP. The person who invited you gets {view.sharePct}% on top, for what you earn from uptime. You
         both also get {formatLp(view.bonusLp)} once, when you qualify.
       </p>
       <p className="type-meta text-text-tertiary m-0">
@@ -210,7 +210,7 @@ export function LoyaltyReferrals() {
     <Card className="gap-detail-next grid w-full">
       <div className="grid gap-detail-close">
         <h2 className="type-title text-text-primary m-0">Invite friends, earn {view.sharePct}%</h2>
-        <p className="type-meta text-text-tertiary m-0">You get {view.sharePct}% of the LP your friends earn from uptime, port forwarding and sales.</p>
+        <p className="type-meta text-text-tertiary m-0">You get {view.sharePct}% of the LP your friends earn from uptime.</p>
       </div>
       {view.enterCode.allowed ? (
         isAdmin ? (
@@ -228,7 +228,7 @@ export function LoyaltyReferrals() {
         the code in Edge Studio within {view.codeWindowHours} hours of creating their account. A person can be referred only once, by one person.
       </p>
       <ol className="type-meta text-text-tertiary m-0 grid gap-detail-close pl-5">
-        <li>You get {view.sharePct}% of the LP your friend earns from uptime, port forwarding and sales.</li>
+        <li>You get {view.sharePct}% of the LP your friend earns from uptime.</li>
         <li>It is added on top. Your friend keeps 100% of their LP. Nothing is taken from them.</li>
         <li>You both get {formatLp(view.bonusLp)} once, when your friend qualifies.</li>
         <li>One level only. You earn only from people who used your code. If your friend invites someone, you get nothing for that person.</li>
