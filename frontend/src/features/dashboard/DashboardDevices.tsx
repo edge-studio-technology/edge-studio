@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import type { Status } from "../../app/types";
 import { MinimaIcon } from "../../components/MinimaIcon";
 import { ErrorAlert } from "../../components/patterns/ErrorAlert";
-import { MetricCard } from "../../components/patterns/MetricCard";
+import { MetricBody, MetricCard } from "../../components/patterns/MetricCard";
+import { WalletLoyaltyCard } from "../loyalty/WalletLoyaltyCard";
 import { formatMinimaAmount } from "../../lib/format";
 import { getDeviceStatus } from "../status/statusApi";
 import { publishNodeState } from "../minima/nodeStateStore";
@@ -131,21 +132,25 @@ export function DashboardDevices() {
       ) : null}
       <div className="@container w-full">
         <div className="gap-detail-close grid w-full grid-cols-1 @2xl:grid-cols-2 @3xl:grid-cols-3">
-          <MetricCard
-            label="Wallet balance"
-            icon={<MinimaIcon size={20} />}
-            loading={walletLoading && !nodeRestarting}
-            value={
-              walletUnavailable ? (
-                "Unavailable"
-              ) : (
-                <span className="block min-w-0 truncate" title={walletBalance ?? undefined}>
-                  {formatMinimaAmount(walletBalance!)}
-                </span>
-              )
+          <WalletLoyaltyCard
+            wallet={
+              <MetricBody
+                label="Wallet balance"
+                icon={<MinimaIcon size={20} />}
+                loading={walletLoading && !nodeRestarting}
+                value={
+                  walletUnavailable ? (
+                    "Unavailable"
+                  ) : (
+                    <span className="block min-w-0 truncate" title={walletBalance ?? undefined}>
+                      {formatMinimaAmount(walletBalance!)}
+                    </span>
+                  )
+                }
+                description="Primary wallet"
+                status={walletUnavailable ? unavailableStatus : "neutral"}
+              />
             }
-            description="Primary wallet"
-            status={walletUnavailable ? unavailableStatus : "neutral"}
           />
           <MetricCard
             label="Node status"

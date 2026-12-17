@@ -3,6 +3,8 @@ import { badRequest, sendApiError } from "../../shared/api-error.js";
 import { appError, systemError } from "../../shared/structured-error.js";
 import { requireRole } from "../auth/auth.middleware.js";
 import { bindLoyaltyWallet } from "./loyaltyWallet.service.js";
+import { readLoyaltyDisplay, type LoyaltyDisplayQuery, type LoyaltyDisplayResource } from "./loyaltyDisplay.service.js";
+import { getLoyaltyToday } from "./loyaltyUptime.service.js";
 
 export const loyaltyRouter = Router();
 
@@ -15,4 +17,39 @@ loyaltyRouter.post("/wallet", requireRole("admin"), async (req, res) => {
   const { status, errorCode, message } = result.refused;
   const error = status === 400 || status === 409 ? appError({ type: errorCode, message }) : systemError({ type: "dependency_unavailable", message });
   return sendApiError(res, status, error, { errorCode });
+});
+
+const RANGES = ["7d", "30d", "90d", "12m"] as const;
+const PAGE_SIZES = [20, 50, 100];
+
+async function sendLoyaltyDisplay(res: import("express").Response, resource: LoyaltyDisplayResource, query: LoyaltyDisplayQuery) {
+  const result = await readLoyaltyDisplay(resource, query);
+  if ("data" in result) return res.json(result.data);
+  const { status, errorCode, message } = result.refused;
+  const error = status === 503 ? systemError({ type: "dependency_unavailable", message }) : appError({ type: errorCode, message });
+  return sendApiError(res, status, error, { errorCode });
+}
+
+// The owner's own Loyalty Points, read from Integritas with this device's token (LP-06). Any signed-in user may read them.
+loyaltyRouter.get("/summary", (_req, res) => sendLoyaltyDisplay(res, "summary", {}));
+
+loyaltyRouter.get("/earnings", (req, res) => {
+  const range = (req.query.range ?? "30d") as LoyaltyDisplayQuery["range"];
+  if (!RANGES.includes(range as (typeof RANGES)[number])) return badRequest(res, "range must be 7d, 30d, 90d or 12m", { field: "range" });
+  return sendLoyaltyDisplay(res, "earnings", { range });
+});
+
+loyaltyRouter.get("/history", (req, res) => {
+  const page = Number(req.query.page ?? 1);
+  const pageSize = Number(req.query.pageSize ?? 20);
+  if (!Number.isInteger(page) || page < 1) return badRequest(res, "page must be a whole number from 1", { field: "page" });
+  if (!PAGE_SIZES.includes(pageSize)) return badRequest(res, "pageSize must be 20, 50 or 100", { field: "pageSize" });
+  return sendLoyaltyDisplay(res, "history", { page, pageSize });
+});
+
+// Today's uptime so far from this device's own sampler; Integritas only sees a day after it ends (FR-39).
+loyaltyRouter.get("/today", (_req, res) => {
+  const today = getLoyaltyToday();
+  if (today) return res.json(today);
+  return sendApiError(res, 404, appError({ type: "today_unknown", message: "Today's uptime is known once this device has checked in with Integritas." }), { errorCode: "today_unknown" });
 });

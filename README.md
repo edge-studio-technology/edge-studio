@@ -1032,6 +1032,17 @@ POST  /api/loyalty/wallet     { "address"?: "Mx…" | "0x…" }
 
 Loyalty uptime (no route): while the device is connected to Integritas Connect, the backend checks in with `POST /api/loyalty/checkin` at start and every 15 minutes (±60 s), records one row per minute it is running in SQLite (timed from the server's clock, so nothing is recorded before the first check-in), and after each UTC day sends one daily report to `POST /api/loyalty/report`: device ID, day, a 288-slot uptime bitmap (a 5-minute slot counts with 4 recorded minutes), host boot IDs, app version, loyalty config version, the day's check-in nonce and the hash of the previous report. Unsent reports are retried for 7 days.
 
+Loyalty Points display (session required):
+
+```txt
+GET  /api/loyalty/summary
+GET  /api/loyalty/earnings?range=7d|30d|90d|12m
+GET  /api/loyalty/history?page=1&pageSize=20|50|100
+GET  /api/loyalty/today
+```
+
+`summary`, `earnings` and `history` read the connected Integritas account's Loyalty Points from Integritas Connect with this device's access token and answer Integritas's JSON unchanged: balances (available, pending, held), next expiry, this device's earning status and days of service, LP earned per day, week or month by source, and the paged entry list. `earnings` defaults to `30d`; a bad `range`, `page` or `pageSize` answers `400`. They answer `409 integritas_not_connected` when the device is not connected (after one token refresh on `401`), `404 loyalty_not_enabled` when Integritas has not switched Loyalty Points on, and `503 integritas_unavailable` otherwise. `today` answers from this device's own uptime records, `{ day, upSlots, slotsSoFar, uptimePct, dayEndsAt }` for the current UTC day, or `404 today_unknown` until a check-in has synced the clock. The dashboard wallet card shows available LP and refreshes every 60 seconds; the Minima page's Rewards view (`/node?view=rewards`) shows balances, today's uptime, LP earned by source, the rules and the history.
+
 Data Marketplace delivery service (no session; `Authorization: Bearer <MARKETPLACE_DELIVERY_SECRET>`):
 
 ```http

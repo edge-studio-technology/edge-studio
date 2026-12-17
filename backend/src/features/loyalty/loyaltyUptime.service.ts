@@ -90,13 +90,18 @@ async function recordTick() {
   if (bootId) repo.recordBootId(day, bootId);
 }
 
-function buildReport(day: string, configVersion: number): DailyReport {
+/** FR-9: a 5-minute slot is up when at least 4 of its minutes were recorded. */
+function upSlotsOf(day: string): boolean[] {
   const minutesPerSlot = new Array<number>(SLOTS_PER_DAY).fill(0);
   for (const minute of repo.listUptimeMinutes(day)) minutesPerSlot[Math.floor(minute / MINUTES_PER_SLOT)] += 1;
+  return minutesPerSlot.map((minutes) => minutes >= UP_MINUTES_PER_SLOT);
+}
+
+function buildReport(day: string, configVersion: number): DailyReport {
   const slots = Buffer.alloc(SLOTS_PER_DAY / 8);
   let up = 0;
-  minutesPerSlot.forEach((minutes, slot) => {
-    if (minutes < UP_MINUTES_PER_SLOT) return;
+  upSlotsOf(day).forEach((isUp, slot) => {
+    if (!isUp) return;
     slots[slot >> 3] |= 0x80 >> (slot & 7);
     up += 1;
   });
@@ -183,6 +188,21 @@ async function checkInAndReport() {
   }
   await sendQueuedReports(access.accessToken, serverMs);
   repo.trimUptimeRows(isoDay(serverMs - KEEP_DAYS * DAY_MS));
+}
+
+/** FR-39: today's up slots so far on the server-time day; null until a check-in has synced the clock. */
+export function getLoyaltyToday(): { day: string; upSlots: number; slotsSoFar: number; uptimePct: number; dayEndsAt: string } | null {
+  const now = serverNow();
+  if (now === null) return null;
+  const day = isoDay(now);
+  const upSlots = upSlotsOf(day).filter(Boolean).length;
+  return {
+    day,
+    upSlots,
+    slotsSoFar: Math.floor((now % DAY_MS) / (MINUTES_PER_SLOT * MINUTE_MS)) + 1,
+    uptimePct: Math.floor((upSlots / SLOTS_PER_DAY) * 100),
+    dayEndsAt: new Date(Date.parse(`${day}T00:00:00Z`) + DAY_MS).toISOString(),
+  };
 }
 
 /** One authenticated check-in, then report building and sending. Never rejects; concurrent callers share one run. */
