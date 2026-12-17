@@ -1,8 +1,12 @@
+import http.client
 import importlib.util
 import io
+import json
 import tarfile
 import tempfile
+import threading
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
@@ -596,6 +600,83 @@ class HostAgentWriteTests(unittest.TestCase):
         self.assertFalse(result["updated"])
         self.assertEqual(result["changed"], [])
         restart.assert_any_call("edge-studio-camera-helper.service")
+
+
+class HostAgentHardwareIdentityTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.net = Path(self.tmp.name)
+        self.agent = load_agent()
+        self.agent.NET_CLASS_DIR = self.net
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def write_address(self, interface, address):
+        (self.net / interface).mkdir()
+        (self.net / interface / "address").write_text(address + "\n", encoding="ascii")
+
+    def test_normalise_mac_lowercases_and_accepts_dashes(self):
+        self.assertEqual(self.agent.normalise_mac(" DC:A6:32-01:02:0A\n"), "dc:a6:32:01:02:0a")
+
+    def test_normalise_mac_rejects_malformed_locally_administered_and_zero_addresses(self):
+        for value in ["", "none", "dc:a6:32:01:02", "dc:a6:32:01:02:0g", "dca632:01:02:0a", "02:42:ac:11:00:02", "ff:ff:ff:ff:ff:ff", "00:00:00:00:00:00", None]:
+            self.assertIsNone(self.agent.normalise_mac(value), value)
+
+    def test_hardware_identity_prefers_eth0(self):
+        self.write_address("eth0", "DC:A6:32:01:02:03")
+        self.write_address("wlan0", "dc:a6:32:01:02:04")
+        self.assertEqual(self.agent.hardware_identity(), {"hardwareId": "dc:a6:32:01:02:03"})
+
+    def test_hardware_identity_falls_back_to_wlan0_when_eth0_is_missing_or_randomised(self):
+        self.write_address("eth0", "06:11:22:33:44:55")
+        self.write_address("wlan0", "dc:a6:32:01:02:04")
+        self.assertEqual(self.agent.hardware_identity(), {"hardwareId": "dc:a6:32:01:02:04"})
+
+    def test_hardware_identity_ignores_other_interfaces_and_returns_none(self):
+        self.write_address("docker0", "dc:a6:32:01:02:05")
+        self.write_address("wlan0", "00:00:00:00:00:00")
+        self.assertEqual(self.agent.hardware_identity(), {"hardwareId": "none"})
+
+
+class HostAgentHttpTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        net = Path(self.tmp.name)
+        (net / "eth0").mkdir()
+        (net / "eth0" / "address").write_text("dc:a6:32:01:02:03\n", encoding="ascii")
+        self.agent = load_agent()
+        self.agent.NET_CLASS_DIR = net
+        self.agent.TOKEN = "agent-token"
+        self.server = self.agent.ThreadingHTTPServer(("127.0.0.1", 0), self.agent.Handler)
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+
+    def tearDown(self):
+        self.server.shutdown()
+        self.server.server_close()
+        self.tmp.cleanup()
+
+    def get(self, path, token=None):
+        connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=5)
+        headers = {"Authorization": f"Bearer {token}"} if token else {}
+        with redirect_stdout(io.StringIO()):
+            connection.request("GET", path, headers=headers)
+            response = connection.getresponse()
+            body = json.loads(response.read())
+        connection.close()
+        return response.status, body
+
+    def test_identity_path_returns_the_normalised_address_with_the_token(self):
+        self.assertEqual(self.get("/identity/hardware", "agent-token"), (200, {"hardwareId": "dc:a6:32:01:02:03"}))
+
+    def test_identity_path_requires_the_token(self):
+        self.assertEqual(self.get("/identity/hardware"), (401, {"error": "Unauthorized"}))
+        self.assertEqual(self.get("/identity/hardware", "wrong-token"), (401, {"error": "Unauthorized"}))
+
+    def test_identity_path_takes_no_arguments_or_subpaths(self):
+        self.assertEqual(self.get("/identity/hardware/wlan0", "agent-token")[0], 404)
+        self.assertEqual(self.get("/identity", "agent-token")[0], 404)
 
 
 if __name__ == "__main__":

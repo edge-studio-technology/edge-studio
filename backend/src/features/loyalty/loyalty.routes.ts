@@ -4,6 +4,7 @@ import { appError, systemError } from "../../shared/structured-error.js";
 import { requireRole } from "../auth/auth.middleware.js";
 import { bindLoyaltyWallet } from "./loyaltyWallet.service.js";
 import { readLoyaltyDisplay, type LoyaltyDisplayQuery, type LoyaltyDisplayResource } from "./loyaltyDisplay.service.js";
+import { getHardwareIdConsent, setHardwareIdConsent } from "./loyaltyHardwareId.service.js";
 import { getLoyaltyToday } from "./loyaltyUptime.service.js";
 
 export const loyaltyRouter = Router();
@@ -52,4 +53,14 @@ loyaltyRouter.get("/today", (_req, res) => {
   const today = getLoyaltyToday();
   if (today) return res.json(today);
   return sendApiError(res, 404, appError({ type: "today_unknown", message: "Today's uptime is known once this device has checked in with Integritas." }), { errorCode: "today_unknown" });
+});
+
+// FR-148 opt-in: whether check-ins carry the host's MAC address. Reports the flag only; the address is never returned.
+loyaltyRouter.get("/hardware-id", (_req, res) => res.json(getHardwareIdConsent()));
+
+loyaltyRouter.post("/hardware-id", requireRole("admin"), (req, res) => {
+  const enabled: unknown = req.body?.enabled;
+  if (typeof enabled !== "boolean") return badRequest(res, "enabled must be true or false", { field: "enabled" });
+  setHardwareIdConsent(enabled, req.user?.id ?? null);
+  return res.json(getHardwareIdConsent());
 });

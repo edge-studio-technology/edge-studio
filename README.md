@@ -1030,7 +1030,7 @@ POST  /api/loyalty/wallet     { "address"?: "Mx…" | "0x…" }
 
 `POST /api/loyalty/wallet` binds the Minima wallet Integritas pays loyalty rewards to. Without `address` it uses a new address of this node; with one, the address must be a single-key address of this node's wallet. It asks Integritas Connect for a 10-minute, single-use challenge, signs it with that address's own key (`sign`), and posts the proof with this device's access token, answering `{ status, address }`. `status` is `bound` for the first wallet, `unchanged`, or `pending_confirmation`: a different wallet only applies once the account holder confirms it on the Integritas website (with 2FA when enabled), and then payouts pause for 24 hours. It answers `400 invalid_address` or `400 wallet_not_on_this_node` before contacting Integritas, `409 integritas_not_connected` or `integritas_device_revoked`, `502 loyalty_wallet_rejected` when Integritas refuses the proof, `503 node_cannot_sign` when this node cannot give an address or signature, and `503 loyalty_wallet_verifier_unavailable` or `integritas_unavailable` when Integritas cannot check it.
 
-Loyalty uptime (no route): while the device is connected to Integritas Connect, the backend checks in with `POST /api/loyalty/checkin` at start and every 15 minutes (±60 s), records one row per minute it is running in SQLite (timed from the server's clock, so nothing is recorded before the first check-in), and after each UTC day sends one daily report to `POST /api/loyalty/report`: device ID, day, a 288-slot uptime bitmap (a 5-minute slot counts with 4 recorded minutes), host boot IDs, app version, loyalty config version, the day's check-in nonce and the hash of the previous report. Unsent reports are retried for 7 days.
+Loyalty uptime (no route): while the device is connected to Integritas Connect, the backend checks in with `POST /api/loyalty/checkin` at start and every 15 minutes (±60 s), records one row per minute it is running in SQLite (timed from the server's clock, so nothing is recorded before the first check-in), and after each UTC day sends one daily report to `POST /api/loyalty/report`: device ID, day, a 288-slot uptime bitmap (a 5-minute slot counts with 4 recorded minutes), host boot IDs, app version, loyalty config version, the day's check-in nonce and the hash of the previous report. Unsent reports are retried for 7 days. Check-ins carry no hardware identifier unless an admin opts in (below).
 
 Loyalty Points display (session required):
 
@@ -1042,6 +1042,15 @@ GET  /api/loyalty/today
 ```
 
 `summary`, `earnings` and `history` read the connected Integritas account's Loyalty Points from Integritas Connect with this device's access token and answer Integritas's JSON unchanged: balances (available, pending, held), next expiry, this device's earning status and days of service, LP earned per day, week or month by source, and the paged entry list. `earnings` defaults to `30d`; a bad `range`, `page` or `pageSize` answers `400`. They answer `409 integritas_not_connected` when the device is not connected (after one token refresh on `401`), `404 loyalty_not_enabled` when Integritas has not switched Loyalty Points on, and `503 integritas_unavailable` otherwise. `today` answers from this device's own uptime records, `{ day, upSlots, slotsSoFar, uptimePct, dayEndsAt }` for the current UTC day, or `404 today_unknown` until a check-in has synced the clock. The dashboard wallet card shows available LP and refreshes every 60 seconds; the Minima page's Rewards view (`/node?view=rewards`) shows balances, today's uptime, LP earned by source, the rules and the history.
+
+Loyalty hardware identifier (session required; changing it is admin only):
+
+```http
+GET   /api/loyalty/hardware-id                           → { enabled, supported }
+POST  /api/loyalty/hardware-id   { "enabled": true|false } → { enabled, supported }
+```
+
+Off by default. When an admin turns it on in the Rewards view, the backend asks the host agent (`GET /identity/hardware`) for the host's built-in `eth0` MAC address, falling back to `wlan0` (locally administered and all-zero addresses are skipped), keeps it in memory, and sends it as `hardwareId` with each loyalty check-in. Integritas stores only a keyed hash of it for 12 months. Edge Studio stores only the consent flag; the address is never stored, logged or returned. `supported` is `false` on the desktop edition and without a host agent, and then nothing is sent; an older host agent sends nothing until its signed host-runtime update arrives. Changes are recorded in `audit_events`. See [ADR 0051](docs/adr/0051-opt-in-hardware-identifier-on-loyalty-check-ins.md).
 
 Data Marketplace delivery service (no session; `Authorization: Bearer <MARKETPLACE_DELIVERY_SECRET>`):
 

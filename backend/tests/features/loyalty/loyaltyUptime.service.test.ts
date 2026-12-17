@@ -10,6 +10,9 @@ vi.mock("../../../src/features/integritas-auth/integritas-auth-token-manager.ser
   getValidAccessToken: tokens.getValidAccessToken,
 }));
 
+const hardware = vi.hoisted(() => ({ readLoyaltyHardwareId: vi.fn() }));
+vi.mock("../../../src/features/loyalty/loyaltyHardwareId.service.js", () => hardware);
+
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
 const REPORT_FIELDS = ["v", "deviceId", "day", "slots", "up", "bootIds", "appVersion", "configVersion", "nonce", "prev"];
@@ -60,6 +63,8 @@ beforeEach(() => {
   env.integritasConnectBaseUrl = "https://ums.example";
   tokens.getValidAccessToken.mockReset();
   tokens.getValidAccessToken.mockResolvedValue({ ok: true, accessToken: "access-1" });
+  hardware.readLoyaltyHardwareId.mockReset();
+  hardware.readLoyaltyHardwareId.mockResolvedValue(undefined);
   checkins = [];
   reports = [];
   rawReportBodies = [];
@@ -479,6 +484,39 @@ describe("daily reports", () => {
     await uptime.runLoyaltyCheckin();
 
     assert.deepEqual((reportStates() as Array<{ state: string }>).map((row) => row.state), ["queued"]);
+  });
+});
+
+describe("hardware identifier (FR-148)", () => {
+  it("Should_SendTheHardwareIdWithEachCheckin_When_OneIsAvailable", async () => {
+    startAt("2026-12-16T10:00:00Z");
+    hardware.readLoyaltyHardwareId.mockResolvedValue("dc:a6:32:01:02:03");
+
+    await uptime.runLoyaltyCheckin();
+    await uptime.runLoyaltyCheckin();
+
+    assert.deepEqual(checkins[0].body, { hardwareId: "dc:a6:32:01:02:03" });
+    assert.deepEqual(checkins[1].body, { challenge: "challenge-1", hardwareId: "dc:a6:32:01:02:03" });
+  });
+
+  it("Should_SendNoHardwareIdField_When_ThereIsNoConsentOrNoHostAgent", async () => {
+    startAt("2026-12-16T10:00:00Z");
+
+    await uptime.runLoyaltyCheckin();
+
+    assert.equal(hardware.readLoyaltyHardwareId.mock.calls.length, 1);
+    assert.equal("hardwareId" in checkins[0].body, false);
+  });
+
+  it("Should_KeepTheHardwareIdOutOfReports", async () => {
+    startAt("2026-12-16T10:00:00Z");
+    hardware.readLoyaltyHardwareId.mockResolvedValue("dc:a6:32:01:02:03");
+    seedMinutes("2026-12-15", [0, 1, 2, 3]);
+
+    await uptime.runLoyaltyCheckin();
+
+    assert.equal(rawReportBodies.length, 1);
+    assert.ok(!rawReportBodies[0].includes("dc:a6"));
   });
 });
 

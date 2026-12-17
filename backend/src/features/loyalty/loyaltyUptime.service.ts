@@ -9,6 +9,7 @@ import {
 } from "../integritas-auth/integritas-auth-client.service.js";
 import { getOrCreateDevice } from "../integritas-auth/integritas-auth-device-identity.service.js";
 import { getValidAccessToken } from "../integritas-auth/integritas-auth-token-manager.service.js";
+import { readLoyaltyHardwareId } from "./loyaltyHardwareId.service.js";
 import * as repo from "./loyaltyUptime.repository.js";
 
 const MINUTE_MS = 60_000;
@@ -161,9 +162,10 @@ async function checkInAndReport() {
     anchor = null; // disconnected or revoked: stop recording until a check-in succeeds again
     return;
   }
+  const hardwareId = await readLoyaltyHardwareId(); // FR-148, opt-in
   let result;
   try {
-    result = await loyaltyCheckin(access.accessToken, lastChallenge);
+    result = await loyaltyCheckin(access.accessToken, lastChallenge, hardwareId);
   } catch (error) {
     if (!(error instanceof IntegritasConnectError && error.status === 401)) throw error;
     // FR-11: a rejected token gets one refresh and one retry; a revoked device ends here (the refresh marks it).
@@ -172,7 +174,7 @@ async function checkInAndReport() {
       anchor = null;
       return;
     }
-    result = await loyaltyCheckin(access.accessToken, lastChallenge);
+    result = await loyaltyCheckin(access.accessToken, lastChallenge, hardwareId);
   }
 
   const serverMs = Date.parse(result.serverTime);

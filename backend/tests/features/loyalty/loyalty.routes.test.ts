@@ -11,6 +11,8 @@ const display = vi.hoisted(() => ({ readLoyaltyDisplay: vi.fn() }));
 vi.mock("../../../src/features/loyalty/loyaltyDisplay.service.js", () => display);
 const uptime = vi.hoisted(() => ({ getLoyaltyToday: vi.fn() }));
 vi.mock("../../../src/features/loyalty/loyaltyUptime.service.js", () => uptime);
+const hardware = vi.hoisted(() => ({ getHardwareIdConsent: vi.fn(), setHardwareIdConsent: vi.fn() }));
+vi.mock("../../../src/features/loyalty/loyaltyHardwareId.service.js", () => hardware);
 
 let server: http.Server;
 let teardown: () => void;
@@ -150,5 +152,41 @@ describe("GET /api/loyalty display routes", () => {
 
     assert.equal(res.status, 404);
     assert.equal(res.body.errorCode, "today_unknown");
+  });
+});
+
+describe("/api/loyalty/hardware-id (FR-148 consent)", () => {
+  beforeEach(() => {
+    hardware.getHardwareIdConsent.mockReset();
+    hardware.getHardwareIdConsent.mockReturnValue({ enabled: false, supported: true });
+    hardware.setHardwareIdConsent.mockReset();
+  });
+
+  it("lets any signed-in user read the consent state, never the address", async () => {
+    const res = await request(server).get("/api/loyalty/hardware-id").set("x-test-role", "viewer");
+
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body, { enabled: false, supported: true });
+  });
+
+  it("needs an admin to change it", async () => {
+    assert.equal((await request(server).post("/api/loyalty/hardware-id").set("x-test-role", "viewer").send({ enabled: true })).status, 403);
+    assert.equal(hardware.setHardwareIdConsent.mock.calls.length, 0);
+  });
+
+  it("stores the admin's choice with who made it", async () => {
+    hardware.getHardwareIdConsent.mockReturnValue({ enabled: true, supported: true });
+
+    const res = await request(server).post("/api/loyalty/hardware-id").send({ enabled: true });
+
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body, { enabled: true, supported: true });
+    assert.deepEqual(hardware.setHardwareIdConsent.mock.calls[0], [true, "admin-1"]);
+  });
+
+  it("answers 400 unless enabled is true or false", async () => {
+    assert.equal((await request(server).post("/api/loyalty/hardware-id").send({ enabled: "yes" })).status, 400);
+    assert.equal((await request(server).post("/api/loyalty/hardware-id").send({})).status, 400);
+    assert.equal(hardware.setHardwareIdConsent.mock.calls.length, 0);
   });
 });

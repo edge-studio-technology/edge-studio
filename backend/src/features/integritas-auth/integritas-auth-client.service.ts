@@ -291,11 +291,12 @@ export async function linkLoyaltyWallet(
 export async function loyaltyCheckin(
   accessToken: string,
   challenge?: string,
+  hardwareId?: string,
 ): Promise<{ serverTime: string; day: string; challenge: string; nonce: string }> {
   return connectRequest<{ serverTime: string; day: string; challenge: string; nonce: string }>({
     method: "POST",
     path: "/api/loyalty/checkin",
-    body: challenge === undefined ? {} : { challenge },
+    body: { ...(challenge === undefined ? {} : { challenge }), ...(hardwareId === undefined ? {} : { hardwareId }) },
     accessToken,
   });
 }

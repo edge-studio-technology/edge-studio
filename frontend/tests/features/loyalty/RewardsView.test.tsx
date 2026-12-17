@@ -14,6 +14,7 @@ const api = vi.hoisted(() => ({
   linkLoyaltySeller: vi.fn(),
 }));
 vi.mock("../../../src/features/loyalty/loyaltyApi", () => api);
+vi.mock("../../../src/features/loyalty/LoyaltyHardwareIdCard", () => ({ LoyaltyHardwareIdCard: () => null }));
 
 const failure = (status: number, errorCode?: string) => Object.assign(new Error("refused"), { status, errorCode });
 
