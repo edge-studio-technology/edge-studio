@@ -42,6 +42,7 @@ import {
   startMarketplaceSourceSync,
   stopMarketplaceSourceSync,
 } from "./features/marketplace/marketplace.service.js";
+import { startLoyaltyUptime, stopLoyaltyUptime } from "./features/loyalty/loyaltyUptime.service.js";
 
 runMigrations();
 await ensureDeviceId();
@@ -55,6 +56,7 @@ startGpioIngestion();
 startSessionCleanupScheduler();
 startRetentionScheduler();
 startMarketplaceSourceSync();
+startLoyaltyUptime();
 
 const app = createApp();
 
@@ -78,6 +80,7 @@ function shutdown() {
   stopGpioOutputHolders();
   stopSessionCleanupScheduler();
   stopRetentionScheduler();
+  stopLoyaltyUptime();
   stopMarketplaceSourceSync();
   db.close();
   process.exit(0);

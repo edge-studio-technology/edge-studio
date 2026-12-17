@@ -120,6 +120,17 @@ describe("getValidAccessToken", () => {
     assert.equal(stored.integritas_user_id, "u1");
   });
 
+  it("refreshes a token that is not near expiry when forceRefresh is set", async () => {
+    seedAuth();
+    refreshTokenMock.mockResolvedValue({ accessToken: "forced-access", refreshToken: "forced-refresh", expiresIn: 3600, tokenType: "Bearer" });
+
+    const result = await tokenManager.getValidAccessToken({ forceRefresh: true });
+
+    assert.deepEqual(result, { ok: true, accessToken: "forced-access" });
+    assert.equal(refreshTokenMock.mock.calls.length, 1);
+    assert.equal(crypto_.decryptIntegritasToken(repo.getIntegritasAuth()!.refresh_token_enc), "forced-refresh");
+  });
+
   it("refreshes when the stored expiry is unparseable", async () => {
     seedAuth({ tokenExpiresAt: "not-a-date" });
     refreshTokenMock.mockResolvedValue({ accessToken: "new-access", refreshToken: "new-refresh", expiresIn: 3600, tokenType: "Bearer" });

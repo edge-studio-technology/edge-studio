@@ -143,15 +143,18 @@ async function refreshStoredTokens(auth: IntegritasAuthRow): Promise<GetValidAcc
   }
 }
 
-/** Usable Integritas Cloud Connect access token; refreshes within 5 min of expiry. Handles revoke + decrypt failure. */
-export async function getValidAccessToken(): Promise<GetValidAccessTokenResult> {
+/**
+ * Usable Integritas Cloud Connect access token; refreshes within 5 min of expiry, or at once with `forceRefresh`
+ * (after Connect answered 401 to the current token). Handles revoke + decrypt failure.
+ */
+export async function getValidAccessToken(options: { forceRefresh?: boolean } = {}): Promise<GetValidAccessTokenResult> {
   const auth = getIntegritasAuth();
   if (!auth?.access_token_enc || !auth.refresh_token_enc) {
     return { ok: false, status: "unauthenticated" };
   }
 
   const expiresAtMs = Date.parse(auth.token_expires_at);
-  const needsRefresh = !Number.isFinite(expiresAtMs) || expiresAtMs - Date.now() <= REFRESH_SKEW_MS;
+  const needsRefresh = options.forceRefresh || !Number.isFinite(expiresAtMs) || expiresAtMs - Date.now() <= REFRESH_SKEW_MS;
 
   if (!needsRefresh) {
     try {
