@@ -856,7 +856,7 @@ describe("automation.service — stamp_integritas", () => {
 
   it.each([
     ["rate_limited", /retry on the next run/],
-    ["unauthorized", /API key rejected/],
+    ["unauthorized", /API key rejected\. Reconnect on the Integritas page/],
     ["payment_required", /plan limit reached/],
     ["stamp_failed", /HTTP 500/]
   ])("formats a %s stamp failure", async (errorCode, expected) => {
