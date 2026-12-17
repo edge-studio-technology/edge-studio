@@ -1,0 +1,44 @@
+// Shapes of the Loyalty Points routes (LP-06). LP values are whole numbers; times are ISO UTC.
+export type LpSource = "uptime" | "port_forward" | "listing" | "sale" | "referral" | "welcome" | "seller_milestone";
+export type LedgerState = "pending" | "vested" | "redeemed" | "expired" | "reversed";
+export type EarningsRange = "7d" | "30d" | "90d" | "12m";
+
+export type LoyaltySummary = {
+  hasAccount: boolean;
+  balance: { available: number; pending: number; held: number };
+  frozen: boolean;
+  nextExpiry: { lp: number; at: string } | null;
+  expiringSoon: { lp: number; at: string } | null;
+  device: { earning: boolean; share: number; tenureDays: number; tenureMultiplier: number; earningDeviceName: string | null } | null;
+  rules: {
+    baseLp: number;
+    multiplierTable: Array<{ slots: number; multiplier: number }>;
+    tenure: { maxBonus: number; capDays: number; graceMissedDays: number; decayPerMissedDay: number };
+    welcome: { immediateLp: number; pendingLp: number; validDaysRequired: number; windowDays: number };
+    expiryMonths: number;
+    inactivityExpiryDays: number;
+  };
+};
+
+export type LoyaltyEarnings = {
+  range: EarningsRange;
+  unit: "day" | "week" | "month";
+  buckets: Array<{ start: string; bySource: Partial<Record<LpSource, number>> }>;
+  totals: Partial<Record<LpSource, number>>;
+};
+
+export type LoyaltyHistoryItem = {
+  id: string;
+  at: string;
+  kind: "earned" | "redeemed" | "adjusted" | "reversed" | "expired";
+  source: LpSource | null;
+  lp: number;
+  state: LedgerState;
+  multipliers: Record<string, unknown>;
+};
+
+export type LoyaltyHistoryPage = { items: LoyaltyHistoryItem[]; page: number; pageSize: number; total: number; totalPages: number };
+
+export type LoyaltyToday = { day: string; upSlots: number; slotsSoFar: number; uptimePct: number; dayEndsAt: string };
+
+export type LoadFailureKind = "not_enabled" | "connect_required" | "unavailable";

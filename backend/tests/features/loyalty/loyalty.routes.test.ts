@@ -7,6 +7,10 @@ import { setupTestDatabase } from "../../helpers/testDatabase.js";
 
 const wallet = vi.hoisted(() => ({ bindLoyaltyWallet: vi.fn() }));
 vi.mock("../../../src/features/loyalty/loyaltyWallet.service.js", () => wallet);
+const display = vi.hoisted(() => ({ readLoyaltyDisplay: vi.fn() }));
+vi.mock("../../../src/features/loyalty/loyaltyDisplay.service.js", () => display);
+const uptime = vi.hoisted(() => ({ getLoyaltyToday: vi.fn() }));
+vi.mock("../../../src/features/loyalty/loyaltyUptime.service.js", () => uptime);
 
 let server: http.Server;
 let teardown: () => void;
@@ -79,5 +83,72 @@ describe("POST /api/loyalty/wallet", () => {
 
     assert.equal(res.status, 503);
     assert.equal(res.body.errorCode, "integritas_unavailable");
+  });
+});
+
+describe("GET /api/loyalty display routes", () => {
+  beforeEach(() => {
+    display.readLoyaltyDisplay.mockReset();
+    display.readLoyaltyDisplay.mockResolvedValue({ data: { balance: { available: 120, pending: 400, held: 0 } } });
+    uptime.getLoyaltyToday.mockReset();
+  });
+
+  it("lets any signed-in user read the summary", async () => {
+    const res = await request(server).get("/api/loyalty/summary").set("x-test-role", "viewer");
+
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body, { balance: { available: 120, pending: 400, held: 0 } });
+    assert.deepEqual(display.readLoyaltyDisplay.mock.calls[0], ["summary", {}]);
+  });
+
+  it("passes an allowed earnings range, defaulting to 30 days", async () => {
+    await request(server).get("/api/loyalty/earnings?range=12m");
+    await request(server).get("/api/loyalty/earnings");
+
+    assert.deepEqual(display.readLoyaltyDisplay.mock.calls, [["earnings", { range: "12m" }], ["earnings", { range: "30d" }]]);
+  });
+
+  it("answers 400 for a range that is not allowed", async () => {
+    assert.equal((await request(server).get("/api/loyalty/earnings?range=5y")).status, 400);
+    assert.equal(display.readLoyaltyDisplay.mock.calls.length, 0);
+  });
+
+  it("passes history paging, defaulting to page 1 of 20", async () => {
+    await request(server).get("/api/loyalty/history?page=3&pageSize=50");
+    await request(server).get("/api/loyalty/history");
+
+    assert.deepEqual(display.readLoyaltyDisplay.mock.calls, [["history", { page: 3, pageSize: 50 }], ["history", { page: 1, pageSize: 20 }]]);
+  });
+
+  it("answers 400 for paging that is not allowed", async () => {
+    assert.equal((await request(server).get("/api/loyalty/history?page=0")).status, 400);
+    assert.equal((await request(server).get("/api/loyalty/history?pageSize=37")).status, 400);
+  });
+
+  it("passes a refusal through with its status and errorCode", async () => {
+    display.readLoyaltyDisplay.mockResolvedValue({ refused: { status: 404, errorCode: "loyalty_not_enabled", message: "Loyalty Points are not switched on yet." } });
+
+    const res = await request(server).get("/api/loyalty/summary");
+
+    assert.equal(res.status, 404);
+    assert.equal(res.body.errorCode, "loyalty_not_enabled");
+  });
+
+  it("returns today's uptime so far", async () => {
+    uptime.getLoyaltyToday.mockReturnValue({ day: "2026-12-17", upSlots: 200, slotsSoFar: 240, uptimePct: 69, dayEndsAt: "2026-12-18T00:00:00.000Z" });
+
+    const res = await request(server).get("/api/loyalty/today").set("x-test-role", "viewer");
+
+    assert.equal(res.status, 200);
+    assert.equal(res.body.uptimePct, 69);
+  });
+
+  it("answers 404 with today_unknown until the clock is synced", async () => {
+    uptime.getLoyaltyToday.mockReturnValue(null);
+
+    const res = await request(server).get("/api/loyalty/today");
+
+    assert.equal(res.status, 404);
+    assert.equal(res.body.errorCode, "today_unknown");
   });
 });

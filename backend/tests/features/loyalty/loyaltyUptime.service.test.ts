@@ -481,3 +481,26 @@ describe("daily reports", () => {
     assert.deepEqual((reportStates() as Array<{ state: string }>).map((row) => row.state), ["queued"]);
   });
 });
+
+describe("today so far (FR-39)", () => {
+  it("Should_BeUnknown_Until_TheClockIsSyncedByACheckin", () => {
+    startAt("2026-12-16T10:00:00Z");
+
+    assert.equal(uptime.getLoyaltyToday(), null);
+  });
+
+  it("Should_CountUpSlotsOfTheServerTimeDay_And_GiveTheDayEnd", async () => {
+    startAt("2026-12-16T10:02:30Z", "2026-12-16T09:00:00Z"); // the wall clock is an hour off; server time counts
+    seedMinutes("2026-12-16", [0, 1, 2, 3, 5, 6, 7, 600, 601, 602, 603]); // slots 0 and 120 up; slot 1 has 3 minutes
+    seedMinutes("2026-12-15", [100, 101, 102, 103]);
+    await uptime.runLoyaltyCheckin();
+
+    assert.deepEqual(uptime.getLoyaltyToday(), {
+      day: "2026-12-16",
+      upSlots: 2,
+      slotsSoFar: 121,
+      uptimePct: 0, // 2 of 288 slots is 0.69%: rounded down, so a step is never shown as reached early
+      dayEndsAt: "2026-12-17T00:00:00.000Z",
+    });
+  });
+});
