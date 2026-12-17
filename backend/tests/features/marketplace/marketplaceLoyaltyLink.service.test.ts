@@ -42,14 +42,30 @@ function reply(status: number, body: unknown = {}) {
   return { ok: status < 400, status, text: async () => JSON.stringify(body), json: async () => body, headers: new Headers() };
 }
 
-/** Marketplace and UMS answers by URL. */
-function answer(market: [number, unknown], ums: [number, unknown] = [200, { success: true, data: { marketplaceSellerId: "PA", attributed: 2 } }]) {
+const CHALLENGE = "edge-marketplace-loyalty-link:PA:inst-1:r4nd0m";
+const NODE_KEY = "0xAABB";
+const SIGNATURE = "0x5160";
+type Answer = [number, unknown];
+const ISSUED: Answer = [201, { challenge: CHALLENGE, expiresAt: "2026-12-17T12:05:00Z" }];
+
+/** Marketplace, Minima node and UMS answers by URL. The Marketplace answers the challenge and the token separately;
+ * `token` also answers the old unsigned `GET` of a Marketplace without the challenge route. */
+function answer(
+  token: Answer,
+  ums: Answer = [200, { success: true, data: { marketplaceSellerId: "PA", attributed: 2 } }],
+  opts: { challenge?: Answer; keys?: Answer; sign?: Answer } = {}
+) {
   fetchMock.mockImplementation(async (url: string) => {
-    if (url.startsWith("https://market.example/")) return reply(...market);
+    if (url === "https://market.example/api/publisher/loyalty-link/challenge") return reply(...(opts.challenge ?? ISSUED));
+    if (url === "https://market.example/api/publisher/loyalty-link") return reply(...token);
     if (url.startsWith("https://ums.example/")) return reply(...ums);
+    if (url.endsWith("/keys")) return reply(...(opts.keys ?? [200, { status: true, response: { keys: [{ publickey: NODE_KEY }] } }]));
+    if (decodeURIComponent(url).includes("/sign ")) return reply(...(opts.sign ?? [200, { status: true, response: SIGNATURE }]));
     throw new Error(`unexpected fetch ${url}`);
   });
 }
+
+const marketCalls = () => calls().filter((c) => c.url.startsWith("https://market.example/"));
 
 function calls() {
   return fetchMock.mock.calls.map(([url, init]) => ({
@@ -61,21 +77,73 @@ function calls() {
 }
 
 describe("linkMarketplaceSellerToLoyalty", () => {
-  it("Should_FetchTheMarketplaceTokenAndPostItToTheUms_When_BothAreConnected", async () => {
+  it("Should_SignTheMarketplaceChallengeWithTheNodeKeyAndPostTheTokenToTheUms_When_BothAreConnected", async () => {
     answer([200, { token: LINK_TOKEN, expiresAt: "2026-12-15T12:10:00Z" }]);
 
     const result = await service.linkMarketplaceSellerToLoyalty(OWNER);
 
     assert.deepEqual(result, { linked: true, sellerId: "PA", attributed: 2 });
-    const [market, ums] = calls();
+    const [challenge, market] = marketCalls();
+    assert.equal(challenge.url, "https://market.example/api/publisher/loyalty-link/challenge");
+    assert.equal(challenge.method, "POST");
+    assert.equal(challenge.headers.Authorization, `Bearer ${KEY}`);
+    assert.equal(challenge.headers["X-Edge-Studio-Role"], "owner");
+    const signCall = calls().map((c) => decodeURIComponent(c.url)).find((url) => url.includes("/sign "))!;
+    assert.ok(signCall.endsWith(`sign publickey:${NODE_KEY} data:0x${Buffer.from(CHALLENGE, "utf8").toString("hex").toUpperCase()}`));
     assert.equal(market.url, "https://market.example/api/publisher/loyalty-link");
-    assert.equal(market.method, "GET");
-    assert.equal(market.headers.Authorization, `Bearer ${KEY}`);
-    assert.equal(market.headers["X-Edge-Studio-Role"], "owner");
+    assert.equal(market.method, "POST");
+    assert.deepEqual(market.body, { challenge: CHALLENGE, signature: SIGNATURE });
+    const ums = calls().at(-1)!;
     assert.equal(ums.url, "https://ums.example/api/loyalty/identities/link");
     assert.equal(ums.method, "POST");
     assert.equal(ums.headers.Authorization, `Bearer ${ACCESS_TOKEN}`);
     assert.deepEqual(ums.body, { token: LINK_TOKEN });
+  });
+
+  it("Should_FetchTheTokenUnsigned_When_TheMarketplaceHasNoChallengeRouteYet", async () => {
+    answer([200, { token: LINK_TOKEN }], undefined, { challenge: [404, { error: "not_found" }] });
+
+    const result = await service.linkMarketplaceSellerToLoyalty(OWNER);
+
+    assert.deepEqual(result, { linked: true, sellerId: "PA", attributed: 2 });
+    const [, market] = marketCalls();
+    assert.equal(market.url, "https://market.example/api/publisher/loyalty-link");
+    assert.equal(market.method, "GET");
+    assert.ok(!calls().some((c) => decodeURIComponent(c.url).includes("/sign ")));
+  });
+
+  it("Should_RefuseWithBindAPayoutWalletFirst_When_TheSellerHasNoPinnedNodeKey", async () => {
+    answer([200, { token: LINK_TOKEN }], undefined, { challenge: [409, { error: "payout_wallet_required", message: "Marketplace says bind a wallet" }] });
+
+    const result = await service.linkMarketplaceSellerToLoyalty(OWNER);
+
+    assert.ok("refused" in result);
+    assert.equal(result.refused.status, 409);
+    assert.equal(result.refused.errorCode, "loyalty_payout_wallet_required");
+    assert.match(result.refused.message, /payout wallet/i);
+    assert.equal(marketCalls().length, 1);
+    assert.ok(!calls().some((c) => c.url.startsWith("https://ums.example/")));
+  });
+
+  it.each([
+    ["the node has no managed key", { keys: [200, { status: true, response: { keys: [] } }] as Answer }],
+    ["the node cannot sign", { sign: [200, { status: false, error: "busy" }] as Answer }],
+  ])("Should_Refuse503AndAskForNoToken_When_%s", async (_case, opts) => {
+    answer([200, { token: LINK_TOKEN }], undefined, opts);
+
+    const result = await service.linkMarketplaceSellerToLoyalty(OWNER);
+
+    assert.ok("refused" in result);
+    assert.equal(result.refused.status, 503);
+    assert.equal(result.refused.errorCode, "node_cannot_sign");
+    assert.equal(marketCalls().length, 1);
+  });
+
+  it("Should_ReturnTheMarketplaceAnswer_When_TheMarketplaceRefusesTheSignature", async () => {
+    answer([403, { error: "signature_invalid", message: "Not the pinned key" }]);
+    const result = await service.linkMarketplaceSellerToLoyalty(OWNER);
+    assert.deepEqual(result, { status: 403, body: { error: "signature_invalid", message: "Not the pinned key" }, next: null });
+    assert.ok(!calls().some((c) => c.url.startsWith("https://ums.example/")));
   });
 
   it("Should_NeverReturnTheLinkToken_When_Linked", async () => {
@@ -102,10 +170,10 @@ describe("linkMarketplaceSellerToLoyalty", () => {
     assert.equal(fetchMock.mock.calls.length, 0);
   });
 
-  it("Should_ReturnTheMarketplaceAnswer_When_TheMarketplaceRefuses", async () => {
-    answer([404, { error: "not_found" }]);
+  it("Should_ReturnTheMarketplaceAnswer_When_TheMarketplaceRefusesTheChallenge", async () => {
+    answer([200, { token: LINK_TOKEN }], undefined, { challenge: [403, { error: "forbidden" }] });
     const result = await service.linkMarketplaceSellerToLoyalty(OWNER);
-    assert.deepEqual(result, { status: 404, body: { error: "not_found" }, next: null });
+    assert.deepEqual(result, { status: 403, body: { error: "forbidden" }, next: null });
     assert.equal(calls().length, 1);
   });
 
@@ -130,7 +198,10 @@ describe("linkMarketplaceSellerToLoyalty", () => {
 
   it("Should_Answer503_When_TheUmsCannotBeReached", async () => {
     fetchMock.mockImplementation(async (url: string) => {
+      if (url === "https://market.example/api/publisher/loyalty-link/challenge") return reply(...ISSUED);
       if (url.startsWith("https://market.example/")) return reply(200, { token: LINK_TOKEN });
+      if (url.endsWith("/keys")) return reply(200, { status: true, response: { keys: [{ publickey: NODE_KEY }] } });
+      if (decodeURIComponent(url).includes("/sign ")) return reply(200, { status: true, response: SIGNATURE });
       throw new TypeError("fetch failed");
     });
     const result = await service.linkMarketplaceSellerToLoyalty(OWNER);
@@ -139,11 +210,20 @@ describe("linkMarketplaceSellerToLoyalty", () => {
     assert.equal(result.refused.errorCode, "integritas_unavailable");
   });
 
+  it("Should_Answer502WithoutSigning_When_TheMarketplaceAnswersWithoutAChallenge", async () => {
+    answer([200, { token: LINK_TOKEN }], undefined, { challenge: [201, {}] });
+    const result = await service.linkMarketplaceSellerToLoyalty(OWNER);
+    assert.ok("refused" in result);
+    assert.equal(result.refused.status, 502);
+    assert.equal(result.refused.errorCode, "marketplace_bad_response");
+    assert.equal(calls().length, 1);
+  });
+
   it("Should_Answer502_When_TheMarketplaceAnswersWithoutAToken", async () => {
     answer([200, {}]);
     const result = await service.linkMarketplaceSellerToLoyalty(OWNER);
     assert.ok("refused" in result);
     assert.equal(result.refused.status, 502);
-    assert.equal(calls().length, 1);
+    assert.ok(!calls().some((c) => c.url.startsWith("https://ums.example/")));
   });
 });
