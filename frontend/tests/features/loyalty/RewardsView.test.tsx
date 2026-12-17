@@ -4,7 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { RewardsView } from "../../../src/features/loyalty/RewardsView";
 import type { LoyaltyEarnings } from "../../../src/features/loyalty/loyaltyTypes";
-import { loyaltySummary } from "./loyaltyFixtures";
+import { loyaltySummary, referralPage } from "./loyaltyFixtures";
 
 const api = vi.hoisted(() => ({
   getLoyaltySummary: vi.fn(),
@@ -12,9 +12,12 @@ const api = vi.hoisted(() => ({
   getLoyaltyHistory: vi.fn(),
   getLoyaltyToday: vi.fn(),
   linkLoyaltySeller: vi.fn(),
+  getLoyaltyReferral: vi.fn(),
+  bindLoyaltyReferral: vi.fn(),
 }));
 vi.mock("../../../src/features/loyalty/loyaltyApi", () => api);
 vi.mock("../../../src/features/loyalty/LoyaltyHardwareIdCard", () => ({ LoyaltyHardwareIdCard: () => null }));
+vi.mock("../../../src/features/auth/hooks", () => ({ useAuth: () => ({ user: { role: "admin" } }) }));
 
 const failure = (status: number, errorCode?: string) => Object.assign(new Error("refused"), { status, errorCode });
 
@@ -40,6 +43,7 @@ function renderView() {
 beforeEach(() => {
   for (const fn of Object.values(api)) fn.mockReset();
   api.getLoyaltySummary.mockResolvedValue(loyaltySummary());
+  api.getLoyaltyReferral.mockResolvedValue(referralPage());
   api.getLoyaltyEarnings.mockResolvedValue(earnings);
   api.getLoyaltyToday.mockResolvedValue({ day: "2026-12-17", upSlots: 207, slotsSoFar: 240, uptimePct: 71, dayEndsAt: "2026-12-18T00:00:00.000Z" });
   api.getLoyaltyHistory.mockResolvedValue({
@@ -99,10 +103,13 @@ describe("RewardsView", () => {
 
   it("shows how to start, not a zero, when there is no account yet", async () => {
     api.getLoyaltySummary.mockResolvedValue(loyaltySummary({ hasAccount: false, balance: { available: 0, pending: 0, held: 0 } }));
+    api.getLoyaltyReferral.mockResolvedValue(referralPage({ items: [], total: 0, peopleCount: 0, totalEarnedLp: 0, enterCode: { allowed: true, until: "2026-12-18T09:30:00.000Z" } }));
 
     renderView();
 
     expect(await screen.findByText("No Loyalty Points yet")).toBeInTheDocument();
+    // A new account can still enter the code of the person who invited it (FR-155).
+    expect(await screen.findByLabelText("Invite code")).toBeInTheDocument();
     expect(screen.queryByText("0 LP")).not.toBeInTheDocument();
   });
 

@@ -56,6 +56,13 @@ describe("readLoyaltyDisplay", () => {
     assert.equal(calls[1].url, "https://ums.example/api/loyalty/history?page=2&pageSize=50");
   });
 
+  it("reads the referral page with its paging (LP-11)", async () => {
+    const result = await display.readLoyaltyDisplay("referral", { page: 2, pageSize: 20 });
+
+    assert.deepEqual(result, { data: { from: "/api/loyalty/referral" } });
+    assert.equal(calls[0].url, "https://ums.example/api/loyalty/referral?page=2&pageSize=20");
+  });
+
   it("asks to connect Integritas when this installation is not connected", async () => {
     tokens.getValidAccessToken.mockResolvedValue({ ok: false, status: "unauthenticated" });
 

@@ -12,6 +12,7 @@ import { LoyaltyEarnedGraph } from "./LoyaltyEarnedGraph";
 import { LoyaltyHardwareIdCard } from "./LoyaltyHardwareIdCard";
 import { LoyaltyHistory } from "./LoyaltyHistory";
 import { LoyaltyLoadMessage } from "./LoyaltyLoadMessage";
+import { LoyaltyReferrals } from "./LoyaltyReferrals";
 import { useLoyaltyResource, type LoyaltyResource } from "./useLoyaltyResource";
 
 const RANGES: Array<{ value: EarningsRange; label: string }> = [
@@ -253,6 +254,7 @@ export function RewardsView() {
         <ProgrammeRules rules={summary.data.rules} />
         <SellerLinkCard />
         <LoyaltyHardwareIdCard />
+        <LoyaltyReferrals />
       </div>
     );
   }
@@ -278,6 +280,7 @@ export function RewardsView() {
       </Card>
       <SellerLinkCard />
       <LoyaltyHardwareIdCard />
+      <LoyaltyReferrals />
     </div>
   );
 }
