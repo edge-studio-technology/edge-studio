@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, it, vi } from "vitest";
 import { setupTestDatabase } from "../../helpers/testDatabase.js";
 
@@ -16,15 +19,21 @@ const OWNER = { userId: "admin-1", role: "owner" as const };
 let teardown: () => void;
 let env: typeof import("../../../src/config/env.js").env;
 let service: typeof import("../../../src/features/marketplace/marketplaceLoyaltyLink.service.js");
+let marketplace: typeof import("../../../src/features/marketplace/marketplace.service.js");
 const fetchMock = vi.fn();
 
 beforeAll(async () => {
   ({ teardown } = await setupTestDatabase());
   env = (await import("../../../src/config/env.js")).env;
+  env.dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "loyalty-link-test-")); // the kept relay credential stays in this file
   service = await import("../../../src/features/marketplace/marketplaceLoyaltyLink.service.js");
+  marketplace = await import("../../../src/features/marketplace/marketplace.service.js");
 });
 
-afterAll(() => teardown());
+afterAll(() => {
+  fs.rmSync(env.dataDir, { recursive: true, force: true });
+  teardown();
+});
 
 beforeEach(() => {
   vi.stubGlobal("fetch", fetchMock);
@@ -34,6 +43,7 @@ beforeEach(() => {
   env.marketplaceUrl = "https://market.example";
   env.marketplaceInstallationKey = KEY;
   env.integritasConnectBaseUrl = "https://ums.example";
+  marketplace.resetPublisherCredentialForTests();
 });
 
 afterEach(() => vi.unstubAllGlobals());
@@ -48,14 +58,17 @@ const SIGNATURE = "0x5160";
 type Answer = [number, unknown];
 const ISSUED: Answer = [201, { challenge: CHALLENGE, expiresAt: "2026-12-17T12:05:00Z" }];
 
+const RELAY_CREDENTIAL: Answer = [201, { relayUrl: "https://relay.example", publisherId: "PA", secret: "relay-secret" }];
+
 /** Marketplace, Minima node and UMS answers by URL. The Marketplace answers the challenge and the token separately;
- * `token` also answers the old unsigned `GET` of a Marketplace without the challenge route. */
+ * the relay credential names this installation's seller (PA). */
 function answer(
   token: Answer,
   ums: Answer = [200, { success: true, data: { marketplaceSellerId: "PA", attributed: 2 } }],
-  opts: { challenge?: Answer; keys?: Answer; sign?: Answer } = {}
+  opts: { challenge?: Answer; keys?: Answer; sign?: Answer; credential?: Answer } = {}
 ) {
   fetchMock.mockImplementation(async (url: string) => {
+    if (url === "https://market.example/api/integration/relay-credential") return reply(...(opts.credential ?? RELAY_CREDENTIAL));
     if (url === "https://market.example/api/publisher/loyalty-link/challenge") return reply(...(opts.challenge ?? ISSUED));
     if (url === "https://market.example/api/publisher/loyalty-link") return reply(...token);
     if (url.startsWith("https://ums.example/")) return reply(...ums);
@@ -65,7 +78,9 @@ function answer(
   });
 }
 
-const marketCalls = () => calls().filter((c) => c.url.startsWith("https://market.example/"));
+const marketCalls = () => calls().filter((c) => c.url.startsWith("https://market.example/") && !c.url.endsWith("/relay-credential"));
+const signed = () => calls().some((c) => decodeURIComponent(c.url).includes("/sign "));
+const noNodeCall = () => calls().every((c) => c.url.startsWith("https://market.example/"));
 
 function calls() {
   return fetchMock.mock.calls.map(([url, init]) => ({
@@ -100,16 +115,56 @@ describe("linkMarketplaceSellerToLoyalty", () => {
     assert.deepEqual(ums.body, { token: LINK_TOKEN });
   });
 
-  it("Should_FetchTheTokenUnsigned_When_TheMarketplaceHasNoChallengeRouteYet", async () => {
+  it("Should_RefuseAsMarketplaceUnavailableWithoutSigning_When_TheMarketplaceAnswers404OnTheChallengeRoute", async () => {
     answer([200, { token: LINK_TOKEN }], undefined, { challenge: [404, { error: "not_found" }] });
 
     const result = await service.linkMarketplaceSellerToLoyalty(OWNER);
 
-    assert.deepEqual(result, { linked: true, sellerId: "PA", attributed: 2 });
-    const [, market] = marketCalls();
-    assert.equal(market.url, "https://market.example/api/publisher/loyalty-link");
-    assert.equal(market.method, "GET");
-    assert.ok(!calls().some((c) => decodeURIComponent(c.url).includes("/sign ")));
+    assert.ok("refused" in result);
+    assert.equal(result.refused.status, 503);
+    assert.equal(result.refused.errorCode, "marketplace_unavailable");
+    assert.equal(marketCalls().length, 1);
+    assert.ok(!signed());
+    assert.ok(!calls().some((c) => c.url.startsWith("https://ums.example/")));
+  });
+
+  it.each([
+    ["another prefix", "edge-marketplace-wallet-binding:PA:r4nd0m"],
+    ["another seller's id", "edge-marketplace-loyalty-link:PB:inst-1:r4nd0m"],
+    ["a seller id that only starts with this one", "edge-marketplace-loyalty-link:PAX:inst-1:r4nd0m"],
+    ["the prefix and nothing after it", "edge-marketplace-loyalty-link:PA:"],
+    ["text for another system", "transfer 100 MINIMA to Mx999"],
+  ])("Should_Refuse502WithoutCallingTheNode_When_TheChallengeHas_%s", async (_case, challenge) => {
+    answer([200, { token: LINK_TOKEN }], undefined, { challenge: [201, { challenge }] });
+
+    const result = await service.linkMarketplaceSellerToLoyalty(OWNER);
+
+    assert.ok("refused" in result);
+    assert.equal(result.refused.status, 502);
+    assert.equal(result.refused.errorCode, "marketplace_unexpected_challenge");
+    assert.ok(noNodeCall());
+    assert.equal(marketCalls().length, 1);
+  });
+
+  it("Should_Refuse502WithoutCallingTheNode_When_TheChallengeIsEmpty", async () => {
+    answer([200, { token: LINK_TOKEN }], undefined, { challenge: [201, { challenge: "" }] });
+    const result = await service.linkMarketplaceSellerToLoyalty(OWNER);
+    assert.ok("refused" in result);
+    assert.equal(result.refused.status, 502);
+    assert.ok(noNodeCall());
+    assert.equal(marketCalls().length, 1);
+  });
+
+  it("Should_Refuse503WithoutCallingTheNode_When_ThisInstallationDoesNotKnowItsSellerId", async () => {
+    answer([200, { token: LINK_TOKEN }], undefined, { credential: [404, { error: "not_found" }] });
+
+    const result = await service.linkMarketplaceSellerToLoyalty(OWNER);
+
+    assert.ok("refused" in result);
+    assert.equal(result.refused.status, 503);
+    assert.equal(result.refused.errorCode, "marketplace_seller_unknown");
+    assert.ok(noNodeCall());
+    assert.equal(marketCalls().length, 1);
   });
 
   it("Should_RefuseWithBindAPayoutWalletFirst_When_TheSellerHasNoPinnedNodeKey", async () => {
@@ -198,6 +253,7 @@ describe("linkMarketplaceSellerToLoyalty", () => {
 
   it("Should_Answer503_When_TheUmsCannotBeReached", async () => {
     fetchMock.mockImplementation(async (url: string) => {
+      if (url === "https://market.example/api/integration/relay-credential") return reply(...RELAY_CREDENTIAL);
       if (url === "https://market.example/api/publisher/loyalty-link/challenge") return reply(...ISSUED);
       if (url.startsWith("https://market.example/")) return reply(200, { token: LINK_TOKEN });
       if (url.endsWith("/keys")) return reply(200, { status: true, response: { keys: [{ publickey: NODE_KEY }] } });

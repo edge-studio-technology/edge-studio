@@ -247,9 +247,17 @@ function keptRelayCredential(): RelayCredential | null {
 /** The seller this installation publishes as, once the marketplace has issued the relay credential (it names it). */
 export const knownSellerId = () => (isMarketplaceConfigured() ? keptRelayCredential()?.publisherId ?? null : null);
 
-async function relayCredentialForPublisher(): Promise<RelayCredential | null> {
+// One request at a time: two would each replace the credential the other was issued.
+let askingForRelayCredential: Promise<RelayCredential | null> | null = null;
+
+function relayCredentialForPublisher(): Promise<RelayCredential | null> {
   const kept = keptRelayCredential();
-  if (kept) return kept;
+  if (kept) return Promise.resolve(kept);
+  askingForRelayCredential ??= askForRelayCredential().finally(() => (askingForRelayCredential = null));
+  return askingForRelayCredential;
+}
+
+async function askForRelayCredential(): Promise<RelayCredential | null> {
   const askedFor = installationKeyId();
   const result = await marketplaceRequest("POST", "/api/integration/relay-credential", system, {});
   // Connected with another key (or disconnected) while asking: this credential is the previous seller's.
@@ -374,9 +382,21 @@ export async function fileListingLacksDataFile(listingId: string): Promise<boole
   return listing?.type === "file" && !listingIdsWithDataFile().includes(listingId);
 }
 
+// ---- #1576: the node key signs only Marketplace challenges for this seller, never other text the Marketplace sends.
+export type ChallengeRefusal = { status: 502 | 503; message: string; errorCode: string };
+
+/** Null when `text` is a challenge of this kind for this installation's seller; otherwise why it must not be signed. */
+export async function refuseUnexpectedChallenge(kind: "loyalty-link" | "wallet-binding", text: unknown): Promise<ChallengeRefusal | null> {
+  const sellerId = (await relayCredentialForPublisher())?.publisherId;
+  if (!sellerId) return { status: 503, message: "This installation does not know its Marketplace seller id yet, so it cannot check the Marketplace's challenge. Nothing was signed.", errorCode: "marketplace_seller_unknown" };
+  const prefix = `edge-marketplace-${kind}:${sellerId}:`;
+  if (typeof text === "string" && text.length > prefix.length && text.startsWith(prefix)) return null;
+  return { status: 502, message: "The Marketplace sent a challenge that is not for this seller. Nothing was signed.", errorCode: "marketplace_unexpected_challenge" };
+}
+
 // ---- A15: the payout wallet. The marketplace pins the node key that signs the first binding and accepts a later
 // change only with that key, so the wallet is always set from here, signed by this node.
-type PayoutWalletRefusal = { refused: { status: 400 | 503; message: string; errorCode: string } };
+type PayoutWalletRefusal = { refused: { status: 400 | 502 | 503; message: string; errorCode: string } };
 
 /** Sets where marketplace earnings are paid: the chosen address, or one of this node's own. */
 export async function setPayoutWallet(actor: MarketplaceActor, chosen?: string): Promise<MarketplaceResult | PayoutWalletRefusal> {
@@ -394,6 +414,8 @@ export async function setPayoutWallet(actor: MarketplaceActor, chosen?: string):
   const challenge = await marketplaceRequest("POST", "/api/publisher/payout-wallet/challenge", actor, {});
   const text = (challenge.body as { challenge?: unknown } | null)?.challenge;
   if (challenge.status !== 201 || typeof text !== "string") return challenge;
+  const unexpected = await refuseUnexpectedChallenge("wallet-binding", text);
+  if (unexpected) return { refused: unexpected };
   const signature = await signTextWithNodeKey(text, publicKey);
   if (!signature) return { refused: { status: 503, message: "This node could not sign the payout wallet with its managed Minima key. Nothing was changed.", errorCode: "node_cannot_sign" } };
   return marketplaceRequest("PUT", "/api/publisher/payout-wallet", actor, { address, publicKey, signature });

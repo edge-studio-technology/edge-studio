@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import http from "node:http";
 import express from "express";
@@ -762,19 +763,35 @@ describe("A15 payout wallet", () => {
   const CHOSEN = `0x${"ab".repeat(32)}`;
   let nodeAddress: string;
   let wallet: { address: string | null };
+  const CHALLENGE = "edge-marketplace-wallet-binding:PA:secret-1";
   let put: { status: number; body: unknown };
+  let challenge: unknown;
+  let credential: { status: number; body: unknown };
+  let sharedDataDir: string;
   beforeAll(async () => {
     nodeAddress = (await import("../../../src/shared/minima-address.js")).miniMinimaAddress(NODE_HEX)!;
+    sharedDataDir = env.dataDir;
+    env.dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "payout-wallet-test-")); // the kept relay credential stays here
   });
-  beforeEach(() => {
+  afterAll(async () => {
+    (await import("../../../src/features/marketplace/marketplace.service.js")).resetPublisherCredentialForTests();
+    fs.rmSync(env.dataDir, { recursive: true, force: true });
+    env.dataDir = sharedDataDir;
+  });
+  beforeEach(async () => {
+    (await import("../../../src/features/marketplace/marketplace.service.js")).resetPublisherCredentialForTests();
     wallet = { address: null };
     put = { status: 200, body: {} };
+    challenge = CHALLENGE;
+    // The relay credential names this installation's seller (PA), which the wallet challenge must carry.
+    credential = { status: 201, body: { relayUrl: "https://relay.example", publisherId: "PA", secret: "relay-secret" } };
     fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
       const plain = decodeURIComponent(url);
+      if (url.endsWith("/api/integration/relay-credential")) return reply(credential.status, credential.body);
       if (url.endsWith("/keys")) return reply(200, { status: true, response: { keys: [{ publickey: "0xAABB" }] } });
       if (url.endsWith("/getaddress")) return reply(200, { status: true, response: { address: NODE_HEX, miniaddress: nodeAddress } });
       if (plain.includes("/sign ")) return reply(200, { status: true, response: "0x5160" });
-      if (url.endsWith("/api/publisher/payout-wallet/challenge")) return reply(201, { challenge: "challenge-1" });
+      if (url.endsWith("/api/publisher/payout-wallet/challenge")) return reply(201, { challenge });
       if (url.endsWith("/api/publisher/payout-wallet") && init?.method === "PUT") return reply(put.status, put.body);
       if (url.endsWith("/api/publisher/payout-wallet")) return reply(200, { ...wallet, changedAt: null, payableFrom: null });
       if (url.endsWith("/transitions")) return reply(200, { id: "L-STREAM" });
@@ -795,7 +812,7 @@ describe("A15 payout wallet", () => {
   it("sets the node's own address, or a chosen one, signing the marketplace's challenge with the node key", async () => {
     assert.equal((await request(server).put("/api/marketplace/payout-wallet").send({})).status, 200);
     const signCall = calls().find((c) => c.url.includes("/sign "))!;
-    assert.ok(signCall.url.endsWith(`sign publickey:0xAABB data:0x${Buffer.from("challenge-1", "utf8").toString("hex").toUpperCase()}`));
+    assert.ok(signCall.url.endsWith(`sign publickey:0xAABB data:0x${Buffer.from(CHALLENGE, "utf8").toString("hex").toUpperCase()}`));
     assert.deepEqual(JSON.parse(String(puts().at(-1)!.body)), { address: nodeAddress, publicKey: "0xAABB", signature: "0x5160" });
 
     assert.equal((await request(server).put("/api/marketplace/payout-wallet").send({ address: CHOSEN })).status, 200);
@@ -813,6 +830,30 @@ describe("A15 payout wallet", () => {
     const refused = await request(server).put("/api/marketplace/payout-wallet").send({ address: CHOSEN });
     assert.equal(refused.status, 403);
     assert.equal(refused.body.errorCode, "marketplace_wallet_signer_mismatch");
+  });
+
+  it.each([
+    ["another prefix", "edge-marketplace-loyalty-link:PA:inst-1:secret-1"],
+    ["another seller's id", "edge-marketplace-wallet-binding:PB:secret-1"],
+    ["a seller id that only starts with this one", "edge-marketplace-wallet-binding:PAX:secret-1"],
+    ["the prefix and nothing after it", "edge-marketplace-wallet-binding:PA:"],
+    ["an empty text", ""],
+  ])("refuses a challenge with %s with 502 and never asks the node to sign it", async (_case, text) => {
+    challenge = text;
+    const response = await request(server).put("/api/marketplace/payout-wallet").send({ address: CHOSEN });
+    assert.equal(response.status, 502);
+    assert.equal(response.body.errorCode, "marketplace_unexpected_challenge");
+    assert.ok(!calls().some((c) => c.url.includes("/sign ")));
+    assert.equal(puts().length, 0);
+  });
+
+  it("refuses with 503 and never asks the node to sign when this installation does not know its seller id", async () => {
+    credential = { status: 404, body: { error: "not_found" } };
+    const response = await request(server).put("/api/marketplace/payout-wallet").send({ address: CHOSEN });
+    assert.equal(response.status, 503);
+    assert.equal(response.body.errorCode, "marketplace_seller_unknown");
+    assert.ok(!calls().some((c) => c.url.includes("/sign ")));
+    assert.equal(puts().length, 0);
   });
 
   it("after a publish, sets the node's own address when no payout wallet is set, and leaves a set one alone", async () => {
