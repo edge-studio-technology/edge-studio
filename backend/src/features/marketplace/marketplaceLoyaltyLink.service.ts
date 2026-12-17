@@ -4,6 +4,7 @@ import {
   isMarketplaceConfigured,
   marketplaceRequest,
   readNodePublicKey,
+  refuseUnexpectedChallenge,
   signTextWithNodeKey,
   type MarketplaceActor,
   type MarketplaceResult,
@@ -56,17 +57,19 @@ export async function linkMarketplaceSellerToLoyalty(actor: MarketplaceActor): P
   }
 }
 
-/** Asks the Marketplace for a challenge, signs it with this node's key and trades it for a link token. A Marketplace
- * without the challenge route (404) still issues the token unsigned on `GET`; drop that once every Marketplace has it. */
+/** Asks the Marketplace for a challenge, checks it is this seller's loyalty link challenge, signs it with this node's key
+ * and trades it for a link token. */
 async function requestSignedLinkToken(actor: MarketplaceActor): Promise<MarketplaceResult | LoyaltyLinkRefusal> {
   const challenge = await marketplaceRequest("POST", "/api/publisher/loyalty-link/challenge", actor, {});
-  if (challenge.status === 404) return marketplaceRequest("GET", "/api/publisher/loyalty-link", actor);
+  if (challenge.status === 404) return refused(503, "marketplace_unavailable", "The marketplace has no loyalty link route. Try again later.");
   const body = challenge.body as { challenge?: unknown; error?: unknown } | null;
   if (challenge.status === 409 && body?.error === "payout_wallet_required") {
     return refused(409, "loyalty_payout_wallet_required", "Set this installation's Marketplace payout wallet first: the seller link is signed with the same node key.");
   }
   if (challenge.status !== 201) return challenge;
   if (typeof body?.challenge !== "string" || !body.challenge) return refused(502, "marketplace_bad_response", "The marketplace did not return a loyalty link challenge.");
+  const unexpected = await refuseUnexpectedChallenge("loyalty-link", body.challenge);
+  if (unexpected) return { refused: unexpected };
   const cannotSign = refused(503, "node_cannot_sign", "This node could not sign the Marketplace's loyalty link challenge with its managed Minima key.");
   const publicKey = await readNodePublicKey();
   if (!publicKey) return cannotSign;
