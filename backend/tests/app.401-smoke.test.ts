@@ -68,6 +68,7 @@ const adminOnlyRoutes: [method: "get" | "post" | "patch" | "delete", path: strin
   ["post", "/api/marketplace/publisher/listings/L-1/transitions"],
   ["post", "/api/marketplace/loyalty-link"],
   ["post", "/api/loyalty/wallet"],
+  ["post", "/api/loyalty/referral/bind"],
   ["post", "/api/host-capabilities/displays/enable"],
   ["post", "/api/host-capabilities/displays/disable"],
   ["post", "/api/host-capabilities/displays/setup-prerequisites"],

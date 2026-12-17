@@ -5,6 +5,7 @@ import { requireRole } from "../auth/auth.middleware.js";
 import { bindLoyaltyWallet } from "./loyaltyWallet.service.js";
 import { readLoyaltyDisplay, type LoyaltyDisplayQuery, type LoyaltyDisplayResource } from "./loyaltyDisplay.service.js";
 import { getLoyaltyToday } from "./loyaltyUptime.service.js";
+import { bindLoyaltyReferral } from "./loyaltyReferral.service.js";
 
 export const loyaltyRouter = Router();
 
@@ -45,6 +46,28 @@ loyaltyRouter.get("/history", (req, res) => {
   if (!Number.isInteger(page) || page < 1) return badRequest(res, "page must be a whole number from 1", { field: "page" });
   if (!PAGE_SIZES.includes(pageSize)) return badRequest(res, "pageSize must be 20, 50 or 100", { field: "pageSize" });
   return sendLoyaltyDisplay(res, "history", { page, pageSize });
+});
+
+// The owner's own invite code and the people who joined with it (LP-11). Any signed-in user may read it.
+const REFERRAL_PAGE_SIZES = [20, 50];
+loyaltyRouter.get("/referral", (req, res) => {
+  const page = Number(req.query.page ?? 1);
+  const pageSize = Number(req.query.pageSize ?? 20);
+  if (!Number.isInteger(page) || page < 1) return badRequest(res, "page must be a whole number from 1", { field: "page" });
+  if (!REFERRAL_PAGE_SIZES.includes(pageSize)) return badRequest(res, "pageSize must be 20 or 50", { field: "pageSize" });
+  return sendLoyaltyDisplay(res, "referral", { page, pageSize });
+});
+
+// Binds the invite code of the person who invited this owner. Owner only, like the loyalty wallet; Integritas checks the rules.
+loyaltyRouter.post("/referral/bind", requireRole("admin"), async (req, res) => {
+  const raw: unknown = req.body?.code;
+  const code = typeof raw === "string" ? raw.replace(/[\s-]/g, "").toUpperCase() : "";
+  if (!code || code.length > 16) return badRequest(res, "code must be an invite code", { field: "code" });
+  const result = await bindLoyaltyReferral(code);
+  if ("applied" in result) return res.json({ applied: true });
+  const { status, errorCode, message } = result.refused;
+  const error = status === 503 ? systemError({ type: "dependency_unavailable", message }) : appError({ type: errorCode, message });
+  return sendApiError(res, status, error, { errorCode });
 });
 
 // Today's uptime so far from this device's own sampler; Integritas only sees a day after it ends (FR-39).

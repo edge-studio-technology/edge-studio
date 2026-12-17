@@ -1043,6 +1043,15 @@ GET  /api/loyalty/today
 
 `summary`, `earnings` and `history` read the connected Integritas account's Loyalty Points from Integritas Connect with this device's access token and answer Integritas's JSON unchanged: balances (available, pending, held), next expiry, this device's earning status and days of service, LP earned per day, week or month by source, and the paged entry list. `earnings` defaults to `30d`; a bad `range`, `page` or `pageSize` answers `400`. They answer `409 integritas_not_connected` when the device is not connected (after one token refresh on `401`), `404 loyalty_not_enabled` when Integritas has not switched Loyalty Points on, and `503 integritas_unavailable` otherwise. `today` answers from this device's own uptime records, `{ day, upSlots, slotsSoFar, uptimePct, dayEndsAt }` for the current UTC day, or `404 today_unknown` until a check-in has synced the clock. The dashboard wallet card shows available LP and refreshes every 60 seconds; the Minima page's Rewards view (`/node?view=rewards`) shows balances, today's uptime, LP earned by source, the rules and the history.
 
+Loyalty referrals (session required; binding is admin only):
+
+```txt
+GET   /api/loyalty/referral?page=1&pageSize=20|50
+POST  /api/loyalty/referral/bind     { "code": "ABCD2345" }
+```
+
+`GET /api/loyalty/referral` reads the account's own Loyalty Points invite code, share link, referral rules, places used and the paged list of people who joined (emails masked by Integritas) and answers Integritas's JSON unchanged, with the same `400`, `404 loyalty_not_enabled`, `409 integritas_not_connected` and `503 integritas_unavailable` answers as the display routes. `POST /api/loyalty/referral/bind` sends the code of the person who invited the account holder, without spaces or hyphens and in capitals, answering `{ applied: true }`. Integritas checks every rule; a refusal answers `409` (`400` for `referral_invalid`) with `errorCode` `referral_not_found`, `referral_own_code`, `referral_already_set`, `referral_too_late`, `referral_circular` or `referral_code_full`. It answers `400` for a missing or over-long code before contacting Integritas, `404 loyalty_not_enabled` while Integritas has no referral route, and `503 integritas_unavailable` when Integritas cannot be reached. The Rewards view shows the code, share link, rules and people at the bottom, and, to admins, a code field while the account can still be referred.
+
 Data Marketplace delivery service (no session; `Authorization: Bearer <MARKETPLACE_DELIVERY_SECRET>`):
 
 ```http

@@ -10,6 +10,8 @@ vi.mock("../../../src/features/loyalty/loyaltyWallet.service.js", () => wallet);
 const display = vi.hoisted(() => ({ readLoyaltyDisplay: vi.fn() }));
 vi.mock("../../../src/features/loyalty/loyaltyDisplay.service.js", () => display);
 const uptime = vi.hoisted(() => ({ getLoyaltyToday: vi.fn() }));
+const referral = vi.hoisted(() => ({ bindLoyaltyReferral: vi.fn() }));
+vi.mock("../../../src/features/loyalty/loyaltyReferral.service.js", () => referral);
 vi.mock("../../../src/features/loyalty/loyaltyUptime.service.js", () => uptime);
 
 let server: http.Server;
@@ -150,5 +152,67 @@ describe("GET /api/loyalty display routes", () => {
 
     assert.equal(res.status, 404);
     assert.equal(res.body.errorCode, "today_unknown");
+  });
+});
+
+describe("referral routes (LP-11)", () => {
+  beforeEach(() => {
+    display.readLoyaltyDisplay.mockReset();
+    display.readLoyaltyDisplay.mockResolvedValue({ data: { code: "ABCD2345", items: [] } });
+    referral.bindLoyaltyReferral.mockReset();
+    referral.bindLoyaltyReferral.mockResolvedValue({ applied: true });
+  });
+
+  it("lets any signed-in user read the referral page, defaulting to page 1 of 20", async () => {
+    const res = await request(server).get("/api/loyalty/referral").set("x-test-role", "viewer");
+    await request(server).get("/api/loyalty/referral?page=2&pageSize=50");
+
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body, { code: "ABCD2345", items: [] });
+    assert.deepEqual(display.readLoyaltyDisplay.mock.calls, [["referral", { page: 1, pageSize: 20 }], ["referral", { page: 2, pageSize: 50 }]]);
+  });
+
+  it("answers 400 for referral paging that is not allowed", async () => {
+    assert.equal((await request(server).get("/api/loyalty/referral?page=0")).status, 400);
+    assert.equal((await request(server).get("/api/loyalty/referral?pageSize=100")).status, 400);
+    assert.equal(display.readLoyaltyDisplay.mock.calls.length, 0);
+  });
+
+  it("needs an admin to bind a code", async () => {
+    assert.equal((await request(server).post("/api/loyalty/referral/bind").set("x-test-role", "viewer").send({ code: "ABCD2345" })).status, 403);
+    assert.equal(referral.bindLoyaltyReferral.mock.calls.length, 0);
+  });
+
+  it("sends the code without spaces or hyphens, in capitals", async () => {
+    const res = await request(server).post("/api/loyalty/referral/bind").send({ code: " abcd-2345 " });
+
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body, { applied: true });
+    assert.deepEqual(referral.bindLoyaltyReferral.mock.calls[0], ["ABCD2345"]);
+  });
+
+  it("answers 400 for a code that is missing, not text or too long", async () => {
+    for (const code of [undefined, 12, "", "A".repeat(17)]) {
+      assert.equal((await request(server).post("/api/loyalty/referral/bind").send({ code })).status, 400);
+    }
+    assert.equal(referral.bindLoyaltyReferral.mock.calls.length, 0);
+  });
+
+  it("passes a refusal through with its status and errorCode", async () => {
+    referral.bindLoyaltyReferral.mockResolvedValue({ refused: { status: 409, errorCode: "referral_code_full", message: "This code is full" } });
+
+    const res = await request(server).post("/api/loyalty/referral/bind").send({ code: "ABCD2345" });
+
+    assert.equal(res.status, 409);
+    assert.equal(res.body.errorCode, "referral_code_full");
+  });
+
+  it("answers an unreachable Integritas as a system error", async () => {
+    referral.bindLoyaltyReferral.mockResolvedValue({ refused: { status: 503, errorCode: "integritas_unavailable", message: "The code was not confirmed." } });
+
+    const res = await request(server).post("/api/loyalty/referral/bind").send({ code: "ABCD2345" });
+
+    assert.equal(res.status, 503);
+    assert.equal(res.body.errorCode, "integritas_unavailable");
   });
 });
