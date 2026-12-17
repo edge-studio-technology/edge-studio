@@ -11,6 +11,7 @@ import type { EarningsRange, LoyaltyEarnings, LoyaltySummary, LoyaltyToday } fro
 import { LoyaltyEarnedGraph } from "./LoyaltyEarnedGraph";
 import { LoyaltyHistory } from "./LoyaltyHistory";
 import { LoyaltyLoadMessage } from "./LoyaltyLoadMessage";
+import { LoyaltyReferrals } from "./LoyaltyReferrals";
 import { useLoyaltyResource, type LoyaltyResource } from "./useLoyaltyResource";
 
 const RANGES: Array<{ value: EarningsRange; label: string }> = [
@@ -251,6 +252,7 @@ export function RewardsView() {
         </Section>
         <ProgrammeRules rules={summary.data.rules} />
         <SellerLinkCard />
+        <LoyaltyReferrals />
       </div>
     );
   }
@@ -275,6 +277,7 @@ export function RewardsView() {
         </Disclosure>
       </Card>
       <SellerLinkCard />
+      <LoyaltyReferrals />
     </div>
   );
 }

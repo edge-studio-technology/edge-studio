@@ -42,3 +42,37 @@ export type LoyaltyHistoryPage = { items: LoyaltyHistoryItem[]; page: number; pa
 export type LoyaltyToday = { day: string; upSlots: number; slotsSoFar: number; uptimePct: number; dayEndsAt: string };
 
 export type LoadFailureKind = "not_enabled" | "connect_required" | "unavailable";
+
+// GET /api/loyalty/referral (LP-11). Numbers come from the Integritas config; the server masks every email.
+export type LoyaltyReferralRow = {
+  id: string;
+  maskedEmail: string | null;
+  deleted: boolean;
+  joinedAt: string;
+  status: "pending" | "earning" | "ended";
+  endReason: "share_ended" | "not_qualified" | null;
+  validDays: number;
+  neededDays: number;
+  earnedLp: number;
+  shareEndsAt: string | null;
+};
+
+export type LoyaltyReferralPage = {
+  code: string;
+  shareUrl: string;
+  sharePct: number;
+  shareDays: number;
+  monthlyCapLp: number;
+  bonusLp: number;
+  maxPeople: number;
+  peopleCount: number;
+  codeWindowHours: number;
+  validPingDays: number;
+  totalEarnedLp: number;
+  enterCode: { allowed: boolean; until: string | null };
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+  items: LoyaltyReferralRow[];
+};
