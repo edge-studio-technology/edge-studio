@@ -174,6 +174,17 @@ describe("RewardsView", () => {
     await waitFor(() => expect(screen.getByText("This seller is already linked to another account.")).toBeInTheDocument());
   });
 
+  it("tells the user to set the payout wallet first when the Marketplace has no pinned node key (TC-FR90-07)", async () => {
+    const user = userEvent.setup();
+    const message = "Set this installation's Marketplace payout wallet first: the seller link is signed with the same node key.";
+    api.linkLoyaltySeller.mockRejectedValueOnce(Object.assign(new Error(message), { status: 409, errorCode: "loyalty_payout_wallet_required" }));
+    renderView();
+
+    await user.click(await screen.findByRole("button", { name: "Link Marketplace seller" }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent(message);
+  });
+
   it("never shows a MINIMA value (FR-170)", async () => {
     renderView();
     await screen.findByText("12,480 LP");
