@@ -3,6 +3,7 @@ import type { ApiError } from "../../lib/api";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 import { InputField } from "../../components/ui/InputField";
+import { useAuth } from "../auth/hooks";
 import { bindLoyaltyReferral, getLoyaltyReferral } from "./loyaltyApi";
 import { formatLp, formatUtc, formatUtcDate } from "./loyaltyFormat";
 import type { LoyaltyReferralPage, LoyaltyReferralRow } from "./loyaltyTypes";
@@ -192,6 +193,7 @@ function People({ view, onPage }: { view: LoyaltyReferralPage; onPage: (page: nu
 /** Rewards view, referral section (LP-11, FR-155 to FR-160): the owner's invite code, the rules and the people who joined. */
 export function LoyaltyReferrals() {
   const [page, setPage] = useState(1);
+  const isAdmin = useAuth().user?.role === "admin"; // binding is an admin-only route
   const referral = useLoyaltyResource(() => getLoyaltyReferral(page), `referral:${page}`);
 
   if (referral.state !== "ready") {
@@ -210,7 +212,13 @@ export function LoyaltyReferrals() {
         <h2 className="type-title text-text-primary m-0">Invite friends, earn {view.sharePct}%</h2>
         <p className="type-meta text-text-tertiary m-0">You get {view.sharePct}% of the LP your friends earn from uptime, port forwarding and sales.</p>
       </div>
-      {view.enterCode.allowed ? <EnterCode view={view} /> : null}
+      {view.enterCode.allowed ? (
+        isAdmin ? (
+          <EnterCode view={view} />
+        ) : (
+          <p className="type-meta text-text-tertiary m-0 rounded-md border border-stroke-secondary p-pad-tight">Have a code? Ask an admin to add the code.</p>
+        )
+      ) : null}
       <div className="gap-detail-next grid @2xl:grid-cols-2">
         <CopyRow label="code" value={view.code} />
         <CopyRow label="link" value={view.shareUrl} />

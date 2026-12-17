@@ -7,6 +7,8 @@ import { referralPage } from "./loyaltyFixtures";
 
 const api = vi.hoisted(() => ({ getLoyaltyReferral: vi.fn(), bindLoyaltyReferral: vi.fn() }));
 vi.mock("../../../src/features/loyalty/loyaltyApi", () => api);
+const auth = vi.hoisted(() => ({ role: "admin" }));
+vi.mock("../../../src/features/auth/hooks", () => ({ useAuth: () => ({ user: { role: auth.role } }) }));
 
 const failure = (status: number, errorCode?: string) => Object.assign(new Error("refused"), { status, errorCode });
 
@@ -19,6 +21,7 @@ function renderSection() {
 }
 
 beforeEach(() => {
+  auth.role = "admin";
   api.getLoyaltyReferral.mockReset();
   api.bindLoyaltyReferral.mockReset();
   api.getLoyaltyReferral.mockResolvedValue(referralPage());
@@ -112,6 +115,16 @@ describe("LoyaltyReferrals", () => {
       expect(await screen.findByText(/You can add one code until 18 Dec 2026, 09:30 UTC\./)).toBeInTheDocument();
       expect(screen.getByText(/Nothing is taken from your LP\. The person who invited you gets 15% on top/)).toBeInTheDocument();
       expect(screen.getByText(/They will see your email with most letters hidden/)).toBeInTheDocument();
+    });
+
+    it("asks a non-admin to get an admin instead of showing the field", async () => {
+      auth.role = "viewer";
+      renderSection();
+
+      expect(await screen.findByText(/Ask an admin to add the code/)).toBeInTheDocument();
+      expect(screen.queryByLabelText("Invite code")).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Use this code" })).not.toBeInTheDocument();
+      expect(api.bindLoyaltyReferral).not.toHaveBeenCalled();
     });
 
     it("sends the code in capitals without spaces and confirms it", async () => {
