@@ -81,7 +81,7 @@ curl -fsSL https://raw.githubusercontent.com/edge-studio-technology/edge-studio/
 
 Other port variables are `MINIMA_P2P_PORT`, `HOST_AGENT_PORT`, `CAMERA_HELPER_PORT`, `SENSOR_HELPER_PORT`, `MQTT_PUBLIC_PORT`, and `DISPLAY_HELPER_PORT`. The preflight requires Python 3; if it is missing, run `sudo apt-get install python3` first. If Docker is already installed, its daemon must be running for the publication check. After installation, use the HTTPS URL printed by the installer with your selected frontend port.
 
-The Minima peer-to-peer port (`MINIMA_P2P_PORT`, default `9001`) is the only Minima port published on the network; RPC stays on `127.0.0.1`. Keep it at `9001` if other nodes should reach yours: the node tells its peers its own port, `9001`, so a different host port still works for outgoing links but not for incoming ones. To accept incoming links, forward TCP `9001` on your router to the Pi, and nothing else.
+The Minima peer-to-peer port (`MINIMA_P2P_PORT`, default `9001`) is the only Minima port published on the network; RPC stays on `127.0.0.1`. Keep it at `9001` if other nodes should reach yours: the node tells its peers its own port, `9001`, so a different host port still works for outgoing links but not for incoming ones. Forwarding TCP `9001` on your router to the Pi, and nothing else, lets nodes that dial your public IP on port `9001` connect in. The node does not yet advertise its public address, so peers that only hear of it from other nodes may not connect back.
 
 ### Verified Install (recommended)
 
