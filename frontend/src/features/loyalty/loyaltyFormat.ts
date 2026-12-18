@@ -33,7 +33,7 @@ export const SOURCES: Array<{ source: LpSource; name: string; colour: string; ru
   { source: "uptime", name: "Uptime", colour: "#6d48dc", rule: "Each day this device is online at least half the day (UTC)." },
   { source: "port_forward", name: "Port forwarding", colour: "#0f9d8a", rule: "Each day other Minima nodes can reach this one." },
   { source: "referral", name: "Referrals", colour: "#e07a1f", rule: "A share of what the people you invite earn." },
-  { source: "sale", name: "Sales", colour: "#a8285f", rule: "Each paid data sale on the Marketplace, by the amount paid." },
+  { source: "sale", name: "Sales", colour: "#a8285f", rule: "Each paid data sale on the Marketplace, by the amount paid, excluding tax." },
   { source: "listing", name: "Listings", colour: "#257de0", rule: "Each new file listing on the Marketplace with a stamped data file." },
   { source: "seller_milestone", name: "Seller milestone", colour: "#b98900", rule: "Once, when your paid sales from several buyers reach a milestone." },
   { source: "welcome", name: "Welcome bonus", colour: "#5a7a2a", rule: "Once, on your first daily report." },

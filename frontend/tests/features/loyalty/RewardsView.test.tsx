@@ -199,6 +199,7 @@ describe("RewardsView", () => {
       expect(within(row(name)).getByText("0 LP")).toBeInTheDocument();
     }
     expect(within(ways).queryByText("Not open yet")).not.toBeInTheDocument();
+    expect(within(row("Sales")).getByText("Each paid data sale on the Marketplace, by the amount paid, excluding tax.")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Link Marketplace seller" }));
     expect(await screen.findByText("Linked Marketplace seller seller-42. Its listings and sales now earn LP.")).toBeInTheDocument();
