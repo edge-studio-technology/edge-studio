@@ -69,6 +69,7 @@ Controls (V1):
 - Connect tokens and the derived core API key are stored encrypted in SQLite; never returned to the frontend.
 - Device revocation is detected upstream (`DEVICE_REVOKED`) and clears local Connect state.
 - Audit events recorded on activation start and revocation.
+- The device access token also authenticates Loyalty Points check-ins, daily uptime reports, balance/referral reads, referral binding and loyalty wallet binding; it stays in the backend. Binding a different loyalty wallet applies only after the account holder confirms it on the Integritas website.
 
 Status: Mitigated.
 
@@ -82,6 +83,7 @@ Controls (V1):
 
 - The installation key is `.env` deployment configuration, or connected in the app by an admin (ADR 0049): the marketplace checks it first, and the backend stores it in the `settings` table encrypted with `APP_SECRET` (AES-256-GCM). The delivery secret is `.env` only. Neither is returned to the browser or written to logs.
 - Marketplace calls use a fixed route allowlist; payout-wallet changes are not exposed. Listing mutations require an admin session.
+- The node key signs only marketplace challenges that start with `edge-marketplace-wallet-binding:<seller id>:` or `edge-marketplace-loyalty-link:<seller id>:`, with this installation's own seller id; the loyalty link token is carried to Integritas, never stored or returned.
 - The delivery relay compares the secret in constant time and refuses every call while it is unset. The delivery service never holds the installation key.
 - The operator can rotate or revoke the installation key on the marketplace.
 
