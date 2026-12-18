@@ -41,9 +41,12 @@ Browser checks for UI changes that only had build/typecheck or unit-test verific
 ### P1
 
 - [ ] **LOYALTY-01 Port migration on a real Pi** — Rerun the installer on an install from before #265: saved `MINIMA_P2P_PORT=9003` becomes `9001`, `minima` is recreated publishing `9001` and not `9003`, a custom saved port is kept and maps to container `9001`, and the port preflight accepts the old publication.
+  - Partly verified 2026-12-18 on a Pi (0.46.0 → `dev` from-source install): host listens on `9001`, `9001` is reachable from the LAN, `9003` is closed, RPC `9005` is bound to `127.0.0.1` only. Not yet covered: a custom saved port, and the port preflight.
 - [ ] **LOYALTY-02 Inbound peers through a real router** — Forward TCP `9001` to the Pi and confirm an outside node connects in; confirm the `9003` forward is no longer needed.
 - [ ] **LOYALTY-03 Uptime sampler first hour** — On a fresh connect and after a reboot: nothing is recorded before the first check-in, `GET /api/loyalty/today` answers `404 today_unknown` until then, check-ins follow every 15 minutes (±60 s), slots fill from server time, and the boot ID changes across the reboot.
+  - Partly verified 2026-12-18 on a Pi: minute samples were continuous from first connect (17 Dec 12:59 UTC) through an installer rerun, with one missing minute during the rerun. Not yet covered: the first-check-in rules, `404 today_unknown`, check-in timing, and the boot ID across a reboot.
 - [ ] **LOYALTY-04 Daily report delivery** — After a UTC day ends, one report reaches Integritas with the previous report's hash; with Integritas unreachable, the report is retried for 7 days.
+  - Partly verified 2026-12-18 on a Pi: the 17 Dec report was delivered at 00:13 UTC on the first attempt. Not yet covered: the previous report's hash, and the 7-day retry with Integritas unreachable.
 - [ ] **LOYALTY-05 Hardware identifier on a Pi** — An older host agent sends nothing until its signed host-runtime update arrives; after it, opt-in sends the `eth0` MAC and opt-out stops it; the address appears in no log, audit row or response.
 - [ ] **LOYALTY-06 Signed links end to end** — Marketplace loyalty link and loyalty wallet binding against the live marketplace and Integritas, including a wallet change that waits for website confirmation.
 
