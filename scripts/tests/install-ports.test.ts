@@ -19,7 +19,7 @@ function bash(body: string, input = "") {
   try {
     writeFileSync(script, `
 ADVANCED_INSTALL=false
-FRONTEND_PORT=8080 MINIMA_P2P_PORT=9003 MINIMA_RPC_PORT=9005 HOST_AGENT_PORT=38182
+FRONTEND_PORT=8080 MINIMA_P2P_PORT=9001 MINIMA_RPC_PORT=9005 HOST_AGENT_PORT=38182
 CAMERA_HELPER_PORT=38180 SENSOR_HELPER_PORT=38181 MQTT_PUBLIC_PORT=1883
 ${["parse_arguments", "valid_port", "prompt_port", "configure_ports"].map(readFunction).join("\n")}
 ${readFunction("is_truthy")}
@@ -96,6 +96,36 @@ echo "$FRONTEND_PORT $MINIMA_P2P_PORT"`);
     }
   });
 
+  it("moves a saved old-default Minima port 9003 to the peer-to-peer port 9001 on rerun", () => {
+    const dir = mkdtempSync(join(tmpdir(), "install-ports-"));
+    try {
+      writeFileSync(join(dir, ".env"), "MINIMA_P2P_PORT=9003\n");
+      const run = (override: string) => bash(`
+APP_DIR='${dir.replaceAll("\\", "/")}'
+log() { :; }
+${readFunction("load_existing_config")}
+MINIMA_P2P_PORT_INPUT=${override}
+RUNTIME_BUNDLE_URL_INPUT=
+DEFAULT_MANIFEST_URL=unused
+load_existing_config
+echo "$MINIMA_P2P_PORT"`);
+      const migrated = run("");
+      assert.equal(migrated.status, 0, migrated.stderr);
+      assert.equal(migrated.stdout.trim(), "9001");
+      const explicit = run("9003");
+      assert.equal(explicit.status, 0, explicit.stderr);
+      assert.equal(explicit.stdout.trim(), "9003");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("defaults the Minima peer-to-peer port to 9001 and preflights the 9001 container port", () => {
+    assert.match(installer, /^MINIMA_P2P_PORT="\$\{MINIMA_P2P_PORT:-9001\}"$/m);
+    assert.match(installer, /\("Minima peer-to-peer", ports\[1\], "0\.0\.0\.0", "minima", "9001\/tcp", None\)/);
+    assert.equal(installer.includes(":-9003}"), false);
+  });
+
   it("retries invalid prompt input, accepts custom values, and keeps defaults on Enter", () => {
     // fd 4 supplies answers at the terminal-read boundary; fd 3 captures prompts.
     const body = `exec 4<&0 3>&1
@@ -106,7 +136,7 @@ echo "ports=$FRONTEND_PORT,$MINIMA_P2P_PORT"`;
     const result = bash(body, "65536\n08443\n\n");
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /Enter a port number from 1 to 65535/);
-    assert.match(result.stdout, /ports=8443,9003/);
+    assert.match(result.stdout, /ports=8443,9001/);
     const eof = bash(body);
     assert.notEqual(eof.status, 0);
     assert.match(eof.stderr, /terminal input ended/);
@@ -158,7 +188,7 @@ from unittest.mock import patch, MagicMock
 scope = {"__name__": "preflight"}
 exec(${JSON.stringify(match[1])}, scope)
 check = scope["check_ports"]
-args = ["/opt/edge-studio", "127.0.0.1", "8080", "9003", "9005", "38182", "38180", "38181", "1883", "false", "false", "false"]
+args = ["/opt/edge-studio", "127.0.0.1", "8080", "9001", "9005", "38182", "38180", "38181", "1883", "false", "false", "false"]
 
 class PreflightTests(unittest.TestCase):
     def run_check(self, bindings=(), busy=False, owned_helper=False, values=None):
@@ -176,7 +206,7 @@ class PreflightTests(unittest.TestCase):
         code, output, calls = self.run_check()
         self.assertEqual(code, 0, output)
         tested = {call.args[0][1] for call in calls}
-        self.assertEqual(tested, {8080, 9003, 9005, 38182})
+        self.assertEqual(tested, {8080, 9001, 9005, 38182})
 
     def test_enabled_optional_services(self):
         code, output, calls = self.run_check(values=args[:9] + ["true", "true", "true"])
@@ -196,9 +226,17 @@ class PreflightTests(unittest.TestCase):
 
     def test_owned_container_and_helper_rerun(self):
         bindings = [(address, port, service, target) for address in ("0.0.0.0", "::", "127.0.0.1")
-                    for port, service, target in [(8080, "frontend", "443/tcp"), (9003, "minima", "9003/tcp"), (9005, "minima", "9005/tcp")]]
+                    for port, service, target in [(8080, "frontend", "443/tcp"), (9001, "minima", "9001/tcp"), (9005, "minima", "9005/tcp")]]
         code, output, _ = self.run_check(bindings=bindings, busy=True, owned_helper=True)
         self.assertEqual(code, 0, output)
+
+    def test_rerun_accepts_the_legacy_minima_9003_publication_on_a_custom_port(self):
+        custom = args[:3] + ["19003"] + args[4:]
+        code, output, _ = self.run_check(bindings=[("0.0.0.0", 19003, "minima", "9003/tcp")], values=custom)
+        self.assertEqual(code, 0, output)
+        code, output, _ = self.run_check(bindings=[("0.0.0.0", 9005, "minima", "9003/tcp")], values=args)
+        self.assertEqual(code, 1)
+        self.assertIn("Minima RPC", output)
 
     def test_owned_service_cannot_claim_another_services_port(self):
         code, output, _ = self.run_check(bindings=[("0.0.0.0", 8080, "minima", "9003/tcp")])

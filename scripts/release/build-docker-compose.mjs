@@ -217,7 +217,7 @@ services:
       minima_p2pnodes: "https://spartacusrex.com/minimapeers.txt"
       minima_rescuenode: "megammr.minima.global:9001"
     ports:
-      - "\${MINIMA_P2P_PORT:-9003}:9003"
+      - "\${MINIMA_P2P_PORT:-9001}:9001"
       - "\${MINIMA_RPC_BIND:-127.0.0.1}:\${MINIMA_RPC_PORT:-9005}:9005"
     volumes:
       - \${MINIMA_DATA_DIR:-./minima}:/home/minima/data
@@ -251,7 +251,7 @@ UPDATE_AGENT_STATE_DIR=./update-agent-state
 
 # Ports
 FRONTEND_PORT=8080
-MINIMA_P2P_PORT=9003
+MINIMA_P2P_PORT=9001
 MINIMA_RPC_BIND=127.0.0.1
 MINIMA_RPC_PORT=9005
 
