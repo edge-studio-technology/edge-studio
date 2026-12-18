@@ -47,6 +47,7 @@ vi.mock("../../src/features/minima/MinimaContainerCard", () => ({
   ),
 }));
 vi.mock("../../src/features/loyalty/RewardsView", () => ({ RewardsView: () => <p>Rewards view</p> }));
+vi.mock("../../src/features/loyalty/PortForwardView", () => ({ PortForwardView: () => <p>Port forwarding view</p> }));
 
 function routedPage(initialEntry = "/node") {
   return ({ children }: { children: ReactNode }) => (
@@ -340,6 +341,19 @@ describe("MinimaPage views (LP-06)", () => {
 
     expect(screen.queryByText("Rewards view")).not.toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Node" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("opens the Port forwarding view from ?view=port and keeps it in the address", async () => {
+    const user = userEvent.setup();
+    render(<MinimaPage />, { wrapper: routedPage("/node?view=port") });
+
+    expect(screen.getByRole("tab", { name: "Port forwarding" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByText("Port forwarding view")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("tab", { name: "Rewards" }));
+    expect(screen.getByText("Rewards view")).toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: "Port forwarding" }));
+    expect(screen.getByText("Port forwarding view")).toBeInTheDocument();
   });
 
   it("shows the Node view by default", () => {

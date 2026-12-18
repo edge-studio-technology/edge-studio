@@ -76,3 +76,26 @@ export type LoyaltyReferralPage = {
   totalPages: number;
   items: LoyaltyReferralRow[];
 };
+
+// GET /api/loyalty/port-forward (LP-15): the Integritas status plus this host's LAN addresses and local setup facts.
+export type PortForwardState = "not_set_up" | "checking" | "open" | "lost" | "not_possible";
+export type PortForwardHostKind = "home" | "server";
+export type PortForwardDay = "earned" | "missed" | "none";
+export type PortForwardStatus = {
+  state: PortForwardState;
+  port: number;
+  publicAddress: string | null;
+  bonusLp: number;
+  today: { reachable: number; needed: number; total: number } | null;
+  lastCheckAt: string | null;
+  lostSince: string | null;
+  /** Oldest first; the last entry is today (UTC). */
+  days: PortForwardDay[];
+  earnedLp: number;
+  localAddress: string | null;
+  routerAddress: string | null;
+  setupAddress: string | null;
+  hostKind: PortForwardHostKind | null;
+  addressChanged: boolean;
+};
+export type PortForwardTestResult = { result: "open" | "closed"; state: PortForwardState };

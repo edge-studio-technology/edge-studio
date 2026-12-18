@@ -322,3 +322,18 @@ export async function readLoyaltyResource(accessToken: string, resource: "summar
 export async function bindLoyaltyReferralCode(accessToken: string, code: string): Promise<{ applied: true }> {
   return connectRequest<{ applied: true }>({ method: "POST", path: "/api/loyalty/referral/bind", body: { code }, accessToken });
 }
+
+/** GET /api/loyalty/port-forward — this device's port-forward bonus status (LP-15). */
+export async function readLoyaltyPortForward(accessToken: string): Promise<unknown> {
+  return connectRequest<unknown>({ method: "GET", path: "/api/loyalty/port-forward", accessToken });
+}
+
+/** POST /api/loyalty/port-forward/test — opt in with consent and probe the port once; Integritas takes the public IP from the request. */
+export async function testLoyaltyPortForward(accessToken: string, hostKind: "home" | "server"): Promise<unknown> {
+  return connectRequest<unknown>({ method: "POST", path: "/api/loyalty/port-forward/test", body: { agreed: true, hostKind }, accessToken });
+}
+
+/** POST /api/loyalty/port-forward/off — opt out; Integritas stops probing and deletes the stored public IP. */
+export async function turnOffLoyaltyPortForward(accessToken: string): Promise<unknown> {
+  return connectRequest<unknown>({ method: "POST", path: "/api/loyalty/port-forward/off", body: {}, accessToken });
+}

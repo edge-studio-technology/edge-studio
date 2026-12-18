@@ -9,6 +9,7 @@ import { Modal } from "../components/ui/Modal";
 import { Pill } from "../components/ui/Pill";
 import { TabList } from "../components/ui/TabList";
 import { RewardsView } from "../features/loyalty/RewardsView";
+import { PortForwardView } from "../features/loyalty/PortForwardView";
 import { Page } from "../components/patterns/Page";
 import { ErrorContentState } from "../components/patterns/ErrorContentState";
 import { ErrorAlert } from "../components/patterns/ErrorAlert";
@@ -357,21 +358,28 @@ function MinimaNodeView() {
 const MINIMA_VIEWS = [
   { value: "node", label: "Node" },
   { value: "rewards", label: "Rewards" },
+  { value: "port", label: "Port forwarding" },
 ] as const;
 
-/** Minima section: the node view, and the Loyalty Points Rewards view at `?view=rewards` so it survives a reload (LP-06). */
+type MinimaView = (typeof MINIMA_VIEWS)[number]["value"];
+
+function readView(value: string | null): MinimaView {
+  return value === "rewards" || value === "port" ? value : "node";
+}
+
+/** Minima section: the node view, Rewards at `?view=rewards` (LP-06) and Port forwarding at `?view=port` (LP-15), so each survives a reload. */
 export function MinimaPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const view = searchParams.get("view") === "rewards" ? "rewards" : "node";
+  const view = readView(searchParams.get("view"));
   return (
     <Page title="Minima" desc="Start, monitor, and manage the Minima node running on this device.">
       <TabList
         label="Minima views"
         options={MINIMA_VIEWS}
         value={view}
-        onChange={(next) => setSearchParams(next === "rewards" ? { view: "rewards" } : {}, { replace: true })}
+        onChange={(next) => setSearchParams(next === "node" ? {} : { view: next }, { replace: true })}
       />
-      {view === "rewards" ? <RewardsView /> : <MinimaNodeView />}
+      {view === "rewards" ? <RewardsView /> : view === "port" ? <PortForwardView /> : <MinimaNodeView />}
     </Page>
   );
 }
