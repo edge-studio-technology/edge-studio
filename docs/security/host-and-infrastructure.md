@@ -114,7 +114,7 @@ Status: Accepted risk, documented. See `.agents/rules/update-agent.md`.
 
 Risk: `install.sh` installs a root-owned `edge-studio-host-agent` service that lets the backend request narrow host hardware support actions, including enabling or disabling Raspberry Pi Camera support, GPIO container access, I2C sensor helper support, and the local MQTT broker after the app is already installed. The same token-protected service also accepts verified host runtime updates from update-agent.
 
-Impact: If the host agent or its bearer token is compromised, an attacker could perform the specific host actions implemented by the agent, including changing camera-helper/sensor-helper systemd state, changing GPIO Compose device access, toggling the MQTT Compose profile, replacing allowlisted Edge Studio host runtime files, and restarting backend/MQTT/helper containers.
+Impact: If the host agent or its bearer token is compromised, an attacker could perform the specific host actions implemented by the agent, including changing camera-helper/sensor-helper systemd state, changing GPIO Compose device access, toggling the MQTT Compose profile, replacing allowlisted Edge Studio host runtime files, and restarting backend/MQTT/helper containers. It could also read the host's built-in MAC address and its default-route local and router IPv4 addresses.
 
 Current Controls:
 
@@ -123,6 +123,7 @@ Current Controls:
 - Successful backend host-capability mutations write audit events with only capability name and resulting state; tokens, full `.env`, helper configuration, and restart payloads are not recorded.
 - The host agent requires an installer-generated bearer token that is written to `.env` and passed only to the backend container.
 - The host agent exposes fixed capability and host-runtime update endpoints only; it has no generic shell, package install, driver install, file write, or service-management proxy.
+- Two fixed, argument-free read paths serve Loyalty Points: `GET /identity/hardware` (the `eth0`, else `wlan0`, MAC address, used only after admin opt-in; [ADR 0051](../adr/0051-opt-in-hardware-identifier-on-loyalty-check-ins.md)) and `GET /network/addresses` (default-route local and router IPv4 addresses, not yet sent off the device; [ADR 0052](../adr/0052-publish-the-minima-peer-to-peer-port.md)).
 - Host runtime updates replace only allowlisted files from the verified artifact: host-agent, camera helper, sensor helper, and Mosquitto config.
 - I2C sensor support can be enabled/disabled through the host agent, and missing I2C prerequisites can be applied through a separate admin-only action that runs fixed Raspberry Pi OS commands.
 - V1 host-agent actions manage Edge Studio helper/config state and report missing OS prerequisites; automatic OS prerequisite setup is limited to the explicit I2C setup action and does not expose generic package, shell, driver, firmware, or service-management endpoints.

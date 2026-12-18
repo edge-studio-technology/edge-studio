@@ -46,10 +46,11 @@ Edge Studio sends data only to the services it is built to use, and keeps everyt
 
 - **Minima network:** the bundled Minima node connects to Minima peers, fetches a peer list from `spartacusrex.com` and uses `megammr.minima.global` to resync, like any Minima node.
 - **Integritas:** when you connect Edge Studio to Integritas, it sends the hashes you choose to stamp, and the feedback you choose to send, to `integritas.technology`.
-- **Data Marketplace:** when you connect to the marketplace, it sends your listings and serves the data you sell to buyers.
+- **Integritas Loyalty Points:** while Edge Studio is connected to Integritas, it sends a check-in every 15 minutes and one daily uptime report (device ID, uptime bitmap, host boot IDs, app version) to `integritas.technology`; the host's MAC address is added only after an admin opts in. See [Backend API](#backend-api).
+- **Data Marketplace:** when you connect to the marketplace, it sends your listings, the size and fingerprint of a file listing's data file when you publish it, and serves the data you sell to buyers.
 - **Your own devices and services:** the HTTP, webhook and MQTT sources and targets you configure.
 
-Edge Studio has no analytics or telemetry. Device system data includes the hostname and local IP addresses only when a source opts in, and never public IP addresses.
+Edge Studio has no analytics, and sends no telemetry beyond the Loyalty Points check-ins and uptime reports above. Device system data includes the hostname and local IP addresses only when a source opts in, and never public IP addresses.
 
 ## Installation On Raspberry Pi
 
