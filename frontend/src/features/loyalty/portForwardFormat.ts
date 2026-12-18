@@ -37,10 +37,10 @@ export function todayInWords(today: PortForwardStatus["today"], bonusLp: number)
   return `${Math.floor((today.reachable / today.needed) * 100)}% of the way to ${goal}`;
 }
 
-/** UTC dates of the 14-day row, oldest first, the last one today. */
+/** UTC dates of the days before today, oldest first, the last one yesterday. Today is shown on its own. */
 export function dayLabels(count: number, nowMs: number): string[] {
   return Array.from({ length: count }, (_, index) => {
-    const at = new Date(nowMs - (count - 1 - index) * DAY_MS);
+    const at = new Date(nowMs - (count - index) * DAY_MS);
     return `${at.getUTCDate()} ${MONTHS[at.getUTCMonth()]}`;
   });
 }

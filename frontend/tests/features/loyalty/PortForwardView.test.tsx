@@ -111,6 +111,22 @@ describe("PortForwardView before setup", () => {
     renderView();
     expect(await screen.findByRole("link", { name: "Connect Integritas to start earning" })).toBeInTheDocument();
   });
+
+  it("shows an error state with a retry when the backend cannot be reached", async () => {
+    api.getPortForward.mockRejectedValueOnce(new TypeError("Failed to fetch")).mockResolvedValue(status());
+    const user = userEvent.setup();
+    renderView();
+
+    expect(await screen.findByText("Edge Studio couldn't reach the backend service. It may be restarting.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Try again|Retry/ }));
+    expect(await screen.findByRole("button", { name: "Set up port forwarding" })).toBeInTheDocument();
+  });
+
+  it("fills the page width so the side-by-side layouts can apply", async () => {
+    const { container } = renderView();
+    await screen.findByRole("button", { name: "Set up port forwarding" });
+    expect(container.querySelector(".\\@container")).toHaveClass("w-full");
+  });
 });
 
 describe("PortForwardView setup steps", () => {
@@ -205,6 +221,14 @@ describe("PortForwardView setup steps", () => {
 });
 
 describe("PortForwardView after setup", () => {
+  it("reads naturally when the bonus is not switched on yet", async () => {
+    api.getPortForward.mockResolvedValue(working({ bonusLp: 0 }));
+    renderView();
+
+    expect(await screen.findByText("The LP bonus isn't switched on yet. Port forwarding still lets other Minima nodes reach this device.")).toBeInTheDocument();
+    expect(screen.queryByText(/Bonus not switched on yet while/)).not.toBeInTheDocument();
+  });
+
   it("shows the state as text, today's progress in words and the last 14 days without colour alone", async () => {
     api.getPortForward.mockResolvedValue(working());
     renderView();

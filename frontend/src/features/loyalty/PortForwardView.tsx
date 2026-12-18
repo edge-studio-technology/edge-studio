@@ -1,12 +1,14 @@
 import { Check, X } from "lucide-react";
 import { useContext, useState } from "react";
 import { CopyableCode } from "../../components/patterns/CopyableCode";
+import { ErrorContentState } from "../../components/patterns/ErrorContentState";
 import { LoadingState } from "../../components/patterns/LoadingState";
 import { useToast } from "../../components/ToastProvider";
 import { Button } from "../../components/ui/Button";
 import { Disclosure } from "../../components/ui/Disclosure";
 import { Pill } from "../../components/ui/Pill";
 import { Card } from "../../components/ui/Card";
+import { describeLoadFailure } from "../../lib/errors";
 import { AuthContext } from "../auth/hooks";
 import { confirmRouterMismatch, getPortForward, testPortForward, turnOffPortForward } from "./loyaltyApi";
 import { formatCountdown, formatLp, formatUtc } from "./loyaltyFormat";
@@ -128,12 +130,16 @@ export function PortForwardView() {
   };
 
   if (resource.state === "loading") return <LoadingState title="Loading port forwarding…" />;
-  if (resource.state === "failed") return <LoyaltyLoadMessage failure={resource.failure} onRetry={resource.reload} />;
+  if (resource.state === "failed") {
+    // "Not switched on" and "not connected" keep the LP-06 message every LP screen shares; anything else is a load failure.
+    if (resource.failure !== "unavailable") return <LoyaltyLoadMessage failure={resource.failure} />;
+    return <ErrorContentState title="Port forwarding unavailable" description={describeLoadFailure(resource.error)} onRetry={resource.reload} />;
+  }
 
   const status = resource.data;
   if (status.state === "not_set_up") {
     return (
-      <div className="gap-detail-next grid @container">
+      <div className="gap-detail-next grid w-full @container">
         <PortForwardSetup status={status} canChange={isAdmin} tester={tester} onConfirmMismatch={confirmMismatch} />
       </div>
     );
@@ -142,7 +148,7 @@ export function PortForwardView() {
   const hostKind = status.hostKind ?? "home";
   const showCauses = status.state === "lost" || (status.state === "checking" && lastResult === "closed");
   return (
-    <div className="gap-detail-next grid @container">
+    <div className="gap-detail-next grid w-full @container">
       <Card className="gap-detail-next grid w-full">
         <div className="gap-detail-next flex flex-wrap items-center justify-between">
           <h2 className="type-title text-text-primary m-0">Port forwarding</h2>
@@ -150,7 +156,11 @@ export function PortForwardView() {
             {STATE_LABELS[status.state]}
           </Pill>
         </div>
-        <p className="type-meta text-text-tertiary m-0">{bonusText(status.bonusLp)} while other Minima nodes can reach this device.</p>
+        <p className="type-meta text-text-tertiary m-0">
+          {status.bonusLp > 0
+            ? `${bonusText(status.bonusLp)} while other Minima nodes can reach this device.`
+            : "The LP bonus isn't switched on yet. Port forwarding still lets other Minima nodes reach this device."}
+        </p>
         <PortForwardPath reach={reachOf(status.state)} hostKind={hostKind} stateText={stateText(status)} />
         {lastResult === "open" && status.state !== "lost" ? (
           <p role="status" className="type-body text-text-success m-0 font-medium">

@@ -41,11 +41,11 @@ describe("todayInWords", () => {
 });
 
 describe("dayLabels", () => {
-  it("labels 14 UTC days, oldest first and today last", () => {
+  it("labels the 14 UTC days before today, oldest first and yesterday last", () => {
     const labels = dayLabels(14, Date.parse("2026-12-18T10:00:00.000Z"));
     expect(labels).toHaveLength(14);
-    expect(labels[0]).toBe("5 Dec");
-    expect(labels[13]).toBe("18 Dec");
+    expect(labels[0]).toBe("4 Dec");
+    expect(labels[13]).toBe("17 Dec");
   });
 });
 

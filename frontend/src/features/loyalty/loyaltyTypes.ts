@@ -89,7 +89,7 @@ export type PortForwardStatus = {
   today: { reachable: number; needed: number; total: number } | null;
   lastCheckAt: string | null;
   lostSince: string | null;
-  /** Oldest first; the last entry is today (UTC). */
+  /** The 14 UTC days before today, oldest first; the last entry is yesterday. */
   days: PortForwardDay[];
   earnedLp: number;
   localAddress: string | null;
