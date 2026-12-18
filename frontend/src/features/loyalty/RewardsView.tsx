@@ -213,7 +213,7 @@ function SellerLinkCard() {
     setBusy(true);
     try {
       const linked = await linkLoyaltySeller();
-      setResult({ ok: true, text: `Linked Marketplace seller ${linked.sellerId}. Its listings now earn LP.` });
+      setResult({ ok: true, text: `Linked Marketplace seller ${linked.sellerId}. Its listings and sales now earn LP.` });
     } catch (error) {
       setResult({ ok: false, text: (error as ApiError).message || "The seller could not be linked. Try again later." });
     } finally {
@@ -221,7 +221,7 @@ function SellerLinkCard() {
     }
   };
   return (
-    <Section title="Marketplace seller" note="Link this installation's Marketplace seller to your Integritas account so its listings earn LP.">
+    <Section title="Marketplace seller" note="Link this installation's Marketplace seller to your Integritas account so its listings and sales earn LP.">
       <div>
         <Button type="button" variant="secondary" disabled={busy} onClick={() => void link()}>
           Link Marketplace seller
