@@ -17,6 +17,7 @@ const api = vi.hoisted(() => ({
 }));
 vi.mock("../../../src/features/loyalty/loyaltyApi", () => api);
 vi.mock("../../../src/features/loyalty/LoyaltyHardwareIdCard", () => ({ LoyaltyHardwareIdCard: () => null }));
+vi.mock("../../../src/features/loyalty/LoyaltyWalletSection", () => ({ LoyaltyWalletSection: () => <h2>Payout wallet</h2> }));
 vi.mock("../../../src/features/auth/hooks", () => ({ useAuth: () => ({ user: { role: "admin" } }) }));
 
 const failure = (status: number, errorCode?: string) => Object.assign(new Error("refused"), { status, errorCode });
@@ -111,6 +112,16 @@ describe("RewardsView", () => {
     // A new account can still enter the code of the person who invited it (FR-155).
     expect(await screen.findByLabelText("Invite code")).toBeInTheDocument();
     expect(screen.queryByText("0 LP")).not.toBeInTheDocument();
+    // A wallet can be linked before the first LP is earned (08j).
+    expect(screen.getByRole("heading", { name: "Payout wallet" })).toBeInTheDocument();
+  });
+
+  it("shows the payout wallet right below the ways to earn (08j)", async () => {
+    renderView();
+
+    const ways = await screen.findByRole("heading", { name: "Ways to earn LP" });
+    const headings = screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent);
+    expect(headings.indexOf("Payout wallet")).toBe(headings.indexOf(ways.textContent) + 1);
   });
 
   it.each([

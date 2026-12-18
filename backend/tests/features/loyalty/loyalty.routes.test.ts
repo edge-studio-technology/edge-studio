@@ -107,6 +107,16 @@ describe("GET /api/loyalty display routes", () => {
     assert.deepEqual(display.readLoyaltyDisplay.mock.calls[0], ["summary", {}]);
   });
 
+  it("lets any signed-in user read the payout wallet status (08j)", async () => {
+    display.readLoyaltyDisplay.mockResolvedValue({ data: { state: "linked", address: "MxG0AAA" } });
+
+    const res = await request(server).get("/api/loyalty/wallet").set("x-test-role", "viewer");
+
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body, { state: "linked", address: "MxG0AAA" });
+    assert.deepEqual(display.readLoyaltyDisplay.mock.calls[0], ["wallet", {}]);
+  });
+
   it("passes an allowed earnings range, defaulting to 30 days", async () => {
     await request(server).get("/api/loyalty/earnings?range=12m");
     await request(server).get("/api/loyalty/earnings");

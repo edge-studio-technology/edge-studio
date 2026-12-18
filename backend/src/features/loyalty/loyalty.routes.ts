@@ -36,6 +36,9 @@ async function sendLoyaltyDisplay(res: import("express").Response, resource: Loy
 // The owner's own Loyalty Points, read from Integritas with this device's token (LP-06). Any signed-in user may read them.
 loyaltyRouter.get("/summary", (_req, res) => sendLoyaltyDisplay(res, "summary", {}));
 
+// The payout wallet, a change waiting for confirmation on the Integritas website, and the 24-hour hold (08j).
+loyaltyRouter.get("/wallet", (_req, res) => sendLoyaltyDisplay(res, "wallet", {}));
+
 loyaltyRouter.get("/earnings", (req, res) => {
   const range = (req.query.range ?? "30d") as LoyaltyDisplayQuery["range"];
   if (!RANGES.includes(range as (typeof RANGES)[number])) return badRequest(res, "range must be 7d, 30d, 90d or 12m", { field: "range" });

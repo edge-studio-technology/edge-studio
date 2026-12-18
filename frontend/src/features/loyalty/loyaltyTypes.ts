@@ -99,3 +99,15 @@ export type PortForwardStatus = {
   addressChanged: boolean;
 };
 export type PortForwardTestResult = { result: "open" | "closed"; state: PortForwardState };
+
+/** GET /api/loyalty/wallet, passed through from Integritas (08j). A pending change wins over the 24-hour hold. */
+export type LoyaltyWalletStatus = {
+  state: "none" | "linked" | "pending" | "hold";
+  address: string | null;
+  pendingAddress: string | null;
+  pendingExpiresAt: string | null;
+  holdUntil: string | null;
+  confirmUrl: string;
+};
+
+export type LoyaltyWalletBindResult = { status: "bound" | "unchanged" | "pending_confirmation"; address: string };

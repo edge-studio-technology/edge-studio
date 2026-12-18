@@ -6,6 +6,8 @@ import type {
   LoyaltyReferralPage,
   LoyaltySummary,
   LoyaltyToday,
+  LoyaltyWalletBindResult,
+  LoyaltyWalletStatus,
   PortForwardHostKind,
   PortForwardStatus,
   PortForwardTestResult,
@@ -22,3 +24,5 @@ export const getPortForward = () => getJson<PortForwardStatus>("/api/loyalty/por
 export const testPortForward = (hostKind: PortForwardHostKind) => postJson<PortForwardTestResult>("/api/loyalty/port-forward/test", { agreed: true, hostKind });
 export const turnOffPortForward = () => postJson<{ state: "not_set_up" }>("/api/loyalty/port-forward/off", {});
 export const confirmRouterMismatch = () => postJson<PortForwardStatus>("/api/loyalty/port-forward/router-mismatch", { confirmed: true });
+export const getLoyaltyWallet = () => getJson<LoyaltyWalletStatus>("/api/loyalty/wallet");
+export const bindLoyaltyWallet = () => postJson<LoyaltyWalletBindResult>("/api/loyalty/wallet", {});
