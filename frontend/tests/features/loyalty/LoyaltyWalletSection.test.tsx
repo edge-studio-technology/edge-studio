@@ -69,6 +69,15 @@ describe("LoyaltyWalletSection (08j)", () => {
     expect(screen.queryByRole("button", { name: /wallet/i })).not.toBeInTheDocument();
   });
 
+  it("keeps showing the 24-hour hold while a newer change waits for confirmation", async () => {
+    vi.useFakeTimers({ now: new Date("2026-12-18T15:00:00.000Z"), toFake: ["Date"] });
+    api.getLoyaltyWallet.mockResolvedValue(status("pending", { holdUntil: "2026-12-19T09:05:00.000Z" }));
+    renderSection();
+
+    expect(await screen.findByText("Confirm the change")).toBeInTheDocument();
+    expect(screen.getByText(/You can redeem again from 19 Dec 2026, 09:05 UTC/)).toBeInTheDocument();
+  });
+
   it("says a pending change expired and lets an admin start again", async () => {
     vi.useFakeTimers({ now: new Date("2026-12-20T00:00:00.000Z"), toFake: ["Date"] });
     api.getLoyaltyWallet.mockResolvedValue(status("pending"));

@@ -55,6 +55,10 @@ function Warning({ children }: { children: ReactNode }) {
   );
 }
 
+function HoldNotice({ until }: { until: string }) {
+  return <Warning>You can redeem again from {formatUtc(until)}. We wait 24 hours after a wallet change, in case someone else changed it.</Warning>;
+}
+
 const BACKUP_WARNING = "If this wallet is on an Edge Studio device and the device breaks, its MINIMA is lost unless you have a backup.";
 
 function LinkDialog({ onClose, onLinked }: { onClose: () => void; onLinked: (result: LoyaltyWalletBindResult) => void }) {
@@ -143,6 +147,7 @@ export function LoyaltyWalletSection() {
               Confirm or cancel on the Integritas website
             </a>
           </Warning>
+          {status.holdUntil ? <HoldNotice until={status.holdUntil} /> : null}
         </>
       );
     } else if (shown === "expired") {
@@ -159,9 +164,7 @@ export function LoyaltyWalletSection() {
       body = (
         <>
           <WalletRow label="Wallet" address={status.address} />
-          {shown === "hold" && status.holdUntil ? (
-            <Warning>You can redeem again from {formatUtc(status.holdUntil)}. We wait 24 hours after a wallet change, in case someone else changed it.</Warning>
-          ) : null}
+          {shown === "hold" && status.holdUntil ? <HoldNotice until={status.holdUntil} /> : null}
           <Warning>{BACKUP_WARNING}</Warning>
         </>
       );
