@@ -15,6 +15,8 @@ vi.mock("../../../src/features/loyalty/loyaltyReferral.service.js", () => referr
 vi.mock("../../../src/features/loyalty/loyaltyUptime.service.js", () => uptime);
 const hardware = vi.hoisted(() => ({ getHardwareIdConsent: vi.fn(), setHardwareIdConsent: vi.fn() }));
 vi.mock("../../../src/features/loyalty/loyaltyHardwareId.service.js", () => hardware);
+const portForward = vi.hoisted(() => ({ readPortForward: vi.fn(), testPortForward: vi.fn(), turnOffPortForward: vi.fn(), setRouterMismatch: vi.fn() }));
+vi.mock("../../../src/features/loyalty/loyaltyPortForward.service.js", () => portForward);
 
 let server: http.Server;
 let teardown: () => void;
@@ -252,5 +254,93 @@ describe("/api/loyalty/hardware-id (FR-148 consent)", () => {
     assert.equal((await request(server).post("/api/loyalty/hardware-id").send({ enabled: "yes" })).status, 400);
     assert.equal((await request(server).post("/api/loyalty/hardware-id").send({})).status, 400);
     assert.equal(hardware.setHardwareIdConsent.mock.calls.length, 0);
+  });
+});
+
+describe("/api/loyalty/port-forward (LP-15)", () => {
+  beforeEach(() => {
+    for (const mock of Object.values(portForward)) mock.mockReset();
+    portForward.readPortForward.mockResolvedValue({ data: { state: "open", port: 9001 } });
+    portForward.testPortForward.mockResolvedValue({ data: { result: "open", state: "checking" } });
+    portForward.turnOffPortForward.mockResolvedValue({ data: { state: "not_set_up" } });
+  });
+
+  it("lets any signed-in user read the status", async () => {
+    const res = await request(server).get("/api/loyalty/port-forward").set("x-test-role", "viewer");
+
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body, { state: "open", port: 9001 });
+  });
+
+  it("passes a read refusal through with its status and errorCode", async () => {
+    portForward.readPortForward.mockResolvedValue({ refused: { status: 503, errorCode: "integritas_unavailable", message: "Port forwarding could not be loaded." } });
+
+    const res = await request(server).get("/api/loyalty/port-forward");
+
+    assert.equal(res.status, 503);
+    assert.equal(res.body.errorCode, "integritas_unavailable");
+  });
+
+  it("needs an admin to test, turn off or confirm the router address", async () => {
+    for (const path of ["/api/loyalty/port-forward/test", "/api/loyalty/port-forward/off", "/api/loyalty/port-forward/router-mismatch"]) {
+      assert.equal((await request(server).post(path).set("x-test-role", "viewer").send({ agreed: true, hostKind: "home", confirmed: true })).status, 403);
+    }
+    assert.equal(portForward.testPortForward.mock.calls.length, 0);
+    assert.equal(portForward.turnOffPortForward.mock.calls.length, 0);
+    assert.equal(portForward.setRouterMismatch.mock.calls.length, 0);
+  });
+
+  it("refuses a test without the owner's consent", async () => {
+    const res = await request(server).post("/api/loyalty/port-forward/test").send({ hostKind: "home" });
+
+    assert.equal(res.status, 400);
+    assert.equal(portForward.testPortForward.mock.calls.length, 0);
+  });
+
+  it("refuses a test with an unknown host kind", async () => {
+    const res = await request(server).post("/api/loyalty/port-forward/test").send({ agreed: true, hostKind: "desktop" });
+
+    assert.equal(res.status, 400);
+    assert.equal(portForward.testPortForward.mock.calls.length, 0);
+  });
+
+  it("runs the test with the host kind and the admin's id", async () => {
+    const res = await request(server).post("/api/loyalty/port-forward/test").send({ agreed: true, hostKind: "server" });
+
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body, { result: "open", state: "checking" });
+    assert.deepEqual(portForward.testPortForward.mock.calls[0], ["server", "admin-1"]);
+  });
+
+  it("passes a test refusal through, such as the hourly test limit", async () => {
+    portForward.testPortForward.mockResolvedValue({ refused: { status: 429, errorCode: "port_forward_rate_limited", message: "Too many tests." } });
+
+    const res = await request(server).post("/api/loyalty/port-forward/test").send({ agreed: true, hostKind: "home" });
+
+    assert.equal(res.status, 429);
+    assert.equal(res.body.errorCode, "port_forward_rate_limited");
+  });
+
+  it("turns it off", async () => {
+    const res = await request(server).post("/api/loyalty/port-forward/off").send({});
+
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body, { state: "not_set_up" });
+    assert.deepEqual(portForward.turnOffPortForward.mock.calls[0], ["admin-1"]);
+  });
+
+  it("stores the router-address confirmation and answers with the new status", async () => {
+    const res = await request(server).post("/api/loyalty/port-forward/router-mismatch").send({ confirmed: true });
+
+    assert.equal(res.status, 200);
+    assert.deepEqual(portForward.setRouterMismatch.mock.calls[0], [true, "admin-1"]);
+    assert.deepEqual(res.body, { state: "open", port: 9001 });
+  });
+
+  it("refuses a router-address confirmation that is not true or false", async () => {
+    const res = await request(server).post("/api/loyalty/port-forward/router-mismatch").send({ confirmed: "yes" });
+
+    assert.equal(res.status, 400);
+    assert.equal(portForward.setRouterMismatch.mock.calls.length, 0);
   });
 });

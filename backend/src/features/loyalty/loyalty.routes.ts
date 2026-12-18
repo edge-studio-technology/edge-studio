@@ -7,6 +7,7 @@ import { readLoyaltyDisplay, type LoyaltyDisplayQuery, type LoyaltyDisplayResour
 import { getHardwareIdConsent, setHardwareIdConsent } from "./loyaltyHardwareId.service.js";
 import { getLoyaltyToday } from "./loyaltyUptime.service.js";
 import { bindLoyaltyReferral } from "./loyaltyReferral.service.js";
+import { readPortForward, setRouterMismatch, testPortForward, turnOffPortForward, type PortForwardResult } from "./loyaltyPortForward.service.js";
 
 export const loyaltyRouter = Router();
 
@@ -86,4 +87,33 @@ loyaltyRouter.post("/hardware-id", requireRole("admin"), (req, res) => {
   if (typeof enabled !== "boolean") return badRequest(res, "enabled must be true or false", { field: "enabled" });
   setHardwareIdConsent(enabled, req.user?.id ?? null);
   return res.json(getHardwareIdConsent());
+});
+
+function sendPortForward(res: import("express").Response, result: PortForwardResult<unknown>) {
+  if ("data" in result) return res.json(result.data);
+  const { status, errorCode, message } = result.refused;
+  const error = status === 503 ? systemError({ type: "dependency_unavailable", message }) : appError({ type: errorCode, message });
+  return sendApiError(res, status, error, { errorCode });
+}
+
+// LP-15 port-forward bonus: Integritas status plus this host's LAN addresses. Any signed-in user may read it.
+loyaltyRouter.get("/port-forward", async (_req, res) => sendPortForward(res, await readPortForward()));
+
+// Opt-in and one test (about 25 s). Needs the owner's consent to Integritas storing the public IP address.
+loyaltyRouter.post("/port-forward/test", requireRole("admin"), async (req, res) => {
+  if (req.body?.agreed !== true) return badRequest(res, "agreed must be true", { field: "agreed" });
+  const hostKind: unknown = req.body?.hostKind;
+  if (hostKind !== "home" && hostKind !== "server") return badRequest(res, "hostKind must be home or server", { field: "hostKind" });
+  return sendPortForward(res, await testPortForward(hostKind, req.user?.id ?? null));
+});
+
+// Opt-out: stops the bonus and deletes the stored public IP address at Integritas.
+loyaltyRouter.post("/port-forward/off", requireRole("admin"), async (req, res) => sendPortForward(res, await turnOffPortForward(req.user?.id ?? null)));
+
+// The owner confirms the router's internet address differs from the public one, so the provider does not allow it.
+loyaltyRouter.post("/port-forward/router-mismatch", requireRole("admin"), async (req, res) => {
+  const confirmed: unknown = req.body?.confirmed;
+  if (typeof confirmed !== "boolean") return badRequest(res, "confirmed must be true or false", { field: "confirmed" });
+  setRouterMismatch(confirmed, req.user?.id ?? null);
+  return sendPortForward(res, await readPortForward());
 });

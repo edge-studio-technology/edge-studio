@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { Link } from "react-router-dom";
 import { AlertTriangle, Star } from "lucide-react";
 import type { ApiError } from "../../lib/api";
 import { Button } from "../../components/ui/Button";
@@ -166,6 +167,10 @@ function WaysToEarn({ earnings }: { earnings: LoyaltyResource<LoyaltyEarnings> }
             </span>
             {entry.notOpen ? (
               <span className="text-text-tertiary">Not open yet</span>
+            ) : entry.source === "port_forward" && earnings.state === "ready" && !earnings.data.totals.port_forward ? (
+              <Link to="/node?view=port" className="underline">
+                Finish setting up
+              </Link>
             ) : (
               <span className="tabular-nums">{earnings.state === "ready" ? formatLp(earnings.data.totals[entry.source] ?? 0) : ""}</span>
             )}

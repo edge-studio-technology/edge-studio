@@ -82,7 +82,7 @@ curl -fsSL https://raw.githubusercontent.com/edge-studio-technology/edge-studio/
 
 Other port variables are `MINIMA_P2P_PORT`, `HOST_AGENT_PORT`, `CAMERA_HELPER_PORT`, `SENSOR_HELPER_PORT`, `MQTT_PUBLIC_PORT`, and `DISPLAY_HELPER_PORT`. The preflight requires Python 3; if it is missing, run `sudo apt-get install python3` first. If Docker is already installed, its daemon must be running for the publication check. After installation, use the HTTPS URL printed by the installer with your selected frontend port.
 
-The Minima peer-to-peer port (`MINIMA_P2P_PORT`, default `9001`) is the only Minima port published on the network; RPC stays on `127.0.0.1`. Keep it at `9001` if other nodes should reach yours: the node tells its peers its own port, `9001`, so a different host port still works for outgoing links but not for incoming ones. Forwarding TCP `9001` on your router to the Pi, and nothing else, lets nodes that dial your public IP on port `9001` connect in. The node does not yet advertise its public address, so peers that only hear of it from other nodes may not connect back.
+The Minima peer-to-peer port (`MINIMA_P2P_PORT`, default `9001`) is the only Minima port published on the network; RPC stays on `127.0.0.1`. Keep it at `9001` if other nodes should reach yours: the node tells its peers its own port, `9001`, so a different host port still works for outgoing links but not for incoming ones. Forwarding TCP `9001` on your router to the Pi, and nothing else, lets nodes that dial your public IP on port `9001` connect in. The node does not yet advertise its public address, so peers that only hear of it from other nodes may not connect back. The Minima page's Port forwarding view (`/node?view=port`) guides you through it and tests the port from outside your network.
 
 ### Verified Install (recommended)
 
@@ -1066,6 +1066,17 @@ POST  /api/loyalty/hardware-id   { "enabled": true|false } → { enabled, suppor
 ```
 
 Off by default. When an admin turns it on in the Rewards view, the backend asks the host agent (`GET /identity/hardware`) for the host's built-in `eth0` MAC address, falling back to `wlan0` (locally administered and all-zero addresses are skipped), keeps it in memory, and sends it as `hardwareId` with each loyalty check-in. Integritas stores only a keyed hash of it for 12 months. Edge Studio stores only the consent flag; the address is never stored, logged or returned. `supported` is `false` on the desktop edition and without a host agent, and then nothing is sent; an older host agent sends nothing until its signed host-runtime update arrives. Changes are recorded in `audit_events`. See [ADR 0051](docs/adr/0051-opt-in-hardware-identifier-on-loyalty-check-ins.md).
+
+Loyalty port forwarding (session required; testing and turning off are admin only):
+
+```text
+GET   /api/loyalty/port-forward
+POST  /api/loyalty/port-forward/test              { "agreed": true, "hostKind": "home"|"server" }
+POST  /api/loyalty/port-forward/off
+POST  /api/loyalty/port-forward/router-mismatch   { "confirmed": true|false }
+```
+
+`GET` reads the port-forward bonus status from Integritas Connect with this device's access token (`state`: `not_set_up`, `checking`, `open`, `lost` or `not_possible`; `port`, `publicAddress`, `bonusLp`, `today`, `lastCheckAt`, `lostSince`, `days` (the 14 days before today, oldest first), `earnedLp`) and adds `localAddress` and `routerAddress` from the host agent (`null` without one), `setupAddress` (the local address when a test last passed), `hostKind` and `addressChanged`. `POST /test` needs `agreed: true`, the owner's consent to Integritas storing the connection's public IP address and checking the port every 15 minutes; Integritas tests the port once (about 25 seconds) and answers `{ result: "open"|"closed", state }`. `POST /off` stops the bonus; Integritas deletes the stored public IP address and Edge Studio forgets its local setup values. `POST /router-mismatch` records the owner's confirmation that the router shows an internet (WAN) address other than `publicAddress`; the state is then `not_possible` until a test passes or the bonus is turned off, and the route answers the new status. Refusals follow the display routes (`404 loyalty_not_enabled`, `409 integritas_not_connected`, `503 integritas_unavailable`); a rule Integritas checks, such as its test limit, answers its own status with `errorCode: "port_forward_<code>"`. Tests, turning off and confirmations are recorded in `audit_events`. The Minima page's Port forwarding view (`/node?view=port`) shows the bonus, a four-step setup at home (three on a rented server), the daily progress and the last 14 days. See [ADR 0053](docs/adr/0053-port-forward-bonus-setup-proxied-to-integritas.md).
 
 Data Marketplace delivery service (no session; `Authorization: Bearer <MARKETPLACE_DELIVERY_SECRET>`):
 

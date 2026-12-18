@@ -5,7 +5,7 @@ import type { LoadFailureKind } from "./loyaltyTypes";
 export type LoyaltyResource<T> =
   | { state: "loading"; reload: () => void }
   | { state: "ready"; data: T; reload: () => void }
-  | { state: "failed"; failure: LoadFailureKind; reload: () => void };
+  | { state: "failed"; failure: LoadFailureKind; error: unknown; reload: () => void };
 
 /**
  * Loads one part of an LP screen on its own (LP-06: one failed part never blanks the page). Only the newest request
@@ -13,7 +13,7 @@ export type LoyaltyResource<T> =
  */
 export function useLoyaltyResource<T>(load: () => Promise<T>, key: string, options: { enabled?: boolean; intervalMs?: number } = {}): LoyaltyResource<T> {
   const { enabled = true, intervalMs } = options;
-  const [result, setResult] = useState<{ state: "loading" } | { state: "ready"; data: T } | { state: "failed"; failure: LoadFailureKind }>({ state: "loading" });
+  const [result, setResult] = useState<{ state: "loading" } | { state: "ready"; data: T } | { state: "failed"; failure: LoadFailureKind; error: unknown }>({ state: "loading" });
   const loadRef = useRef(load);
   loadRef.current = load;
   const latest = useRef(0);
@@ -28,7 +28,7 @@ export function useLoyaltyResource<T>(load: () => Promise<T>, key: string, optio
       } catch (error) {
         if (request !== latest.current) return;
         // A failed quiet refresh keeps the last loaded data on screen.
-        setResult((current) => (quiet && current.state === "ready" ? current : { state: "failed", failure: loadFailureKind(error) }));
+        setResult((current) => (quiet && current.state === "ready" ? current : { state: "failed", failure: loadFailureKind(error), error }));
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` stands for everything `load` depends on

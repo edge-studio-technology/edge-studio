@@ -205,6 +205,19 @@ describe("RewardsView", () => {
     expect(await screen.findByText("Linked Marketplace seller seller-42. Its listings and sales now earn LP.")).toBeInTheDocument();
   });
 
+  it("links port forwarding to its setup until it has earned LP (LP-15)", async () => {
+    const { unmount } = renderView();
+
+    const link = await screen.findByRole("link", { name: "Finish setting up" });
+    expect(link).toHaveAttribute("href", "/node?view=port");
+    unmount();
+
+    api.getLoyaltyEarnings.mockResolvedValue({ ...earnings, totals: { ...earnings.totals, port_forward: 60 } });
+    renderView();
+    expect((await screen.findAllByText("60 LP")).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("link", { name: "Finish setting up" })).not.toBeInTheDocument();
+  });
+
   it("never shows a MINIMA value (FR-170)", async () => {
     renderView();
     await screen.findByText("12,480 LP");
