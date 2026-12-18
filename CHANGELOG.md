@@ -4,6 +4,55 @@ All notable changes to `edge-studio` are documented in this file.
 
 New releases are prepared by release-please from Conventional commit subjects; see [the release guide](docs/guides/releases.md). Earlier entries retain their original Keep a Changelog format.
 
+## [0.49.0](https://github.com/edge-studio-technology/edge-studio/compare/v0.48.0...v0.49.0) (2026-12-18)
+
+
+### Features
+
+* add the port forwarding setup tab with the +20 LP bonus status ([5188102](https://github.com/edge-studio-technology/edge-studio/commit/518810266c76718fe91f2e7df89d90ab9614f74e))
+* add the port forwarding setup tab with the +20 LP bonus status ([f5e8d6e](https://github.com/edge-studio-technology/edge-studio/commit/f5e8d6ef4c80646afb9e568bd422cb322d127117))
+* **loyalty:** bind the loyalty payout wallet with a signed proof ([ffbe342](https://github.com/edge-studio-technology/edge-studio/commit/ffbe342b2aca85470eb874db2602ade06521ab03))
+* **loyalty:** bind the loyalty payout wallet with a signed proof ([7fdb294](https://github.com/edge-studio-technology/edge-studio/commit/7fdb2945a7e65416eccdfc465e07dbc90d36ff38))
+* **loyalty:** open sales and the seller milestone in the Rewards view ([01b2351](https://github.com/edge-studio-technology/edge-studio/commit/01b235168f6f72313f0527548a3ed98dd20115d9))
+* **loyalty:** open sales and the seller milestone in the Rewards view ([#1552](https://github.com/edge-studio-technology/edge-studio/issues/1552)) ([2e03873](https://github.com/edge-studio-technology/edge-studio/commit/2e03873540f8015c89cd0323325d51a696149094))
+* **loyalty:** record uptime and send daily reports to Integritas ([049074a](https://github.com/edge-studio-technology/edge-studio/commit/049074a19945f5c70347966a7c66cbe1ff132cb2))
+* **loyalty:** record uptime and send daily reports to Integritas ([ab3ea09](https://github.com/edge-studio-technology/edge-studio/commit/ab3ea09334e265a82386e9411551beacdf28412e))
+* **loyalty:** send the host MAC address with check-ins after admin opt-in ([a954ace](https://github.com/edge-studio-technology/edge-studio/commit/a954aced862ea7ab478dc0d38b6abad7f58622f7))
+* **loyalty:** send the host MAC address with check-ins after admin opt-in ([5b4c0c7](https://github.com/edge-studio-technology/edge-studio/commit/5b4c0c76b05fadc5033fe6f2050cb14f34e8a70d))
+* **loyalty:** send the listing's data file size at publish and mark sales not open yet ([b2d3011](https://github.com/edge-studio-technology/edge-studio/commit/b2d30118d9ef924005c71f17b3d647fb99b0e9e3))
+* **loyalty:** send the listing's data file size at publish and mark sales not open yet ([7c6510d](https://github.com/edge-studio-technology/edge-studio/commit/7c6510d3d74bf89ee7252debbd9b709695d685c3))
+* **loyalty:** show and enter Loyalty Points referral codes in Rewards ([3163d14](https://github.com/edge-studio-technology/edge-studio/commit/3163d140aea0f64fa886b2e05da62d59232d48a7))
+* **loyalty:** show and enter Loyalty Points referral codes in Rewards ([2f75af2](https://github.com/edge-studio-technology/edge-studio/commit/2f75af2243d88eafa7cdb42b4c6bd34e5b92d18b))
+* **loyalty:** show loyalty points in edge studio ([a805bf0](https://github.com/edge-studio-technology/edge-studio/commit/a805bf046b65a9bdecef885040459bbbafbe8f58))
+* **loyalty:** show loyalty points in edge studio ([8e47070](https://github.com/edge-studio-technology/edge-studio/commit/8e470703ac3a75bf1410c300e2ede1f2c0703481))
+* **loyalty:** sign the marketplace loyalty link challenge with the node key ([591d483](https://github.com/edge-studio-technology/edge-studio/commit/591d4830eae48aeaf3a7cb2e71e10629fc97112c))
+* **loyalty:** sign the marketplace loyalty link challenge with the node key ([9b030f3](https://github.com/edge-studio-technology/edge-studio/commit/9b030f3b2af7491ff7bc17c6801c035f36b4502f))
+* **marketplace:** link the marketplace seller to Integritas loyalty points ([8ce352c](https://github.com/edge-studio-technology/edge-studio/commit/8ce352cac179e3c253d3a6b57345df2280e5f5ba))
+* **marketplace:** link the marketplace seller to Integritas loyalty points ([1d28dd5](https://github.com/edge-studio-technology/edge-studio/commit/1d28dd56c90b5710146ae71bd1c0a387355283c6))
+* **marketplace:** sign only this seller's Marketplace challenges and drop the unsigned loyalty-link fallback ([aa9c3eb](https://github.com/edge-studio-technology/edge-studio/commit/aa9c3eb33c31dcade4f2e42eb51d4d40dc0bf1d0))
+* **marketplace:** sign only this seller's Marketplace challenges and drop the unsigned loyalty-link fallback ([8f5a713](https://github.com/edge-studio-technology/edge-studio/commit/8f5a71328723ec6701b24e30d81928f8a426a5ec))
+
+
+### Bug Fixes
+
+* align port forwarding days, width, load error and bonus wording ([3fdd3e7](https://github.com/edge-studio-technology/edge-studio/commit/3fdd3e7e28abdbca9137736ccdb07ca04a1c7142))
+* **automation:** say where to update a rejected Integritas API key ([a81b2e4](https://github.com/edge-studio-technology/edge-studio/commit/a81b2e42841b4790bc2b221ecc1c6c11e35d1f28))
+* **automation:** say where to update a rejected Integritas API key ([617685d](https://github.com/edge-studio-technology/edge-studio/commit/617685da2c7dfdb976c9a2c4406cbf1f7a396bf4))
+* **deps:** bump semver to 6.3.2 and 7.8.6 ([fb11370](https://github.com/edge-studio-technology/edge-studio/commit/fb11370d59bd48f547b94a5537c96f8b19ac2f47))
+* **deps:** bump semver to 6.3.2 and 7.8.6 ([306c794](https://github.com/edge-studio-technology/edge-studio/commit/306c7949fb42d02bc0b520d72828567abc90bf46))
+* **deps:** bump semver to patched versions ([98b5757](https://github.com/edge-studio-technology/edge-studio/commit/98b5757b5461edfcc29d7e212ea9843bbe956671))
+* **deps:** bump vite to 8.3.7 ([41a8789](https://github.com/edge-studio-technology/edge-studio/commit/41a8789956d25aec5cbdb489aa4828799f1f577a))
+* **deps:** bump vite to 8.3.7 ([eb02da8](https://github.com/edge-studio-technology/edge-studio/commit/eb02da8322600270da20e950566deb04e5bbd90e))
+* **loyalty:** answer 503 when Minima or Integritas fails during wallet binding ([74ffcce](https://github.com/edge-studio-technology/edge-studio/commit/74ffcce3b02a06b9aa370d0ae187f8e48904067e))
+* **loyalty:** show the invite-code field only to admins ([2c1b19b](https://github.com/edge-studio-technology/edge-studio/commit/2c1b19bc63199cb743a4e86a64a64876874d44e9))
+* **marketplace:** keep the seller id from a relay credential without a relay URL ([c88a6ad](https://github.com/edge-studio-technology/edge-studio/commit/c88a6addeddb44792aff9e666314d4aa0f2c0ba9))
+* **minima:** give sign a 30 second timeout ([3275c5e](https://github.com/edge-studio-technology/edge-studio/commit/3275c5ec7a017a07db49dcec41fe697df85a062b))
+* **minima:** give sign a 30 second timeout ([6f8dfef](https://github.com/edge-studio-technology/edge-studio/commit/6f8dfefc389aaa2a361ae21b26deac095df2309a))
+* **minima:** publish the peer-to-peer port 9001 ([bd1b182](https://github.com/edge-studio-technology/edge-studio/commit/bd1b182d0f6a917acf5f1cfdde4ff6ff8241896c))
+* **minima:** publish the peer-to-peer port 9001 ([2746657](https://github.com/edge-studio-technology/edge-studio/commit/27466577dcc0eafd869583ccdfd04a76e184539c))
+* say sales LP excludes tax and clarify inbound peer links ([662dc23](https://github.com/edge-studio-technology/edge-studio/commit/662dc237cdbaeaaaf2ec9e229c3cdc1f6b118002))
+* stop exporting the internal port forwarding day type ([34c5360](https://github.com/edge-studio-technology/edge-studio/commit/34c536073dbfea753a3502de541b36eb59e68865))
+
 ## [0.48.0](https://github.com/edge-studio-technology/edge-studio/compare/v0.47.1...v0.48.0) (2026-12-15)
 
 
