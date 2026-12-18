@@ -186,7 +186,7 @@ describe("RewardsView", () => {
     expect(await screen.findByRole("status")).toHaveTextContent(message);
   });
 
-  it("shows listings as open and sales as \"Not open yet\", and never says that sales earn LP now (FR-179, TC-FR179-01)", async () => {
+  it("shows listings, sales and the seller milestone as open, with their LP (FR-179, TC-FR179-01)", async () => {
     const user = userEvent.setup();
     api.linkLoyaltySeller.mockResolvedValueOnce({ sellerId: "seller-42", attributed: 0 });
     renderView();
@@ -194,14 +194,14 @@ describe("RewardsView", () => {
     const ways = (await screen.findByRole("heading", { name: "Ways to earn LP" })).parentElement!.parentElement!; // the section's card
     const row = (name: string) => within(ways).getByText(name, { selector: "span.font-medium" }).closest("li")!;
     await waitFor(() => expect(within(row("Uptime")).getByText("44 LP")).toBeInTheDocument());
-    expect(within(row("Listings")).queryByText("Not open yet")).not.toBeInTheDocument();
-    expect(within(row("Listings")).getByText("0 LP")).toBeInTheDocument();
-    expect(within(row("Sales")).getByText("Not open yet")).toBeInTheDocument();
-    expect(within(row("Seller milestone")).getByText("Not open yet")).toBeInTheDocument();
+    for (const name of ["Listings", "Sales", "Seller milestone"]) {
+      expect(within(row(name)).queryByText("Not open yet")).not.toBeInTheDocument();
+      expect(within(row(name)).getByText("0 LP")).toBeInTheDocument();
+    }
+    expect(within(ways).queryByText("Not open yet")).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Link Marketplace seller" }));
-    expect(await screen.findByText(/seller-42/)).toBeInTheDocument();
-    expect(screen.queryByText(/sales (now )?earn LP|sales and listings earn/i)).not.toBeInTheDocument();
+    expect(await screen.findByText("Linked Marketplace seller seller-42. Its listings and sales now earn LP.")).toBeInTheDocument();
   });
 
   it("never shows a MINIMA value (FR-170)", async () => {
