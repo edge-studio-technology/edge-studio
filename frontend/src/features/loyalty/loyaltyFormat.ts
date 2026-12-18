@@ -25,14 +25,17 @@ export function formatCountdown(untilIso: string, nowMs: number): string {
   return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
 }
 
-/** Bottom-first stacking order and colours of the earned-LP graph, chosen so neighbours stay apart for colour-blind people. */
-export const SOURCES: Array<{ source: LpSource; name: string; colour: string; rule: string }> = [
+/**
+ * Bottom-first stacking order and colours of the earned-LP graph, chosen so neighbours stay apart for colour-blind people.
+ * `notOpen`: the source does not pay yet and is labelled "Not open yet" (FR-179).
+ */
+export const SOURCES: Array<{ source: LpSource; name: string; colour: string; rule: string; notOpen?: true }> = [
   { source: "uptime", name: "Uptime", colour: "#6d48dc", rule: "Each day this device is online at least half the day (UTC)." },
   { source: "port_forward", name: "Port forwarding", colour: "#0f9d8a", rule: "Each day other Minima nodes can reach this one." },
   { source: "referral", name: "Referrals", colour: "#e07a1f", rule: "A share of what the people you invite earn." },
-  { source: "sale", name: "Sales", colour: "#a8285f", rule: "Each data sale on the Marketplace." },
-  { source: "listing", name: "Listings", colour: "#257de0", rule: "Each new listing on the Marketplace." },
-  { source: "seller_milestone", name: "Seller milestone", colour: "#b98900", rule: "When your sales reach a milestone." },
+  { source: "sale", name: "Sales", colour: "#a8285f", rule: "Each data sale on the Marketplace.", notOpen: true },
+  { source: "listing", name: "Listings", colour: "#257de0", rule: "Each new file listing on the Marketplace with a stamped data file." },
+  { source: "seller_milestone", name: "Seller milestone", colour: "#b98900", rule: "When your sales reach a milestone.", notOpen: true },
   { source: "welcome", name: "Welcome bonus", colour: "#5a7a2a", rule: "Once, on your first daily report." },
 ];
 

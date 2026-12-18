@@ -164,7 +164,11 @@ function WaysToEarn({ earnings }: { earnings: LoyaltyResource<LoyaltyEarnings> }
               <span className="text-text-primary font-medium">{entry.name}</span>
               <span className="text-text-tertiary block">{entry.rule}</span>
             </span>
-            <span className="tabular-nums">{earnings.state === "ready" ? formatLp(earnings.data.totals[entry.source] ?? 0) : ""}</span>
+            {entry.notOpen ? (
+              <span className="text-text-tertiary">Not open yet</span>
+            ) : (
+              <span className="tabular-nums">{earnings.state === "ready" ? formatLp(earnings.data.totals[entry.source] ?? 0) : ""}</span>
+            )}
           </li>
         ))}
         <li className="type-meta flex items-start justify-between gap-detail-next border-t border-stroke-secondary py-2">
@@ -209,7 +213,7 @@ function SellerLinkCard() {
     setBusy(true);
     try {
       const linked = await linkLoyaltySeller();
-      setResult({ ok: true, text: `Linked Marketplace seller ${linked.sellerId}. Its sales now earn LP.` });
+      setResult({ ok: true, text: `Linked Marketplace seller ${linked.sellerId}. Its listings now earn LP.` });
     } catch (error) {
       setResult({ ok: false, text: (error as ApiError).message || "The seller could not be linked. Try again later." });
     } finally {
@@ -217,7 +221,7 @@ function SellerLinkCard() {
     }
   };
   return (
-    <Section title="Marketplace seller" note="Link this installation's Marketplace seller to your Integritas account so its sales and listings earn LP.">
+    <Section title="Marketplace seller" note="Link this installation's Marketplace seller to your Integritas account so its listings earn LP.">
       <div>
         <Button type="button" variant="secondary" disabled={busy} onClick={() => void link()}>
           Link Marketplace seller

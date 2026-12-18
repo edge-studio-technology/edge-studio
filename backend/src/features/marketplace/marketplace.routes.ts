@@ -21,6 +21,7 @@ import {
   setPayoutWallet,
   getPublisherConfig,
   listingIdsWithDataFile,
+  keptListingFileFacts,
   readListingFiles,
   attachNewestStampedReading,
   connectMarketplace,
@@ -170,11 +171,16 @@ marketplaceRouter.post(
   requireRole("admin"),
   requireDataFileToPublish,
   setPayoutWalletAfterPublish,
-  // Only the target state, and for a publish the version of the rights declaration the user accepted (a whole number).
-  forward(sessionActor, "POST", (req) => `/api/publisher/listings/${id(req.params.id)}/transitions`, (req) => ({
-    to: req.body?.to,
-    ...(Number.isInteger(req.body?.acceptDeclaration) && { acceptDeclaration: req.body.acceptDeclaration }),
-  }))
+  // Only the target state, and for a publish the version of the rights declaration the user accepted (a whole number)
+  // and the kept data file's size and fingerprint (LP-12c), never a file the browser describes.
+  forward(sessionActor, "POST", (req) => `/api/publisher/listings/${id(req.params.id)}/transitions`, (req) => {
+    const file = req.body?.to === "published" ? keptListingFileFacts(req.params.id) : null;
+    return {
+      to: req.body?.to,
+      ...(Number.isInteger(req.body?.acceptDeclaration) && { acceptDeclaration: req.body.acceptDeclaration }),
+      ...(file && { file }),
+    };
+  })
 );
 
 // Links this installation's Marketplace seller to its Integritas account, for loyalty points. Owner only, like the wallet.

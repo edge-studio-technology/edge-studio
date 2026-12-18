@@ -735,6 +735,25 @@ describe("ADR 0046 A20 listing data files", () => {
     assert.equal((await request(server).post("/api/marketplace/publisher/listings/L-FILE/transitions").send({ to: "paused" })).status, 200);
   });
 
+  it("LP-12c sends the kept data file's size and fingerprint with a publish, and nothing the browser sends as a file", async () => {
+    const transitionBodies = () =>
+      fetchMock.mock.calls.filter(([url]) => String(url).endsWith("/transitions")).map(([, init]) => JSON.parse((init as RequestInit).body as string));
+    fetchMock.mockImplementation(async (url: string) => (url.endsWith("/transitions") ? reply(200, { id: "L-FILE" }) : url.includes("/api/publisher/listings") ? reply(200, listings) : reply(404)));
+    await stamp({ t: 6 }, "2026-12-08T10:00:00.000Z");
+    const kept = (await attach("L-FILE").expect(201)).body;
+
+    await request(server).post("/api/marketplace/publisher/listings/L-FILE/transitions").send({ to: "published", acceptDeclaration: 1, file: { sizeBytes: 999999, fingerprint: "0".repeat(64) } }).expect(200);
+    await request(server).post("/api/marketplace/publisher/listings/L-STREAM/transitions").send({ to: "published", acceptDeclaration: 1 }).expect(200);
+    await request(server).post("/api/marketplace/publisher/listings/L-FILE/transitions").send({ to: "paused" }).expect(200);
+
+    assert.deepEqual(transitionBodies(), [
+      { to: "published", acceptDeclaration: 1, file: { sizeBytes: kept.size, fingerprint: kept.fingerprint } },
+      { to: "published", acceptDeclaration: 1 }, // a stream has no data file
+      { to: "paused" },
+    ]);
+    assert.equal(kept.size, Buffer.byteLength(pretty({ t: 6 })));
+  });
+
   it("A19 refuses a publish with 503 when the marketplace cannot say what the listing is", async () => {
     fetchMock.mockRejectedValue(new TypeError("fetch failed"));
     const response = await request(server).post("/api/marketplace/publisher/listings/L-FILE/transitions").send({ to: "published" });

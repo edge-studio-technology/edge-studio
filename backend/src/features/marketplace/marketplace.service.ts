@@ -380,6 +380,14 @@ export function listingIdsWithDataFile(): string[] {
     .map(([listingId]) => listingId);
 }
 
+/** LP-12c: the kept data file's size and fingerprint, sent with a publish so the listing can earn loyalty points (FR-78);
+ * null when no file is kept here (a stream, or a file that went missing). */
+export function keptListingFileFacts(listingId: string): { sizeBytes: number; fingerprint: string } | null {
+  const kept = readListingFiles()[listingId];
+  if (!kept || !fs.existsSync(path.join(listingFilesFolder(), kept.file))) return null;
+  return { sizeBytes: kept.size, fingerprint: kept.fingerprint };
+}
+
 /** A19: true when the listing is one of this installation's file listings and has no data file here yet. Throws when
  * the marketplace cannot be reached. */
 export async function fileListingLacksDataFile(listingId: string): Promise<boolean> {
