@@ -312,8 +312,8 @@ export async function submitLoyaltyReport(accessToken: string, report: unknown):
   return connectRequest<unknown>({ method: "POST", path: "/api/loyalty/report", body: report, accessToken });
 }
 
-/** GET /api/loyalty/summary, /earnings, /history or /referral — this device owner's own Loyalty Points, passed through for display. */
-export async function readLoyaltyResource(accessToken: string, resource: "summary" | "earnings" | "history" | "referral", query: URLSearchParams): Promise<unknown> {
+/** GET /api/loyalty/summary, /earnings, /history, /referral or /wallet — this device owner's own Loyalty Points, passed through for display. */
+export async function readLoyaltyResource(accessToken: string, resource: "summary" | "earnings" | "history" | "referral" | "wallet", query: URLSearchParams): Promise<unknown> {
   const search = query.toString();
   return connectRequest<unknown>({ method: "GET", path: `/api/loyalty/${resource}${search ? `?${search}` : ""}`, accessToken });
 }

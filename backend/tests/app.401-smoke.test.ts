@@ -55,6 +55,7 @@ const protectedPrefixes = [
   "/api/preferences",
   "/api/marketplace",
   "/api/loyalty",
+  "/api/loyalty/wallet",
 ];
 
 // The admin-gate matrix. `UserRole` has one member today, so this cannot be driven through a

@@ -14,6 +14,7 @@ import { LoyaltyHardwareIdCard } from "./LoyaltyHardwareIdCard";
 import { LoyaltyHistory } from "./LoyaltyHistory";
 import { LoyaltyLoadMessage } from "./LoyaltyLoadMessage";
 import { LoyaltyReferrals } from "./LoyaltyReferrals";
+import { LoyaltyWalletSection } from "./LoyaltyWalletSection";
 import { useLoyaltyResource, type LoyaltyResource } from "./useLoyaltyResource";
 
 const RANGES: Array<{ value: EarningsRange; label: string }> = [
@@ -261,6 +262,7 @@ export function RewardsView() {
           </p>
         </Section>
         <ProgrammeRules rules={summary.data.rules} />
+        <LoyaltyWalletSection />
         <SellerLinkCard />
         <LoyaltyHardwareIdCard />
         <LoyaltyReferrals />
@@ -275,6 +277,7 @@ export function RewardsView() {
       <TodayAndDevice summary={summary.data} today={today} />
       <Earned range={range} setRange={setRange} earnings={earnings} />
       <WaysToEarn earnings={earnings} />
+      <LoyaltyWalletSection />
       <ProgrammeRules rules={summary.data.rules} />
       <Card className="grid w-full">
         <Disclosure

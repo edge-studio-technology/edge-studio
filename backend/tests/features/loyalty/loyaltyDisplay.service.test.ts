@@ -1,6 +1,11 @@
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, it, vi } from "vitest";
 import { setupTestDatabase } from "../../helpers/testDatabase.js";
+
+type WalletFixture = Record<"none" | "linked" | "pending" | "hold", { success: true; data: unknown }>;
+// The real Integritas GET /api/loyalty/wallet response, shared with integritas-website's tests.
+const walletStatus: WalletFixture = JSON.parse(readFileSync(new URL("../../fixtures/loyalty/wallet-status.json", import.meta.url), "utf8"));
 
 const tokens = vi.hoisted(() => ({ getValidAccessToken: vi.fn() }));
 vi.mock("../../../src/features/integritas-auth/integritas-auth-token-manager.service.js", async (importOriginal) => ({
@@ -61,6 +66,18 @@ describe("readLoyaltyDisplay", () => {
 
     assert.deepEqual(result, { data: { from: "/api/loyalty/referral" } });
     assert.equal(calls[0].url, "https://ums.example/api/loyalty/referral?page=2&pageSize=20");
+  });
+
+  it("passes the Integritas wallet status through unchanged in each state (08j, shared fixture)", async () => {
+    for (const state of ["none", "linked", "pending", "hold"] as const) {
+      fetchMock.mockImplementationOnce(async (url: string, init: RequestInit) => {
+        calls.push({ url, authorization: new Headers(init.headers).get("authorization") });
+        return reply(200, walletStatus[state]);
+      });
+
+      assert.deepEqual(await display.readLoyaltyDisplay("wallet"), { data: walletStatus[state].data });
+    }
+    assert.equal(calls[0].url, "https://ums.example/api/loyalty/wallet");
   });
 
   it("asks to connect Integritas when this installation is not connected", async () => {

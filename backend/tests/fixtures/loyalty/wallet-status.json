@@ -1,0 +1,46 @@
+{
+  "none": {
+    "success": true,
+    "data": {
+      "state": "none",
+      "address": null,
+      "pendingAddress": null,
+      "pendingExpiresAt": null,
+      "holdUntil": null,
+      "confirmUrl": "https://integritas.example/loyalty/confirm-wallet"
+    }
+  },
+  "linked": {
+    "success": true,
+    "data": {
+      "state": "linked",
+      "address": "MxG0AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA1",
+      "pendingAddress": null,
+      "pendingExpiresAt": null,
+      "holdUntil": null,
+      "confirmUrl": "https://integritas.example/loyalty/confirm-wallet"
+    }
+  },
+  "pending": {
+    "success": true,
+    "data": {
+      "state": "pending",
+      "address": "MxG0AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA1",
+      "pendingAddress": "MxG0BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB2",
+      "pendingExpiresAt": "2026-12-19T14:20:00.000Z",
+      "holdUntil": null,
+      "confirmUrl": "https://integritas.example/loyalty/confirm-wallet"
+    }
+  },
+  "hold": {
+    "success": true,
+    "data": {
+      "state": "hold",
+      "address": "MxG0BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB2",
+      "pendingAddress": null,
+      "pendingExpiresAt": null,
+      "holdUntil": "2026-12-19T14:20:00.000Z",
+      "confirmUrl": "https://integritas.example/loyalty/confirm-wallet"
+    }
+  }
+}
