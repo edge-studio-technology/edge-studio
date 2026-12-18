@@ -639,6 +639,57 @@ class HostAgentHardwareIdentityTests(unittest.TestCase):
         self.assertEqual(self.agent.hardware_identity(), {"hardwareId": "none"})
 
 
+class HostAgentNetworkAddressTests(unittest.TestCase):
+    HEADER = "Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT\n"
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.agent = load_agent()
+        self.agent.PROC_NET_ROUTE = Path(self.tmp.name) / "route"
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def write_routes(self, *rows):
+        self.agent.PROC_NET_ROUTE.write_text(self.HEADER + "".join("\t".join(row) + "\n" for row in rows), encoding="ascii")
+
+    def test_default_router_picks_the_lowest_metric_default_route(self):
+        self.write_routes(
+            ("wlan0", "00000000", "0101A8C0", "0003", "0", "0", "600", "00000000", "0", "0", "0"),
+            ("eth0", "00000000", "FE01A8C0", "0003", "0", "0", "100", "00000000", "0", "0", "0"),
+            ("eth0", "0001A8C0", "00000000", "0001", "0", "0", "0", "00FFFFFF", "0", "0", "0"),
+        )
+        self.assertEqual(self.agent.default_router_address(), "192.168.1.254")
+
+    def test_default_router_ignores_down_non_gateway_and_non_default_routes(self):
+        self.write_routes(
+            ("eth0", "00000000", "0101A8C0", "0002", "0", "0", "100", "00000000", "0", "0", "0"),
+            ("eth0", "00000000", "00000000", "0001", "0", "0", "100", "00000000", "0", "0", "0"),
+            ("eth0", "0001A8C0", "0101A8C0", "0003", "0", "0", "100", "00FFFFFF", "0", "0", "0"),
+            ("bad",),
+        )
+        self.assertIsNone(self.agent.default_router_address())
+
+    def test_default_router_is_none_when_the_route_table_is_unreadable(self):
+        self.assertIsNone(self.agent.default_router_address())
+
+    def test_network_addresses_reports_the_source_address_for_the_router(self):
+        self.write_routes(("eth0", "00000000", "0101A8C0", "0003", "0", "0", "100", "00000000", "0", "0", "0"))
+        with patch.object(self.agent, "local_address_for", return_value="192.168.1.23") as local:
+            self.assertEqual(self.agent.network_addresses(), {"localAddress": "192.168.1.23", "routerAddress": "192.168.1.1"})
+        local.assert_called_once_with("192.168.1.1")
+
+    def test_network_addresses_are_null_without_a_default_route(self):
+        self.write_routes()
+        with patch.object(self.agent, "local_address_for") as local:
+            self.assertEqual(self.agent.network_addresses(), {"localAddress": None, "routerAddress": None})
+        local.assert_not_called()
+
+    def test_local_address_for_is_none_when_no_route_exists(self):
+        with patch.object(self.agent.socket, "socket", side_effect=OSError("unreachable")):
+            self.assertIsNone(self.agent.local_address_for("192.168.1.1"))
+
+
 class HostAgentHttpTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -677,6 +728,16 @@ class HostAgentHttpTests(unittest.TestCase):
     def test_identity_path_takes_no_arguments_or_subpaths(self):
         self.assertEqual(self.get("/identity/hardware/wlan0", "agent-token")[0], 404)
         self.assertEqual(self.get("/identity", "agent-token")[0], 404)
+
+    def test_network_path_returns_the_default_route_addresses_with_the_token(self):
+        addresses = {"localAddress": "192.168.1.23", "routerAddress": "192.168.1.1"}
+        with patch.object(self.agent, "network_addresses", return_value=addresses):
+            self.assertEqual(self.get("/network/addresses", "agent-token"), (200, addresses))
+
+    def test_network_path_requires_the_token_and_takes_no_arguments_or_subpaths(self):
+        self.assertEqual(self.get("/network/addresses"), (401, {"error": "Unauthorized"}))
+        self.assertEqual(self.get("/network/addresses/eth0", "agent-token")[0], 404)
+        self.assertEqual(self.get("/network", "agent-token")[0], 404)
 
 
 if __name__ == "__main__":

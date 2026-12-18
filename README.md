@@ -76,10 +76,12 @@ Both installation modes validate port numbers (1–65535), require distinct host
 Advanced mode reads answers from the terminal, including when the installer is piped through `curl`; it requires an interactive terminal. For headless installation, pass port values directly:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/edge-studio-technology/edge-studio/main/install.sh | sudo env FRONTEND_PORT=8443 MINIMA_P2P_PORT=19003 bash
+curl -fsSL https://raw.githubusercontent.com/edge-studio-technology/edge-studio/main/install.sh | sudo env FRONTEND_PORT=8443 MINIMA_RPC_PORT=19005 bash
 ```
 
-Other port variables are `MINIMA_RPC_PORT`, `HOST_AGENT_PORT`, `CAMERA_HELPER_PORT`, `SENSOR_HELPER_PORT`, `MQTT_PUBLIC_PORT`, and `DISPLAY_HELPER_PORT`. The preflight requires Python 3; if it is missing, run `sudo apt-get install python3` first. If Docker is already installed, its daemon must be running for the publication check. After installation, use the HTTPS URL printed by the installer with your selected frontend port.
+Other port variables are `MINIMA_P2P_PORT`, `HOST_AGENT_PORT`, `CAMERA_HELPER_PORT`, `SENSOR_HELPER_PORT`, `MQTT_PUBLIC_PORT`, and `DISPLAY_HELPER_PORT`. The preflight requires Python 3; if it is missing, run `sudo apt-get install python3` first. If Docker is already installed, its daemon must be running for the publication check. After installation, use the HTTPS URL printed by the installer with your selected frontend port.
+
+The Minima peer-to-peer port (`MINIMA_P2P_PORT`, default `9001`) is the only Minima port published on the network; RPC stays on `127.0.0.1`. Keep it at `9001` if other nodes should reach yours: the node tells its peers its own port, `9001`, so a different host port still works for outgoing links but not for incoming ones. To accept incoming links, forward TCP `9001` on your router to the Pi, and nothing else.
 
 ### Verified Install (recommended)
 
@@ -201,6 +203,7 @@ and run it.
 - Your wallet and data live in `%APPDATA%\Edge Studio`. Uninstall it from **Settings → Apps → Installed apps**; your
   wallet and data are kept until you delete that folder.
 - To update, install a newer release over the current one. Automatic updates come once the installer is code signed.
+- The Minima node listens for peers on TCP `9001` directly, so only the Windows firewall decides whether other nodes can reach it.
 
 Building it yourself and how it works: [desktop/README.md](desktop/README.md).
 
@@ -293,7 +296,7 @@ MQTT_PUBLIC_PORT=1883
 MQTT_INTERNAL_URL=mqtt://mqtt:1883
 MINIMA_DATA_DIR=./minima
 MINIMA_BACKUP_DIR=./minima-backup
-MINIMA_P2P_PORT=9003
+MINIMA_P2P_PORT=9001
 MINIMA_RPC_BIND=127.0.0.1
 MINIMA_RPC_PORT=9005
 INTEGRITAS_CONNECT_BASE_URL=https://integritas.technology
@@ -828,6 +831,8 @@ The sidebar and Update page show a release version only when the running fronten
 
 Existing installations upgrading from before task 705 need a one-time rerun of the [verified installer](#verified-install-recommended) to apply the 10 MB × 3 container-log policy to every service, including Minima and the optional MQTT broker. This recreates containers and briefly interrupts service while preserving data. Image-only updates apply the fixed logging policy only to containers recreated by the new Update Agent; they do not refresh the installed Compose file or recreate every service. Do not use an old source Compose checkout to perform this migration: it can rebuild older application images over an image-only update.
 
+Installations from before the Minima peer-to-peer port fix publish container port `9003` (Minima's MiniDapps port) instead of the peer-to-peer port `9001`, so other nodes cannot connect to them. A one-time rerun of the [verified installer](#verified-install-recommended) fixes this: a saved `MINIMA_P2P_PORT=9003` (the old default) becomes `9001`, the `minima` container is recreated publishing `9001`, and `9003` is no longer published. A custom saved port is kept and now maps to container port `9001`. Image-only updates cannot make this change, because they do not refresh the installed Compose file or recreate `minima`. If you forwarded `9003` on your router, remove that rule and forward `9001` instead.
+
 ## Architecture
 
 ```txt
@@ -866,7 +871,7 @@ backend container
 
 minima container
   - minimaglobal/minimacore, Minima 1.1.2.31 pinned by digest
-  - P2P port ${MINIMA_P2P_PORT:-9003}
+  - P2P port ${MINIMA_P2P_PORT:-9001} (container port 9001)
   - RPC port ${MINIMA_RPC_PORT:-9005}
   - Persistent data in ${MINIMA_DATA_DIR:-./minima}
   |

@@ -84,7 +84,7 @@ EDGE_STUDIO_DOCKER_SUBNET="${EDGE_STUDIO_DOCKER_SUBNET:-172.30.0.0/24}"
 EDGE_STUDIO_DOCKER_GATEWAY="${EDGE_STUDIO_DOCKER_GATEWAY:-172.30.0.1}"
 MINIMA_DATA_DIR="${MINIMA_DATA_DIR:-./minima}"
 UPDATE_AGENT_STATE_DIR="${UPDATE_AGENT_STATE_DIR:-./update-agent-state}"
-MINIMA_P2P_PORT="${MINIMA_P2P_PORT:-9003}"
+MINIMA_P2P_PORT="${MINIMA_P2P_PORT:-9001}"
 MINIMA_RPC_BIND="${MINIMA_RPC_BIND:-127.0.0.1}"
 MINIMA_RPC_PORT="${MINIMA_RPC_PORT:-9005}"
 INTEGRITAS_CONNECT_BASE_URL="${INTEGRITAS_CONNECT_BASE_URL:-https://integritas.technology}"
@@ -278,6 +278,10 @@ def helper_owns_port(service, port, app_dir):
     return False
 
 
+# Installs before 9001 was published ran minima with container port 9003; a rerun recreates it on 9001.
+LEGACY_TARGETS = {"Minima peer-to-peer": "9003/tcp"}
+
+
 def truthy(value):
     return value.lower() in ("1", "true", "yes", "on")
 
@@ -288,7 +292,7 @@ def check_ports(args):
     ports = [int(value) for value in args[2:9]]
     specs = [
         ("Edge Studio HTTPS", ports[0], "0.0.0.0", "frontend", "443/tcp", None),
-        ("Minima peer-to-peer", ports[1], "0.0.0.0", "minima", "9003/tcp", None),
+        ("Minima peer-to-peer", ports[1], "0.0.0.0", "minima", "9001/tcp", None),
         ("Minima RPC", ports[2], rpc_bind, "minima", "9005/tcp", None),
         ("Host agent", ports[3], "0.0.0.0", None, None, "edge-studio-host-agent.service"),
     ]
@@ -307,7 +311,7 @@ def check_ports(args):
         # Wildcard publications overlap every address; explicit addresses only overlap themselves.
         published = [b for b in bindings if b[1] == port and (
             address in ("0.0.0.0", "::") or b[0] in (address, "0.0.0.0", "::", ""))]
-        if any(b[2] != service or b[3] != target for b in published):
+        if any(b[2] != service or b[3] not in (target, LEGACY_TARGETS.get(name)) for b in published):
             errors.append(f"{name}: TCP port {port} is already published by another Docker service.")
             continue
         addresses = [address]
@@ -681,7 +685,11 @@ load_existing_config() {
   EDGE_STUDIO_DOCKER_GATEWAY="${EDGE_STUDIO_DOCKER_GATEWAY_INPUT:-${EDGE_STUDIO_DOCKER_GATEWAY:-172.30.0.1}}"
   MINIMA_DATA_DIR="${MINIMA_DATA_DIR_INPUT:-${MINIMA_DATA_DIR:-./minima}}"
   UPDATE_AGENT_STATE_DIR="${UPDATE_AGENT_STATE_DIR_INPUT:-${UPDATE_AGENT_STATE_DIR:-./update-agent-state}}"
-  MINIMA_P2P_PORT="${MINIMA_P2P_PORT_INPUT:-${MINIMA_P2P_PORT:-9003}}"
+  MINIMA_P2P_PORT="${MINIMA_P2P_PORT_INPUT:-${MINIMA_P2P_PORT:-9001}}"
+  # 9003 was the old default, which published the MDS port; move it to the peer-to-peer port unless passed explicitly.
+  if [ -z "${MINIMA_P2P_PORT_INPUT:-}" ] && [ "$MINIMA_P2P_PORT" = 9003 ]; then
+    MINIMA_P2P_PORT=9001
+  fi
   MINIMA_RPC_BIND="${MINIMA_RPC_BIND_INPUT:-${MINIMA_RPC_BIND:-127.0.0.1}}"
   MINIMA_RPC_PORT="${MINIMA_RPC_PORT_INPUT:-${MINIMA_RPC_PORT:-9005}}"
   INTEGRITAS_CONNECT_BASE_URL="${INTEGRITAS_CONNECT_BASE_URL_INPUT:-${INTEGRITAS_CONNECT_BASE_URL:-https://integritas.technology}}"
