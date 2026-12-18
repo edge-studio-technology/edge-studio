@@ -80,7 +80,7 @@ export type LoyaltyReferralPage = {
 // GET /api/loyalty/port-forward (LP-15): the Integritas status plus this host's LAN addresses and local setup facts.
 export type PortForwardState = "not_set_up" | "checking" | "open" | "lost" | "not_possible";
 export type PortForwardHostKind = "home" | "server";
-export type PortForwardDay = "earned" | "missed" | "none";
+type PortForwardDay = "earned" | "missed" | "none";
 export type PortForwardStatus = {
   state: PortForwardState;
   port: number;
