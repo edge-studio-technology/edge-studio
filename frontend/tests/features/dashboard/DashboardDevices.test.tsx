@@ -1,4 +1,5 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DashboardDevices } from "../../../src/features/dashboard/DashboardDevices";
 import type { DeviceStatus } from "../../../src/features/status/statusTypes";
@@ -14,6 +15,20 @@ vi.mock("../../../src/features/status/statusApi", () => ({
 vi.mock("../../../src/features/wallet/walletApi", () => ({
   getWalletStatus: (...args: unknown[]) => getWalletStatus(...args),
 }));
+
+// The LP half of the wallet card is covered in tests/features/loyalty; here it is simply not switched on.
+vi.mock("../../../src/features/loyalty/loyaltyApi", () => ({
+  getLoyaltySummary: async () => {
+    throw Object.assign(new Error("not enabled"), { status: 404, errorCode: "loyalty_not_enabled" });
+  },
+}));
+
+const renderDevices = () =>
+  render(
+    <MemoryRouter>
+      <DashboardDevices />
+    </MemoryRouter>,
+  );
 
 function deviceStatus(overrides: Partial<DeviceStatus> = {}): DeviceStatus {
   return {
@@ -81,7 +96,7 @@ describe("DashboardDevices", () => {
     getDeviceStatus.mockReturnValue(new Promise(() => {}));
     getWalletStatus.mockReturnValue(new Promise(() => {}));
 
-    render(<DashboardDevices />);
+    renderDevices();
 
     expect(screen.getAllByRole("status", { name: "Loading" }).length).toBeGreaterThan(0);
   });
@@ -90,7 +105,7 @@ describe("DashboardDevices", () => {
     getDeviceStatus.mockResolvedValue(deviceStatus());
     getWalletStatus.mockResolvedValue(walletStatus());
 
-    render(<DashboardDevices />);
+    renderDevices();
 
     await waitFor(() => expect(screen.getByText("12.5")).toBeInTheDocument());
 
@@ -113,7 +128,7 @@ describe("DashboardDevices", () => {
     );
     getWalletStatus.mockResolvedValue(walletStatus());
 
-    render(<DashboardDevices />);
+    renderDevices();
 
     await waitFor(() => expect(screen.getByText("Not configured")).toBeInTheDocument());
   });
@@ -124,7 +139,7 @@ describe("DashboardDevices", () => {
     );
     getWalletStatus.mockResolvedValue(walletStatus());
 
-    render(<DashboardDevices />);
+    renderDevices();
 
     await waitFor(() => expect(screen.getByText("Unreachable")).toBeInTheDocument());
   });
@@ -133,7 +148,7 @@ describe("DashboardDevices", () => {
     getDeviceStatus.mockResolvedValue(deviceStatus({ device: { ...deviceStatus().device, disk: null } }));
     getWalletStatus.mockResolvedValue(walletStatus());
 
-    render(<DashboardDevices />);
+    renderDevices();
 
     await waitFor(() => expect(screen.getByText("N/A")).toBeInTheDocument());
     expect(screen.getByText("/data unavailable")).toBeInTheDocument();
@@ -143,7 +158,7 @@ describe("DashboardDevices", () => {
     getDeviceStatus.mockResolvedValue(deviceStatus({ node: { state: "restarting", lastCheckedAt: null } }));
     getWalletStatus.mockResolvedValue(walletStatus());
 
-    render(<DashboardDevices />);
+    renderDevices();
 
     await waitFor(() => expect(screen.getByText("Restarting")).toBeInTheDocument());
     expect(screen.getByText("Unavailable")).toBeInTheDocument();
@@ -158,7 +173,7 @@ describe("DashboardDevices", () => {
     getDeviceStatus.mockResolvedValue(deviceStatus({ node: { state, lastCheckedAt: null } }));
     getWalletStatus.mockResolvedValue(walletStatus());
 
-    render(<DashboardDevices />);
+    renderDevices();
     await act(async () => {});
 
     expect(screen.getByText(label)).toHaveClass(tone);
@@ -191,7 +206,7 @@ describe("DashboardDevices", () => {
       .mockResolvedValue(deviceStatus());
     getWalletStatus.mockResolvedValue(walletStatus());
 
-    render(<DashboardDevices />);
+    renderDevices();
     await act(async () => {});
     expect(screen.getByText("12.5")).toBeInTheDocument();
 
@@ -213,7 +228,7 @@ describe("DashboardDevices", () => {
     vi.useFakeTimers();
     getDeviceStatus.mockResolvedValue(deviceStatus({ node: { state: "restarting", lastCheckedAt: null } }));
 
-    render(<DashboardDevices />);
+    renderDevices();
     await act(async () => {});
     await act(async () => {
       await vi.advanceTimersByTimeAsync(2_999);
@@ -230,7 +245,7 @@ describe("DashboardDevices", () => {
     getDeviceStatus.mockResolvedValue(deviceStatus());
     getWalletStatus.mockRejectedValue(new Error("wallet unreachable"));
 
-    render(<DashboardDevices />);
+    renderDevices();
 
     await waitFor(() => expect(screen.getByText("Unavailable")).toBeInTheDocument());
   });
@@ -239,7 +254,7 @@ describe("DashboardDevices", () => {
     getDeviceStatus.mockRejectedValue(new Error("status unreachable"));
     getWalletStatus.mockResolvedValue(walletStatus());
 
-    render(<DashboardDevices />);
+    renderDevices();
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Device status couldn't be loaded");
     expect(screen.getAllByText("Unavailable")).toHaveLength(7);
@@ -254,7 +269,7 @@ describe("DashboardDevices", () => {
       .mockResolvedValueOnce(deviceStatus());
     getWalletStatus.mockResolvedValue(walletStatus());
 
-    render(<DashboardDevices />);
+    renderDevices();
 
     await act(async () => {});
     expect(screen.getByRole("alert")).toBeInTheDocument();
@@ -277,7 +292,7 @@ describe("DashboardDevices", () => {
       .mockRejectedValueOnce(new Error("status unreachable"));
     getWalletStatus.mockResolvedValue(walletStatus());
 
-    render(<DashboardDevices />);
+    renderDevices();
 
     await act(async () => {});
     expect(screen.getByText("pi-1")).toBeInTheDocument();

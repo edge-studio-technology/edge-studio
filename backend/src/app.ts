@@ -9,6 +9,7 @@ import { automationRouter } from "./features/automation/automation.routes.js";
 import { dataReadsRouter } from "./features/data-reads/dataReads.routes.js";
 import { feedbackRouter } from "./features/feedback/feedback.routes.js";
 import { marketplaceDeliveryRouter, marketplaceRouter } from "./features/marketplace/marketplace.routes.js";
+import { loyaltyRouter } from "./features/loyalty/loyalty.routes.js";
 import {
   dataSourcesRouter,
   dataSourcesWebhookRouter,
@@ -70,6 +71,7 @@ export function createApp() {
   app.use("/api/wallet/address-book", addressBookRouter);
   app.use("/api/preferences", preferencesRouter);
   app.use("/api/marketplace", marketplaceRouter);
+  app.use("/api/loyalty", loyaltyRouter);
 
   app.use(uploadErrorHandler);
 

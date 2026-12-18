@@ -1,5 +1,7 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { ReactNode } from "react";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ToastProvider } from "../../src/components/ToastProvider";
 import { MinimaPage } from "../../src/pages/MinimaPage";
@@ -44,6 +46,16 @@ vi.mock("../../src/features/minima/MinimaContainerCard", () => ({
     <button disabled={busy} onClick={onRestart}>Restart</button>
   ),
 }));
+vi.mock("../../src/features/loyalty/RewardsView", () => ({ RewardsView: () => <p>Rewards view</p> }));
+vi.mock("../../src/features/loyalty/PortForwardView", () => ({ PortForwardView: () => <p>Port forwarding view</p> }));
+
+function routedPage(initialEntry = "/node") {
+  return ({ children }: { children: ReactNode }) => (
+    <MemoryRouter initialEntries={[initialEntry]}>
+      <ToastProvider>{children}</ToastProvider>
+    </MemoryRouter>
+  );
+}
 vi.mock("../../src/features/minima/MinimaSummaryGrid", () => ({
   MinimaSummaryGrid: ({ busy, onResync }: { busy: boolean; onResync: () => void }) => <div>Summary content<button disabled={busy} onClick={onResync}>Resync</button></div>,
 }));
@@ -73,7 +85,7 @@ function runningStatus(): MinimaNodeStatus {
 
 describe("MinimaPage", () => {
   it("defers settings/backups until first opening and retains their mounted state on closing", async () => {
-    render(<MinimaPage />, { wrapper: ToastProvider });
+    render(<MinimaPage />, { wrapper: routedPage() });
     expect(screen.queryByRole("button", { name: "Backup", hidden: true })).not.toBeInTheDocument();
     const details = screen.getByText("Minima settings").closest("details")!;
     act(() => { details.open = true; fireEvent(details, new Event("toggle")); });
@@ -101,7 +113,7 @@ describe("MinimaPage", () => {
     statusRead.mockReturnValue(new Promise((resolve) => {
       resolveStatus = resolve;
     }));
-    render(<MinimaPage />, { wrapper: ToastProvider });
+    render(<MinimaPage />, { wrapper: routedPage() });
     expect(screen.getByRole("button", { name: "Restart" })).toBeDisabled();
     act(() => reportStatus(runningStatus()));
     await userEvent.click(screen.getByRole("button", { name: "Restart" }));
@@ -125,7 +137,7 @@ describe("MinimaPage", () => {
       rejectRestart = reject;
     }));
     statusRead.mockResolvedValue(runningStatus());
-    render(<MinimaPage />, { wrapper: ToastProvider });
+    render(<MinimaPage />, { wrapper: routedPage() });
     act(() => reportStatus(runningStatus()));
     await userEvent.click(screen.getByRole("button", { name: "Restart" }));
     await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Restart" }));
@@ -138,7 +150,7 @@ describe("MinimaPage", () => {
   });
 
   it("settles first-load failure into a retryable error without unavailable status cards", async () => {
-    render(<MinimaPage />, { wrapper: ToastProvider });
+    render(<MinimaPage />, { wrapper: routedPage() });
 
     act(() => reportError("status down"));
 
@@ -165,7 +177,7 @@ describe("backend-owned resync on MinimaPage", () => {
   afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
   async function settle(ms = 0) { await act(async () => { await vi.advanceTimersByTimeAsync(ms); }); }
   async function mount() {
-    const rendered = render(<MinimaPage />, { wrapper: ToastProvider });
+    const rendered = render(<MinimaPage />, { wrapper: routedPage() });
     act(() => reportStatus(runningStatus()));
     await settle();
     return rendered;
@@ -311,5 +323,43 @@ describe("backend-owned resync on MinimaPage", () => {
     await settle();
     expect(screen.getByText("Checking node recovery")).toBeInTheDocument();
     expect(resyncRequest).not.toHaveBeenCalled();
+  });
+});
+
+describe("MinimaPage views (LP-06)", () => {
+  beforeEach(() => vi.stubGlobal("fetch", fetchMock));
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("opens the Rewards view from ?view=rewards and switches back to Node", async () => {
+    const user = userEvent.setup();
+    render(<MinimaPage />, { wrapper: routedPage("/node?view=rewards") });
+
+    expect(screen.getByRole("tab", { name: "Rewards" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByText("Rewards view")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("tab", { name: "Node" }));
+
+    expect(screen.queryByText("Rewards view")).not.toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Node" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("opens the Port forwarding view from ?view=port and keeps it in the address", async () => {
+    const user = userEvent.setup();
+    render(<MinimaPage />, { wrapper: routedPage("/node?view=port") });
+
+    expect(screen.getByRole("tab", { name: "Port forwarding" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByText("Port forwarding view")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("tab", { name: "Rewards" }));
+    expect(screen.getByText("Rewards view")).toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: "Port forwarding" }));
+    expect(screen.getByText("Port forwarding view")).toBeInTheDocument();
+  });
+
+  it("shows the Node view by default", () => {
+    render(<MinimaPage />, { wrapper: routedPage() });
+
+    expect(screen.getByRole("tab", { name: "Node" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryByText("Rewards view")).not.toBeInTheDocument();
   });
 });

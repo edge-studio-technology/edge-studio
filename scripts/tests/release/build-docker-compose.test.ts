@@ -102,6 +102,15 @@ describe("build-docker-compose.mjs", () => {
     assert.equal(minima(released), minima(readFileSync(join(process.cwd(), "docker-compose.yml"), "utf8").replace(/\r\n/g, "\n")));
   });
 
+  it("publishes the Minima peer-to-peer port 9001 and never the MDS port 9003", () => {
+    const result = spawnSync(process.execPath, [scriptPath, manifestPath, "development", dir], { encoding: "utf8" });
+    assert.equal(result.status, 0, result.stderr);
+    const released = readFileSync(join(dir, "docker-compose.yml"), "utf8");
+    assert.match(released, /- "\$\{MINIMA_P2P_PORT:-9001\}:9001"/);
+    assert.doesNotMatch(released, /9003/);
+    assert.match(readFileSync(join(dir, ".env.example"), "utf8"), /^MINIMA_P2P_PORT=9001$/m);
+  });
+
   it("keeps the same log rotation policy as the source docker-compose.yml", () => {
     const source = readFileSync(join(process.cwd(), "docker-compose.yml"), "utf8");
     assert.match(source, /x-logging: &default-logging\n  driver: json-file\n  options:\n    max-size: "10m"\n    max-file: "3"\n/);

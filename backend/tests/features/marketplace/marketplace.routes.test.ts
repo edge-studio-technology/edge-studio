@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import http from "node:http";
 import express from "express";
@@ -734,6 +735,25 @@ describe("ADR 0046 A20 listing data files", () => {
     assert.equal((await request(server).post("/api/marketplace/publisher/listings/L-FILE/transitions").send({ to: "paused" })).status, 200);
   });
 
+  it("LP-12c sends the kept data file's size and fingerprint with a publish, and nothing the browser sends as a file", async () => {
+    const transitionBodies = () =>
+      fetchMock.mock.calls.filter(([url]) => String(url).endsWith("/transitions")).map(([, init]) => JSON.parse((init as RequestInit).body as string));
+    fetchMock.mockImplementation(async (url: string) => (url.endsWith("/transitions") ? reply(200, { id: "L-FILE" }) : url.includes("/api/publisher/listings") ? reply(200, listings) : reply(404)));
+    await stamp({ t: 6 }, "2026-12-08T10:00:00.000Z");
+    const kept = (await attach("L-FILE").expect(201)).body;
+
+    await request(server).post("/api/marketplace/publisher/listings/L-FILE/transitions").send({ to: "published", acceptDeclaration: 1, file: { sizeBytes: 999999, fingerprint: "0".repeat(64) } }).expect(200);
+    await request(server).post("/api/marketplace/publisher/listings/L-STREAM/transitions").send({ to: "published", acceptDeclaration: 1 }).expect(200);
+    await request(server).post("/api/marketplace/publisher/listings/L-FILE/transitions").send({ to: "paused" }).expect(200);
+
+    assert.deepEqual(transitionBodies(), [
+      { to: "published", acceptDeclaration: 1, file: { sizeBytes: kept.size, fingerprint: kept.fingerprint } },
+      { to: "published", acceptDeclaration: 1 }, // a stream has no data file
+      { to: "paused" },
+    ]);
+    assert.equal(kept.size, Buffer.byteLength(pretty({ t: 6 })));
+  });
+
   it("A19 refuses a publish with 503 when the marketplace cannot say what the listing is", async () => {
     fetchMock.mockRejectedValue(new TypeError("fetch failed"));
     const response = await request(server).post("/api/marketplace/publisher/listings/L-FILE/transitions").send({ to: "published" });
@@ -762,19 +782,35 @@ describe("A15 payout wallet", () => {
   const CHOSEN = `0x${"ab".repeat(32)}`;
   let nodeAddress: string;
   let wallet: { address: string | null };
+  const CHALLENGE = "edge-marketplace-wallet-binding:PA:secret-1";
   let put: { status: number; body: unknown };
+  let challenge: unknown;
+  let credential: { status: number; body: unknown };
+  let sharedDataDir: string;
   beforeAll(async () => {
     nodeAddress = (await import("../../../src/shared/minima-address.js")).miniMinimaAddress(NODE_HEX)!;
+    sharedDataDir = env.dataDir;
+    env.dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "payout-wallet-test-")); // the kept relay credential stays here
   });
-  beforeEach(() => {
+  afterAll(async () => {
+    (await import("../../../src/features/marketplace/marketplace.service.js")).resetPublisherCredentialForTests();
+    fs.rmSync(env.dataDir, { recursive: true, force: true });
+    env.dataDir = sharedDataDir;
+  });
+  beforeEach(async () => {
+    (await import("../../../src/features/marketplace/marketplace.service.js")).resetPublisherCredentialForTests();
     wallet = { address: null };
     put = { status: 200, body: {} };
+    challenge = CHALLENGE;
+    // The relay credential names this installation's seller (PA), which the wallet challenge must carry.
+    credential = { status: 201, body: { relayUrl: "https://relay.example", publisherId: "PA", secret: "relay-secret" } };
     fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
       const plain = decodeURIComponent(url);
+      if (url.endsWith("/api/integration/relay-credential")) return reply(credential.status, credential.body);
       if (url.endsWith("/keys")) return reply(200, { status: true, response: { keys: [{ publickey: "0xAABB" }] } });
       if (url.endsWith("/getaddress")) return reply(200, { status: true, response: { address: NODE_HEX, miniaddress: nodeAddress } });
       if (plain.includes("/sign ")) return reply(200, { status: true, response: "0x5160" });
-      if (url.endsWith("/api/publisher/payout-wallet/challenge")) return reply(201, { challenge: "challenge-1" });
+      if (url.endsWith("/api/publisher/payout-wallet/challenge")) return reply(201, { challenge });
       if (url.endsWith("/api/publisher/payout-wallet") && init?.method === "PUT") return reply(put.status, put.body);
       if (url.endsWith("/api/publisher/payout-wallet")) return reply(200, { ...wallet, changedAt: null, payableFrom: null });
       if (url.endsWith("/transitions")) return reply(200, { id: "L-STREAM" });
@@ -795,7 +831,7 @@ describe("A15 payout wallet", () => {
   it("sets the node's own address, or a chosen one, signing the marketplace's challenge with the node key", async () => {
     assert.equal((await request(server).put("/api/marketplace/payout-wallet").send({})).status, 200);
     const signCall = calls().find((c) => c.url.includes("/sign "))!;
-    assert.ok(signCall.url.endsWith(`sign publickey:0xAABB data:0x${Buffer.from("challenge-1", "utf8").toString("hex").toUpperCase()}`));
+    assert.ok(signCall.url.endsWith(`sign publickey:0xAABB data:0x${Buffer.from(CHALLENGE, "utf8").toString("hex").toUpperCase()}`));
     assert.deepEqual(JSON.parse(String(puts().at(-1)!.body)), { address: nodeAddress, publicKey: "0xAABB", signature: "0x5160" });
 
     assert.equal((await request(server).put("/api/marketplace/payout-wallet").send({ address: CHOSEN })).status, 200);
@@ -815,6 +851,47 @@ describe("A15 payout wallet", () => {
     assert.equal(refused.body.errorCode, "marketplace_wallet_signer_mismatch");
   });
 
+  it.each([
+    ["another prefix", "edge-marketplace-loyalty-link:PA:inst-1:secret-1"],
+    ["another seller's id", "edge-marketplace-wallet-binding:PB:secret-1"],
+    ["a seller id that only starts with this one", "edge-marketplace-wallet-binding:PAX:secret-1"],
+    ["the prefix and nothing after it", "edge-marketplace-wallet-binding:PA:"],
+    ["an empty text", ""],
+  ])("refuses a challenge with %s with 502 and never asks the node to sign it", async (_case, text) => {
+    challenge = text;
+    const response = await request(server).put("/api/marketplace/payout-wallet").send({ address: CHOSEN });
+    assert.equal(response.status, 502);
+    assert.equal(response.body.errorCode, "marketplace_unexpected_challenge");
+    assert.ok(!calls().some((c) => c.url.includes("/sign ")));
+    assert.equal(puts().length, 0);
+  });
+
+  it("refuses a challenge that is not text and never asks the node to sign it", async () => {
+    challenge = 42;
+    const response = await request(server).put("/api/marketplace/payout-wallet").send({ address: CHOSEN });
+    assert.ok(response.status >= 400);
+    assert.ok(!calls().some((c) => c.url.includes("/sign ")));
+    assert.equal(puts().length, 0);
+  });
+
+  it("signs the expected challenge on a marketplace without a relay, asking for the seller id once", async () => {
+    credential = { status: 201, body: { relayUrl: null, publisherId: "PA", secret: "relay-secret" } };
+    assert.equal((await request(server).put("/api/marketplace/payout-wallet").send({ address: CHOSEN })).status, 200);
+    assert.equal((await request(server).put("/api/marketplace/payout-wallet").send({ address: CHOSEN })).status, 200);
+    assert.equal(calls().filter((c) => c.url.includes("/sign ")).length, 2);
+    assert.equal(puts().length, 2);
+    assert.equal(calls().filter((c) => c.url.endsWith("/relay-credential")).length, 1);
+  });
+
+  it("refuses with 503 and never asks the node to sign when this installation does not know its seller id", async () => {
+    credential = { status: 404, body: { error: "not_found" } };
+    const response = await request(server).put("/api/marketplace/payout-wallet").send({ address: CHOSEN });
+    assert.equal(response.status, 503);
+    assert.equal(response.body.errorCode, "marketplace_seller_unknown");
+    assert.ok(!calls().some((c) => c.url.includes("/sign ")));
+    assert.equal(puts().length, 0);
+  });
+
   it("after a publish, sets the node's own address when no payout wallet is set, and leaves a set one alone", async () => {
     const publish = () => request(server).post("/api/marketplace/publisher/listings/L-STREAM/transitions").send({ to: "published", acceptDeclaration: 1 });
     assert.equal((await publish()).status, 200);
@@ -825,5 +902,26 @@ describe("A15 payout wallet", () => {
     assert.equal((await publish()).status, 200);
     await new Promise((resolve) => setTimeout(resolve, 50));
     assert.equal(puts().length, 1);
+  });
+});
+
+describe("loyalty seller link", () => {
+  it("needs an admin", async () => {
+    assert.equal((await request(server).post("/api/marketplace/loyalty-link").set("x-test-role", "viewer")).status, 403);
+    assert.equal(fetchMock.mock.calls.length, 0);
+  });
+
+  it("answers 503 while the marketplace is not configured", async () => {
+    env.marketplaceInstallationKey = "";
+    const res = await request(server).post("/api/marketplace/loyalty-link");
+    assert.equal(res.status, 503);
+    assert.equal(res.body.errorCode, "marketplace_not_configured");
+  });
+
+  it("answers 409 without calling anything while this installation is not linked to Integritas", async () => {
+    const res = await request(server).post("/api/marketplace/loyalty-link");
+    assert.equal(res.status, 409);
+    assert.equal(res.body.errorCode, "integritas_not_connected");
+    assert.equal(fetchMock.mock.calls.length, 0);
   });
 });

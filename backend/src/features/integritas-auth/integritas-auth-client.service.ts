@@ -249,3 +249,91 @@ export const integritasConnectClient = {
   getMe,
   refreshToken,
 };
+
+/**
+ * POST /api/loyalty/identities/link — hands Integritas a Marketplace-signed loyalty link token, so the
+ * Marketplace seller of this installation is linked to the Integritas user this device belongs to.
+ * @param accessToken this device's Connect access token.
+ * @param linkToken the token the Marketplace's `POST /api/publisher/loyalty-link` issues for a challenge signed by this node.
+ * @returns the linked seller id and how many earlier Marketplace facts were attributed.
+ */
+export async function linkLoyaltySeller(accessToken: string, linkToken: string): Promise<{ marketplaceSellerId: string; attributed: number }> {
+  return connectRequest<{ marketplaceSellerId: string; attributed: number }>({
+    method: "POST",
+    path: "/api/loyalty/identities/link",
+    body: { token: linkToken },
+    accessToken,
+  });
+}
+
+/** POST /api/loyalty/wallet/challenge — a one-time text this device signs to prove it controls a wallet. */
+export async function requestLoyaltyWalletChallenge(accessToken: string): Promise<{ challenge: string; expiresAt: string }> {
+  return connectRequest<{ challenge: string; expiresAt: string }>({ method: "POST", path: "/api/loyalty/wallet/challenge", body: {}, accessToken });
+}
+
+/**
+ * POST /api/loyalty/wallet — the signed challenge proving this device controls the wallet.
+ * @returns `bound` for the first wallet, `unchanged`, or `pending_confirmation` when a different wallet awaits website confirmation.
+ */
+export async function linkLoyaltyWallet(
+  accessToken: string,
+  proof: { challenge: string; address: string; publicKey: string; signature: string },
+): Promise<{ status: "bound" | "unchanged" | "pending_confirmation"; address: string }> {
+  return connectRequest<{ status: "bound" | "unchanged" | "pending_confirmation"; address: string }>({
+    method: "POST",
+    path: "/api/loyalty/wallet",
+    body: proof,
+    accessToken,
+  });
+}
+
+/** POST /api/loyalty/checkin — witness check-in; returns server time, the next challenge and the day's report nonce. */
+export async function loyaltyCheckin(
+  accessToken: string,
+  challenge?: string,
+  hardwareId?: string,
+): Promise<{ serverTime: string; day: string; challenge: string; nonce: string }> {
+  return connectRequest<{ serverTime: string; day: string; challenge: string; nonce: string }>({
+    method: "POST",
+    path: "/api/loyalty/checkin",
+    body: { ...(challenge === undefined ? {} : { challenge }), ...(hardwareId === undefined ? {} : { hardwareId }) },
+    accessToken,
+  });
+}
+
+/** GET /api/loyalty/config — the active loyalty config; only its version is read here. */
+export async function getLoyaltyConfigVersion(accessToken: string): Promise<number> {
+  const config = await connectRequest<{ ver: number }>({ method: "GET", path: "/api/loyalty/config", accessToken });
+  return config.ver;
+}
+
+/** POST /api/loyalty/report — one daily uptime report, sent exactly as built. */
+export async function submitLoyaltyReport(accessToken: string, report: unknown): Promise<unknown> {
+  return connectRequest<unknown>({ method: "POST", path: "/api/loyalty/report", body: report, accessToken });
+}
+
+/** GET /api/loyalty/summary, /earnings, /history or /referral — this device owner's own Loyalty Points, passed through for display. */
+export async function readLoyaltyResource(accessToken: string, resource: "summary" | "earnings" | "history" | "referral", query: URLSearchParams): Promise<unknown> {
+  const search = query.toString();
+  return connectRequest<unknown>({ method: "GET", path: `/api/loyalty/${resource}${search ? `?${search}` : ""}`, accessToken });
+}
+
+/** POST /api/loyalty/referral/bind — binds the LP invite code of the person who invited this device's owner (LP-11). */
+export async function bindLoyaltyReferralCode(accessToken: string, code: string): Promise<{ applied: true }> {
+  return connectRequest<{ applied: true }>({ method: "POST", path: "/api/loyalty/referral/bind", body: { code }, accessToken });
+}
+
+/** GET /api/loyalty/port-forward — this device's port-forward bonus status (LP-15). */
+export async function readLoyaltyPortForward(accessToken: string): Promise<unknown> {
+  return connectRequest<unknown>({ method: "GET", path: "/api/loyalty/port-forward", accessToken });
+}
+
+/** POST /api/loyalty/port-forward/test — opt in with consent and probe the port once; Integritas takes the public IP from the request. */
+export async function testLoyaltyPortForward(accessToken: string, hostKind: "home" | "server"): Promise<unknown> {
+  return connectRequest<unknown>({ method: "POST", path: "/api/loyalty/port-forward/test", body: { agreed: true, hostKind }, accessToken });
+}
+
+/** POST /api/loyalty/port-forward/off — opt out; Integritas stops probing and deletes the stored public IP. */
+export async function turnOffLoyaltyPortForward(accessToken: string): Promise<unknown> {
+  return connectRequest<unknown>({ method: "POST", path: "/api/loyalty/port-forward/off", body: {}, accessToken });
+}

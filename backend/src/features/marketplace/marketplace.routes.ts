@@ -6,6 +6,7 @@ import fs from "node:fs";
 import { deliveryReadRateLimiter, fileOperationRateLimiter, webhookRateLimiter } from "../auth/rate-limit.middleware.js";
 import { upload } from "../integritas/upload.middleware.js";
 import { submitQuestDelivery } from "./questDelivery.service.js";
+import { linkMarketplaceSellerToLoyalty } from "./marketplaceLoyaltyLink.service.js";
 import { getMarketplaceConnection, isAllowedMarketplaceUrl } from "./marketplaceConnection.service.js";
 import { listSourceReadingsAfter } from "../data-reads/dataReads.repository.js";
 import { getDataSource } from "../data-sources/dataSources.repository.js";
@@ -20,6 +21,7 @@ import {
   setPayoutWallet,
   getPublisherConfig,
   listingIdsWithDataFile,
+  keptListingFileFacts,
   readListingFiles,
   attachNewestStampedReading,
   connectMarketplace,
@@ -169,13 +171,29 @@ marketplaceRouter.post(
   requireRole("admin"),
   requireDataFileToPublish,
   setPayoutWalletAfterPublish,
-  // Only the target state, and for a publish the version of the rights declaration the user accepted (a whole number).
-  forward(sessionActor, "POST", (req) => `/api/publisher/listings/${id(req.params.id)}/transitions`, (req) => ({
-    to: req.body?.to,
-    ...(Number.isInteger(req.body?.acceptDeclaration) && { acceptDeclaration: req.body.acceptDeclaration }),
-  }))
+  // Only the target state, and for a publish the version of the rights declaration the user accepted (a whole number)
+  // and the kept data file's size and fingerprint (LP-12c), never a file the browser describes.
+  forward(sessionActor, "POST", (req) => `/api/publisher/listings/${id(req.params.id)}/transitions`, (req) => {
+    const file = req.body?.to === "published" ? keptListingFileFacts(req.params.id) : null;
+    return {
+      to: req.body?.to,
+      ...(Number.isInteger(req.body?.acceptDeclaration) && { acceptDeclaration: req.body.acceptDeclaration }),
+      ...(file && { file }),
+    };
+  })
 );
 
+// Links this installation's Marketplace seller to its Integritas account, for loyalty points. Owner only, like the wallet.
+marketplaceRouter.post("/loyalty-link", requireRole("admin"), async (req, res) => {
+  const result = await linkMarketplaceSellerToLoyalty(sessionActor(req));
+  if ("linked" in result) return res.json({ sellerId: result.sellerId, attributed: result.attributed });
+  if ("refused" in result) {
+    const { status, errorCode, message } = result.refused;
+    const error = status === 409 ? appError({ type: errorCode, message }) : systemError({ type: "dependency_unavailable", message });
+    return sendApiError(res, status, error, { errorCode });
+  }
+  return relay(res, result);
+});
 marketplaceRouter.get("/payout-wallet", forward(sessionActor, "GET", () => "/api/publisher/payout-wallet"));
 marketplaceRouter.put("/payout-wallet", requireRole("admin"), async (req, res) => {
   const chosen: unknown = req.body?.address;

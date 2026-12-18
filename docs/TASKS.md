@@ -25,6 +25,8 @@
 ### Follow-ups from finished work
 
 - [x] Data Marketplace PR [#189](https://github.com/edge-studio-technology/edge-studio/pull/189) merged into `dev` on 2026-12-03 after live acceptance on the Pi (listing lifecycle, catalogue, Integritas evidence, offline recovery, file and stream delivery, Stripe sandbox payments and subscriptions, quests). See `edgeMarketPlace/docs/TESTING-HANDOFF-2026-11-30.md`.
+- [ ] Loyalty Points: the rewards wallet can be bound only through `POST /api/loyalty/wallet`; the Rewards view has no control for it yet.
+- [ ] Loyalty Points port forwarding (#1574): set `minima_host`/`minima_server` so the node advertises its public address, after confirmation from the Minima core team (ADR 0052). The Port forwarding tab is open in PR #268.
 - [ ] Marketplace: an audited operator action to reset a payout-wallet binding, for a seller who lost the node key that set it (ADR 0047).
 - [ ] Live-check marketplace installation revocation with the shipped publisher (ADR 0046): revoking the installation stops the publisher's relay connection within 60 s, and a new installation key given to the installer restores it. Not run on the development Pi on 2026-12-04, because it replaces the Pi's installation key.
 - [ ] Data Marketplace follow-ups from live testing (`edgeMarketPlace/docs/LIVE-TESTING.md`): payout wallet authorisation has no route or screen (A15, needs a decision on #1381).
@@ -81,6 +83,7 @@
 
 ## Done
 
+- [x] Shipped the Loyalty Points client (#252–#267): marketplace seller link and payout-wallet challenges signed by the node key, loyalty wallet binding, uptime check-ins and daily reports, the Rewards view and dashboard LP card, referrals, the opt-in hardware identifier (ADR 0051), listing file facts at publish, and Minima peer-to-peer port `9001` published instead of `9003` (ADR 0052; existing installs need an installer rerun). Open QA is in `docs/qa/gaps.md`.
 - [x] Shipped the marketplace publisher with Edge Studio (ADR 0046, #213–#219): digest-pinned image in the `marketplace` Compose profile, configured by Edge Studio, relay credential issued by the marketplace, data files uploaded in My listings. The development Pi was migrated on 2026-12-04; file, stream and quest deliveries passed through the relay with no hand configuration.
 - [x] Removed the development-only picomatch audit exception after GHSA-fc5q-39xc-vjpf was withdrawn; `npm run audit:moderate` now blocks every moderate-or-higher finding with no exceptions. All six full/production app audits passed and the audit gate tests were rewritten (ADR 0044).
 - [x] Implemented and physically verified PIM576 output through a narrow opt-in SPI helper and the existing Control device block, with setup/editing, custom-variable workflow, rotations, repeated/concurrent writes, disable/re-enable and keep-data uninstall/reinstall on Pi 4/Debian 13/aarch64. Exact-head Linux CI and local application/build/Docker/Python checks passed, the contributor completed the MIT checkbox, and accessible photo/evidence are attached to ready PR #198. Documented Windows root-script and physical evidence limits remain visible.

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Database } from "lucide-react";
 import type { MinimaNodeStatus, MinimaResyncOperation } from "../app/types";
 import { Button } from "../components/ui/Button";
@@ -6,6 +7,9 @@ import { Card } from "../components/ui/Card";
 import { Disclosure } from "../components/ui/Disclosure";
 import { Modal } from "../components/ui/Modal";
 import { Pill } from "../components/ui/Pill";
+import { TabList } from "../components/ui/TabList";
+import { RewardsView } from "../features/loyalty/RewardsView";
+import { PortForwardView } from "../features/loyalty/PortForwardView";
 import { Page } from "../components/patterns/Page";
 import { ErrorContentState } from "../components/patterns/ErrorContentState";
 import { ErrorAlert } from "../components/patterns/ErrorAlert";
@@ -39,7 +43,8 @@ import { useMinimaStatusRefresh } from "../features/minima/useMinimaStatusRefres
 const REFRESH_AFTER_OPERATION_INTERVAL_MS = 3000;
 const REFRESH_AFTER_OPERATION_MAX_MS = 90000;
 
-export function MinimaPage() {
+/** The node view: today's Minima page, still the default view. */
+function MinimaNodeView() {
   const { showToast } = useToast();
   const [nodeStatus, setNodeStatus] = useState(() => getCachedJson<MinimaNodeStatus>("/api/minima/status"));
   const [statusLoading, setStatusLoading] = useState(() => !getCachedJson("/api/minima/status"));
@@ -207,7 +212,7 @@ export function MinimaPage() {
   const nodeRestarting = restarting || nodeStatus?.state === "restarting";
 
   return (
-    <Page title="Minima" desc="Start, monitor, and manage the Minima node running on this device.">
+    <>
       <Card className="gap-detail-close grid w-full">
         <Disclosure
           title={
@@ -346,6 +351,35 @@ export function MinimaPage() {
           }
         />
       ) : null}
+    </>
+  );
+}
+
+const MINIMA_VIEWS = [
+  { value: "node", label: "Node" },
+  { value: "rewards", label: "Rewards" },
+  { value: "port", label: "Port forwarding" },
+] as const;
+
+type MinimaView = (typeof MINIMA_VIEWS)[number]["value"];
+
+function readView(value: string | null): MinimaView {
+  return value === "rewards" || value === "port" ? value : "node";
+}
+
+/** Minima section: the node view, Rewards at `?view=rewards` (LP-06) and Port forwarding at `?view=port` (LP-15), so each survives a reload. */
+export function MinimaPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const view = readView(searchParams.get("view"));
+  return (
+    <Page title="Minima" desc="Start, monitor, and manage the Minima node running on this device.">
+      <TabList
+        label="Minima views"
+        options={MINIMA_VIEWS}
+        value={view}
+        onChange={(next) => setSearchParams(next === "node" ? {} : { view: next }, { replace: true })}
+      />
+      {view === "rewards" ? <RewardsView /> : view === "port" ? <PortForwardView /> : <MinimaNodeView />}
     </Page>
   );
 }

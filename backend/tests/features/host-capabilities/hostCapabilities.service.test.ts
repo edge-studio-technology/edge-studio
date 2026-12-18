@@ -139,4 +139,45 @@ describe("hostCapabilities.service", () => {
     assert.ok(log.mock.calls.some((call) => String(call[0]).includes("[host-capabilities] list /capabilities")));
     assert.ok(log.mock.calls.some((call) => String(call[0]).includes("[host-capabilities] response /capabilities")));
   });
+
+  it("reads the hardware identifier from the fixed path and leaves it out of debug logs", async () => {
+    envMock.hostCapabilityDebug = true;
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+    fetchMock.mockResolvedValue(response(200, { hardwareId: "dc:a6:32:01:02:03" }));
+
+    assert.equal(await service.readHostHardwareId(), "dc:a6:32:01:02:03");
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    assert.equal(url, "http://host-agent/identity/hardware");
+    assert.equal(init.method, undefined);
+    assert.equal((init.headers as Record<string, string>).Authorization, "Bearer token-1");
+    assert.ok(log.mock.calls.length > 0);
+    assert.equal(JSON.stringify(log.mock.calls).includes("dc:a6"), false);
+  });
+  it("reads the default-route addresses from the fixed path with the bearer token", async () => {
+    fetchMock.mockResolvedValue(response(200, { localAddress: "192.168.1.23", routerAddress: "192.168.1.1" }));
+
+    assert.deepEqual(await service.readHostNetworkAddresses(), { localAddress: "192.168.1.23", routerAddress: "192.168.1.1" });
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    assert.equal(url, "http://host-agent/network/addresses");
+    assert.equal(init.method, undefined);
+    assert.equal((init.headers as Record<string, string>).Authorization, "Bearer token-1");
+  });
+
+  it("returns null for missing or non-IPv4 network addresses", async () => {
+    fetchMock.mockResolvedValue(response(200, { localAddress: "192.168.1.300", routerAddress: 42 }));
+    assert.deepEqual(await service.readHostNetworkAddresses(), { localAddress: null, routerAddress: null });
+
+    fetchMock.mockResolvedValue(response(200, null));
+    assert.deepEqual(await service.readHostNetworkAddresses(), { localAddress: null, routerAddress: null });
+  });
+
+  it("rejects the network address read when the host agent fails or is not configured", async () => {
+    fetchMock.mockResolvedValue(response(404, { error: "Not found" }));
+    await assert.rejects(service.readHostNetworkAddresses(), /Not found/);
+
+    envMock.hostAgentToken = "";
+    await assert.rejects(service.readHostNetworkAddresses(), /not configured/);
+  });
 });

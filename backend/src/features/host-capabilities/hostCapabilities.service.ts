@@ -1,3 +1,4 @@
+import { isIPv4 } from "node:net";
 import { env } from "../../config/env.js";
 
 type HostCapabilityState = "disabled" | "applying" | "enabled" | "failed" | "needs_reboot" | "missing_prerequisites";
@@ -19,10 +20,13 @@ export type HostCapability = {
 
 type HostAgentListResponse = { items: HostCapability[] };
 type HostAgentActionResponse = { capability: HostCapability; restart?: { ok: boolean; scheduled?: boolean; message?: string }; warning?: string | null };
+export type HostNetworkAddresses = { localAddress: string | null; routerAddress: string | null };
 export type HostSensorPrerequisiteSetupResponse = { capability: HostCapability; steps: Array<{ label: string; ok: boolean }>; rebootRequired: boolean };
 const HOST_AGENT_READ_TIMEOUT_MS = 5000;
 const HOST_AGENT_ACTION_TIMEOUT_MS = 60000;
 const HOST_AGENT_SETUP_TIMEOUT_MS = 300000;
+const HARDWARE_ID_PATH = "/identity/hardware";
+const NETWORK_ADDRESSES_PATH = "/network/addresses";
 
 export async function listHostCapabilities() {
   if (!env.hostAgentUrl || !env.hostAgentToken) return fallbackCapabilities("Host agent is not configured");
@@ -87,6 +91,22 @@ export async function disableHostMqttCapability() {
   return hostAgentActionRequest("/capabilities/mqtt/disable");
 }
 
+/** The host's MAC address as the host agent normalised it, or "none". Its payload is never debug-logged. */
+export async function readHostHardwareId(): Promise<unknown> {
+  const payload = await hostAgentRequest<{ hardwareId?: unknown }>(HARDWARE_ID_PATH);
+  return payload?.hardwareId;
+}
+
+/** The host's own address and its router's address, read by the host agent from the default route. */
+export async function readHostNetworkAddresses(): Promise<HostNetworkAddresses> {
+  const payload = await hostAgentRequest<{ localAddress?: unknown; routerAddress?: unknown } | null>(NETWORK_ADDRESSES_PATH);
+  return { localAddress: ipv4OrNull(payload?.localAddress), routerAddress: ipv4OrNull(payload?.routerAddress) };
+}
+
+function ipv4OrNull(value: unknown) {
+  return typeof value === "string" && isIPv4(value) ? value : null;
+}
+
 function hostAgentActionRequest(pathname: string) {
   return hostAgentRequest<HostAgentActionResponse>(pathname, { method: "POST" }, HOST_AGENT_ACTION_TIMEOUT_MS);
 }
@@ -102,7 +122,7 @@ async function hostAgentRequest<T>(pathname: string, init: RequestInit = {}, tim
       signal: controller.signal
     });
     const payload = await response.json().catch(() => null) as { error?: string } | null;
-    debugHostCapability("response", pathname, { status: response.status, ok: response.ok, payload });
+    debugHostCapability("response", pathname, { status: response.status, ok: response.ok, payload: pathname === HARDWARE_ID_PATH ? "[hardware id omitted]" : payload });
     if (!response.ok) throw new Error(payload?.error ?? `Host agent returned HTTP ${response.status}`);
     return payload as T;
   } catch (error) {

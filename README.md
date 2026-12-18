@@ -46,10 +46,11 @@ Edge Studio sends data only to the services it is built to use, and keeps everyt
 
 - **Minima network:** the bundled Minima node connects to Minima peers, fetches a peer list from `spartacusrex.com` and uses `megammr.minima.global` to resync, like any Minima node.
 - **Integritas:** when you connect Edge Studio to Integritas, it sends the hashes you choose to stamp, and the feedback you choose to send, to `integritas.technology`.
-- **Data Marketplace:** when you connect to the marketplace, it sends your listings and serves the data you sell to buyers.
+- **Integritas Loyalty Points:** while Edge Studio is connected to Integritas, it sends a check-in every 15 minutes and one daily uptime report (device ID, uptime bitmap, host boot IDs, app version) to `integritas.technology`; the host's MAC address is added only after an admin opts in. See [Backend API](#backend-api).
+- **Data Marketplace:** when you connect to the marketplace, it sends your listings, the size and fingerprint of a file listing's data file when you publish it, and serves the data you sell to buyers.
 - **Your own devices and services:** the HTTP, webhook and MQTT sources and targets you configure.
 
-Edge Studio has no analytics or telemetry. Device system data includes the hostname and local IP addresses only when a source opts in, and never public IP addresses.
+Edge Studio has no analytics, and sends no telemetry beyond the Loyalty Points check-ins and uptime reports above. Device system data includes the hostname and local IP addresses only when a source opts in, and never public IP addresses.
 
 ## Installation On Raspberry Pi
 
@@ -76,10 +77,12 @@ Both installation modes validate port numbers (1–65535), require distinct host
 Advanced mode reads answers from the terminal, including when the installer is piped through `curl`; it requires an interactive terminal. For headless installation, pass port values directly:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/edge-studio-technology/edge-studio/main/install.sh | sudo env FRONTEND_PORT=8443 MINIMA_P2P_PORT=19003 bash
+curl -fsSL https://raw.githubusercontent.com/edge-studio-technology/edge-studio/main/install.sh | sudo env FRONTEND_PORT=8443 MINIMA_RPC_PORT=19005 bash
 ```
 
-Other port variables are `MINIMA_RPC_PORT`, `HOST_AGENT_PORT`, `CAMERA_HELPER_PORT`, `SENSOR_HELPER_PORT`, `MQTT_PUBLIC_PORT`, and `DISPLAY_HELPER_PORT`. The preflight requires Python 3; if it is missing, run `sudo apt-get install python3` first. If Docker is already installed, its daemon must be running for the publication check. After installation, use the HTTPS URL printed by the installer with your selected frontend port.
+Other port variables are `MINIMA_P2P_PORT`, `HOST_AGENT_PORT`, `CAMERA_HELPER_PORT`, `SENSOR_HELPER_PORT`, `MQTT_PUBLIC_PORT`, and `DISPLAY_HELPER_PORT`. The preflight requires Python 3; if it is missing, run `sudo apt-get install python3` first. If Docker is already installed, its daemon must be running for the publication check. After installation, use the HTTPS URL printed by the installer with your selected frontend port.
+
+The Minima peer-to-peer port (`MINIMA_P2P_PORT`, default `9001`) is the only Minima port published on the network; RPC stays on `127.0.0.1`. Keep it at `9001` if other nodes should reach yours: the node tells its peers its own port, `9001`, so a different host port still works for outgoing links but not for incoming ones. Forwarding TCP `9001` on your router to the Pi, and nothing else, lets nodes that dial your public IP on port `9001` connect in. The node does not yet advertise its public address, so peers that only hear of it from other nodes may not connect back. The Minima page's Port forwarding view (`/node?view=port`) guides you through it and tests the port from outside your network.
 
 ### Verified Install (recommended)
 
@@ -201,6 +204,7 @@ and run it.
 - Your wallet and data live in `%APPDATA%\Edge Studio`. Uninstall it from **Settings → Apps → Installed apps**; your
   wallet and data are kept until you delete that folder.
 - To update, install a newer release over the current one. Automatic updates come once the installer is code signed.
+- The Minima node listens for peers on TCP `9001` directly, so only the Windows firewall decides whether other nodes can reach it.
 
 Building it yourself and how it works: [desktop/README.md](desktop/README.md).
 
@@ -293,7 +297,7 @@ MQTT_PUBLIC_PORT=1883
 MQTT_INTERNAL_URL=mqtt://mqtt:1883
 MINIMA_DATA_DIR=./minima
 MINIMA_BACKUP_DIR=./minima-backup
-MINIMA_P2P_PORT=9003
+MINIMA_P2P_PORT=9001
 MINIMA_RPC_BIND=127.0.0.1
 MINIMA_RPC_PORT=9005
 INTEGRITAS_CONNECT_BASE_URL=https://integritas.technology
@@ -673,7 +677,7 @@ The CLI does not send session cookies in V1. Operational CLI commands that call 
 
 The page has two tabs:
 
-- **My listings** lists your listings on the marketplace. With none yet, it explains how to create one and opens the listing wizard. The wizard offers exactly two product types: **Dataset/File** (one-off purchase, seller-hosted download) and **Live Stream** (monthly subscription, seller-hosted stream); billing and delivery method follow the type. Drafts are published, paused and unpublished from the list. **Preview** shows a listing as buyers will see it in the catalogue, and **Edit** opens the wizard with its fields filled in (type and source stay as they are). On a listing that is or was on sale, a change to the price, licence, format or availability makes a new version and needs the rights declaration accepted again; buyers keep the version they bought. An optional two-letter **Country** feeds the catalogue's country filter. Only your own sources are offered, and only verified ones can be chosen. Marketplace earnings are paid to a payout wallet: at the first publish Edge Studio sets this node's own address, signed with the node's key. To change it, use **Marketplace payouts** on the Wallet page; the marketplace accepts a change only when it is signed by the node that set the wallet first, emails you about it, and pays the new address after 24 hours. A **Dataset/File** listing's data file is the newest reading of its source that Integritas has confirmed on chain, exactly as stamped, so buyers can verify it (ADR 0048). Edge Studio attaches it when the draft is saved, and at publish if there is none yet; the listing shows which reading it is and its SHA3-256 fingerprint, and **Use newest reading** replaces it. A source with no confirmed stamp yet cannot be published. The marketplace catalogue shows the listing offline whenever Edge Studio has no file for it. Edge Studio keeps it in `DATA_DIR/marketplace-files`, and the marketplace publisher that runs beside Edge Studio serves it to buyers (ADR 0046).
+- **My listings** lists your listings on the marketplace. With none yet, it explains how to create one and opens the listing wizard. The wizard offers exactly two product types: **Dataset/File** (one-off purchase, seller-hosted download) and **Live Stream** (monthly subscription, seller-hosted stream); billing and delivery method follow the type. Drafts are published, paused and unpublished from the list. **Preview** shows a listing as buyers will see it in the catalogue, and **Edit** opens the wizard with its fields filled in (type and source stay as they are). On a listing that is or was on sale, a change to the price, licence, format or availability makes a new version and needs the rights declaration accepted again; buyers keep the version they bought. An optional two-letter **Country** feeds the catalogue's country filter. Only your own sources are offered, and only verified ones can be chosen. Marketplace earnings are paid to a payout wallet: at the first publish Edge Studio sets this node's own address, signed with the node's key. The node signs only a marketplace challenge that starts with `edge-marketplace-wallet-binding:<this seller's id>:`. To change it, use **Marketplace payouts** on the Wallet page; the marketplace accepts a change only when it is signed by the node that set the wallet first, emails you about it, and pays the new address after 24 hours. A **Dataset/File** listing's data file is the newest reading of its source that Integritas has confirmed on chain, exactly as stamped, so buyers can verify it (ADR 0048). Edge Studio attaches it when the draft is saved, and at publish if there is none yet; the listing shows which reading it is and its SHA3-256 fingerprint, and **Use newest reading** replaces it. A source with no confirmed stamp yet cannot be published. The marketplace catalogue shows the listing offline whenever Edge Studio has no file for it. Edge Studio keeps it in `DATA_DIR/marketplace-files`, and the marketplace publisher that runs beside Edge Studio serves it to buyers (ADR 0046).
 - **Catalogue** searches all published listings by words, category and type. **Buy on marketplace** opens the listing on the marketplace website in a new tab, so purchases use the same checkout and entitlements as any buyer. **Details** fetches the listing fresh, with the seller's live delivery status.
 
 If the marketplace cannot be reached, the page shows "Marketplace service unavailable" (listings) or "Marketplace unavailable" (catalogue) with **Retry**; earlier results are hidden rather than shown as live. The rest of Edge Studio is unaffected.
@@ -828,6 +832,8 @@ The sidebar and Update page show a release version only when the running fronten
 
 Existing installations upgrading from before task 705 need a one-time rerun of the [verified installer](#verified-install-recommended) to apply the 10 MB × 3 container-log policy to every service, including Minima and the optional MQTT broker. This recreates containers and briefly interrupts service while preserving data. Image-only updates apply the fixed logging policy only to containers recreated by the new Update Agent; they do not refresh the installed Compose file or recreate every service. Do not use an old source Compose checkout to perform this migration: it can rebuild older application images over an image-only update.
 
+Installations from before the Minima peer-to-peer port fix publish container port `9003` (Minima's MiniDapps port) instead of the peer-to-peer port `9001`, so other nodes cannot connect to them. A one-time rerun of the [verified installer](#verified-install-recommended) fixes this: a saved `MINIMA_P2P_PORT=9003` (the old default) becomes `9001`, the `minima` container is recreated publishing `9001`, and `9003` is no longer published. A custom saved port is kept and now maps to container port `9001`. Image-only updates cannot make this change, because they do not refresh the installed Compose file or recreate `minima`. If you forwarded `9003` on your router, remove that rule and forward `9001` instead.
+
 ## Architecture
 
 ```txt
@@ -866,7 +872,7 @@ backend container
 
 minima container
   - minimaglobal/minimacore, Minima 1.1.2.31 pinned by digest
-  - P2P port ${MINIMA_P2P_PORT:-9003}
+  - P2P port ${MINIMA_P2P_PORT:-9001} (container port 9001)
   - RPC port ${MINIMA_RPC_PORT:-9005}
   - Persistent data in ${MINIMA_DATA_DIR:-./minima}
   |
@@ -1015,9 +1021,62 @@ PATCH /api/marketplace/publisher/listings/:id
 POST  /api/marketplace/publisher/listings/:id/transitions
 GET   /api/marketplace/catalogue?q=&category=&type=
 GET   /api/marketplace/catalogue/:id
+POST  /api/marketplace/loyalty-link
 ```
 
-`GET /api/marketplace/status` returns `{ configured, url, role, source, sellerId }` (`source`: `env`, `app` or `none`); it never returns the installation key or delivery secret. `PUT /api/marketplace/connection` with `{ url, key }` (admin) checks the key with the marketplace and saves it: `422 marketplace_key_refused` when the marketplace refuses it, `503` when it cannot be reached, `409` when the environment sets the key. `DELETE /api/marketplace/connection` (admin) disconnects. The other routes call the marketplace route of the same name with the installation key, the signed-in user's ID and the mapped role (`admin` → `owner`). A transition forwards only `{ to }`. When the marketplace is not configured the backend answers `503` with `errorCode: "marketplace_not_configured"`; when it cannot be reached or answers 5xx, `503` with `errorCode: "marketplace_unavailable"`. Marketplace `401/403/404/409/422` answers pass through with their status, a readable `error`, `field` when the marketplace named one, and `errorCode: "marketplace_<marketplace error>"`.
+`GET /api/marketplace/status` returns `{ configured, url, role, source, sellerId }` (`source`: `env`, `app` or `none`); it never returns the installation key or delivery secret. `PUT /api/marketplace/connection` with `{ url, key }` (admin) checks the key with the marketplace and saves it: `422 marketplace_key_refused` when the marketplace refuses it, `503` when it cannot be reached, `409` when the environment sets the key. `DELETE /api/marketplace/connection` (admin) disconnects. The other routes call the marketplace route of the same name with the installation key, the signed-in user's ID and the mapped role (`admin` → `owner`). A transition forwards only `{ to }`, and for a publish the accepted `acceptDeclaration` version and, for a file listing whose data file is kept here, `file: { sizeBytes, fingerprint }` so the listing can earn loyalty points (streams send no file and earn none for now). When the marketplace is not configured the backend answers `503` with `errorCode: "marketplace_not_configured"`; when it cannot be reached or answers 5xx, `503` with `errorCode: "marketplace_unavailable"`. Marketplace `401/403/404/409/422` answers pass through with their status, a readable `error`, `field` when the marketplace named one, and `errorCode: "marketplace_<marketplace error>"`.
+
+`POST /api/marketplace/loyalty-link` (admin) links this installation's marketplace seller to its Integritas account for loyalty points: it asks the marketplace for a one-off challenge (`POST /api/publisher/loyalty-link/challenge`), signs it with this node's managed Minima key (the key the marketplace pinned when the payout wallet was set), trades it for a 10-minute, single-use token (`POST /api/publisher/loyalty-link`) and posts the token to Integritas Connect `POST /api/loyalty/identities/link` with this device's access token, answering `{ sellerId, attributed }`. The token is never returned or stored. It answers `409` with `errorCode` `integritas_not_connected` or `integritas_device_revoked` before calling anything, `409 loyalty_payout_wallet_required` when the marketplace has no pinned key for this seller (set the payout wallet first), `503 marketplace_unavailable` when the marketplace has no challenge route, `502 marketplace_unexpected_challenge` when the challenge does not start with `edge-marketplace-loyalty-link:<this seller's id>:`, `503 marketplace_seller_unknown` when this installation does not know its seller id yet (it comes with the relay credential), `503 node_cannot_sign` when the node cannot sign the challenge, `409` with `loyalty_seller_taken`, `loyalty_account_has_other_seller` or `loyalty_token_used` when Integritas refuses the link, `502 loyalty_link_rejected` when Integritas rejects the token (usually different `LOYALTY_LINK_SECRET` values on the marketplace and Integritas), and `503 integritas_unavailable` when Integritas cannot be reached; marketplace answers follow the rules above. The node signs nothing in any of these refusals.
+
+Loyalty rewards wallet (session required, admin only):
+
+```http
+POST  /api/loyalty/wallet     { "address"?: "Mx…" | "0x…" }
+```
+
+`POST /api/loyalty/wallet` binds the Minima wallet Integritas pays loyalty rewards to. Without `address` it uses a new address of this node; with one, the address must be a single-key address of this node's wallet. It asks Integritas Connect for a 10-minute, single-use challenge, signs it with that address's own key (`sign`), and posts the proof with this device's access token, answering `{ status, address }`. `status` is `bound` for the first wallet, `unchanged`, or `pending_confirmation`: a different wallet only applies once the account holder confirms it on the Integritas website (with 2FA when enabled), and then payouts pause for 24 hours. It answers `400 invalid_address` or `400 wallet_not_on_this_node` before contacting Integritas, `409 integritas_not_connected` or `integritas_device_revoked`, `502 loyalty_wallet_rejected` when Integritas refuses the proof, `503 node_cannot_sign` when this node cannot give an address or signature, and `503 loyalty_wallet_verifier_unavailable` or `integritas_unavailable` when Integritas cannot check it.
+
+Loyalty uptime (no route): while the device is connected to Integritas Connect, the backend checks in with `POST /api/loyalty/checkin` at start and every 15 minutes (±60 s), records one row per minute it is running in SQLite (timed from the server's clock, so nothing is recorded before the first check-in), and after each UTC day sends one daily report to `POST /api/loyalty/report`: device ID, day, a 288-slot uptime bitmap (a 5-minute slot counts with 4 recorded minutes), host boot IDs, app version, loyalty config version, the day's check-in nonce and the hash of the previous report. Unsent reports are retried for 7 days. Check-ins carry no hardware identifier unless an admin opts in (below).
+
+Loyalty Points display (session required):
+
+```txt
+GET  /api/loyalty/summary
+GET  /api/loyalty/earnings?range=7d|30d|90d|12m
+GET  /api/loyalty/history?page=1&pageSize=20|50|100
+GET  /api/loyalty/today
+```
+
+`summary`, `earnings` and `history` read the connected Integritas account's Loyalty Points from Integritas Connect with this device's access token and answer Integritas's JSON unchanged: balances (available, pending, held), next expiry, this device's earning status and days of service, LP earned per day, week or month by source, and the paged entry list. `earnings` defaults to `30d`; a bad `range`, `page` or `pageSize` answers `400`. They answer `409 integritas_not_connected` when the device is not connected (after one token refresh on `401`), `404 loyalty_not_enabled` when Integritas has not switched Loyalty Points on, and `503 integritas_unavailable` otherwise. `today` answers from this device's own uptime records, `{ day, upSlots, slotsSoFar, uptimePct, dayEndsAt }` for the current UTC day, or `404 today_unknown` until a check-in has synced the clock. The dashboard wallet card shows available LP and refreshes every 60 seconds; the Minima page's Rewards view (`/node?view=rewards`) shows balances, today's uptime, LP earned by source, the rules and the history.
+
+Loyalty referrals (session required; binding is admin only):
+
+```txt
+GET   /api/loyalty/referral?page=1&pageSize=20|50
+POST  /api/loyalty/referral/bind     { "code": "ABCD2345" }
+```
+
+`GET /api/loyalty/referral` reads the account's own Loyalty Points invite code, share link, referral rules, places used and the paged list of people who joined (emails masked by Integritas) and answers Integritas's JSON unchanged, with the same `400`, `404 loyalty_not_enabled`, `409 integritas_not_connected` and `503 integritas_unavailable` answers as the display routes. `POST /api/loyalty/referral/bind` sends the code of the person who invited the account holder, without spaces or hyphens and in capitals, answering `{ applied: true }`. Integritas checks every rule; a refusal answers `409` (`400` for `referral_invalid`) with `errorCode` `referral_not_found`, `referral_own_code`, `referral_already_set`, `referral_too_late`, `referral_circular` or `referral_code_full`. It answers `400` for a missing or over-long code before contacting Integritas, `404 loyalty_not_enabled` while Integritas has no referral route, and `503 integritas_unavailable` when Integritas cannot be reached. The Rewards view shows the code, share link, rules and people at the bottom, and, to admins, a code field while the account can still be referred.
+
+Loyalty hardware identifier (session required; changing it is admin only):
+
+```http
+GET   /api/loyalty/hardware-id                           → { enabled, supported }
+POST  /api/loyalty/hardware-id   { "enabled": true|false } → { enabled, supported }
+```
+
+Off by default. When an admin turns it on in the Rewards view, the backend asks the host agent (`GET /identity/hardware`) for the host's built-in `eth0` MAC address, falling back to `wlan0` (locally administered and all-zero addresses are skipped), keeps it in memory, and sends it as `hardwareId` with each loyalty check-in. Integritas stores only a keyed hash of it for 12 months. Edge Studio stores only the consent flag; the address is never stored, logged or returned. `supported` is `false` on the desktop edition and without a host agent, and then nothing is sent; an older host agent sends nothing until its signed host-runtime update arrives. Changes are recorded in `audit_events`. See [ADR 0051](docs/adr/0051-opt-in-hardware-identifier-on-loyalty-check-ins.md).
+
+Loyalty port forwarding (session required; testing and turning off are admin only):
+
+```text
+GET   /api/loyalty/port-forward
+POST  /api/loyalty/port-forward/test              { "agreed": true, "hostKind": "home"|"server" }
+POST  /api/loyalty/port-forward/off
+POST  /api/loyalty/port-forward/router-mismatch   { "confirmed": true|false }
+```
+
+`GET` reads the port-forward bonus status from Integritas Connect with this device's access token (`state`: `not_set_up`, `checking`, `open`, `lost` or `not_possible`; `port`, `publicAddress`, `bonusLp`, `today`, `lastCheckAt`, `lostSince`, `days` (the 14 days before today, oldest first), `earnedLp`) and adds `localAddress` and `routerAddress` from the host agent (`null` without one), `setupAddress` (the local address when a test last passed), `hostKind` and `addressChanged`. `POST /test` needs `agreed: true`, the owner's consent to Integritas storing the connection's public IP address and checking the port every 15 minutes; Integritas tests the port once (about 25 seconds) and answers `{ result: "open"|"closed", state }`. `POST /off` stops the bonus; Integritas deletes the stored public IP address and Edge Studio forgets its local setup values. `POST /router-mismatch` records the owner's confirmation that the router shows an internet (WAN) address other than `publicAddress`; the state is then `not_possible` until a test passes or the bonus is turned off, and the route answers the new status. Refusals follow the display routes (`404 loyalty_not_enabled`, `409 integritas_not_connected`, `503 integritas_unavailable`); a rule Integritas checks, such as its test limit, answers its own status with `errorCode: "port_forward_<code>"`. Tests, turning off and confirmations are recorded in `audit_events`. The Minima page's Port forwarding view (`/node?view=port`) shows the bonus, a four-step setup at home (three on a rented server), the daily progress and the last 14 days. See [ADR 0053](docs/adr/0053-port-forward-bonus-setup-proxied-to-integritas.md).
 
 Data Marketplace delivery service (no session; `Authorization: Bearer <MARKETPLACE_DELIVERY_SECRET>`):
 
