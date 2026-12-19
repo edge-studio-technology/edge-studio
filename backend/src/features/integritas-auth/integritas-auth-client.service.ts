@@ -25,6 +25,8 @@ type ConnectErrorBody = {
 export class IntegritasConnectError extends Error {
   status: number;
   code?: string;
+  /** The `blockers` list of a refusal that has one (LP-08 redemption quote and capture). */
+  blockers?: unknown[];
 
   constructor(message: string, status: number, code?: string) {
     super(message);
@@ -100,11 +102,13 @@ async function connectRequest<T>(input: {
 
   if (isRecord(body) && body.success === false) {
     const err = body as ConnectErrorBody;
-    throw new IntegritasConnectError(
+    const error = new IntegritasConnectError(
       err.message?.trim() || "Integritas Connect request failed",
       response.status || 502,
       err.code,
     );
+    if (Array.isArray(body.blockers)) error.blockers = body.blockers;
+    throw error;
   }
 
   if (!response.ok) {

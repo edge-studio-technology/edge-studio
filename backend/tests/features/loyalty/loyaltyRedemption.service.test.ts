@@ -230,7 +230,26 @@ describe("redemption mutations", () => {
 
     const result = await service.quoteRedemption(25000);
 
-    assert.deepEqual(result, { refused: { status: 409, errorCode: "redemption_not_enough_lp", message: "not enough lp" } });
+    assert.deepEqual(result, { refused: { status: 409, errorCode: "redemption_not_enough_lp", message: "not enough lp", blockers: [] } });
+  });
+
+  it("keeps every blocker of a quote or capture refusal", async () => {
+    const blockers = [
+      { code: "ping_days", until: null, have: 22, need: 30 },
+      { code: "wallet_hold", until: "2026-12-20T09:05:00.000Z", have: null, need: null },
+    ];
+    answer(() => reply(409, { success: false, code: "ping_days", message: "ping days", blockers }));
+
+    assert.deepEqual(await service.quoteRedemption(1000), { refused: { status: 409, errorCode: "redemption_ping_days", message: "ping days", blockers } });
+    assert.deepEqual(await service.captureRedemption({ quoteId: QUOTE_ID, acknowledged: true, idempotencyKey: "es-1" }), {
+      refused: { status: 409, errorCode: "redemption_ping_days", message: "ping days", blockers },
+    });
+  });
+
+  it("ignores a blockers field that is not a list", async () => {
+    answer(() => reply(409, { success: false, code: "paused", message: "paused", blockers: "nope" }));
+
+    assert.deepEqual(await service.quoteRedemption(1000), { refused: { status: 409, errorCode: "redemption_paused", message: "paused" } });
   });
 
   it("captures with the quote, the acknowledgement and the idempotency key", async () => {

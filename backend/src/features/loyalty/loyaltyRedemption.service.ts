@@ -5,7 +5,7 @@ import { isWalletOfThisNode } from "./loyaltyWallet.service.js";
 // LP-08 08h: the Integritas redemption routes, passed through with this device's token. Integritas decides every rule;
 // this node only adds whether the payout wallet is one of its own (`walletOnThisDevice`).
 
-export type LoyaltyRedemptionRefusal = { refused: { status: 400 | 404 | 409 | 429 | 503; errorCode: string; message: string } };
+export type LoyaltyRedemptionRefusal = { refused: { status: 400 | 404 | 409 | 429 | 503; errorCode: string; message: string; blockers?: unknown[] } };
 type Result = { data: unknown } | LoyaltyRedemptionRefusal;
 
 const refused = (status: LoyaltyRedemptionRefusal["refused"]["status"], errorCode: string, message: string): LoyaltyRedemptionRefusal => ({ refused: { status, errorCode, message } });
@@ -35,7 +35,11 @@ async function callRedemption(method: "GET" | "POST", path: string, body?: unkno
       if (error.status === 401 && !forceRefresh) continue;
       if (error.status === 401) return NOT_CONNECTED;
       const status = PASSED_THROUGH.find((candidate) => candidate === error.status);
-      if (status && error.code) return refused(status, `redemption_${error.code}`, error.message);
+      if (status && error.code) {
+        const refusal = refused(status, `redemption_${error.code}`, error.message);
+        if (error.blockers) refusal.refused.blockers = error.blockers;
+        return refusal;
+      }
       if ([403, 404, 405, 501].includes(error.status)) return NOT_AVAILABLE;
       return UNAVAILABLE;
     }

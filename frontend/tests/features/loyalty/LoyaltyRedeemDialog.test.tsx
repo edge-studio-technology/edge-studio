@@ -10,7 +10,8 @@ const api = vi.hoisted(() => ({ declareRedemption: vi.fn(), quoteRedemption: vi.
 vi.mock("../../../src/features/loyalty/loyaltyApi", () => api);
 
 const QUOTE_ID = "6763a0f1c2b3d4e5f6a7b8c9";
-const failure = (status: number, errorCode?: string, message = "refused") => Object.assign(new Error(message), { status, errorCode });
+const failure = (status: number, errorCode?: string, message = "refused", blockers?: unknown[]) =>
+  Object.assign(new Error(message), { status, errorCode, details: { raw: { errorCode, blockers } } });
 const quote = (overrides = {}) => ({ quoteId: QUOTE_ID, packLp: 1000, minima: "3311.5", expiresAt: new Date(Date.now() + 15 * 60_000).toISOString(), review: false, ...overrides });
 const handlers = { onClose: vi.fn(), onChanged: vi.fn(), onCancelHeld: vi.fn() };
 
@@ -179,6 +180,62 @@ describe("LoyaltyRedeemDialog", () => {
     expect(await screen.findByText("One redemption every 7 days", { selector: "div" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "See my quote" })).toBeInTheDocument();
     expect(handlers.onChanged).toHaveBeenCalled();
+  });
+
+  it("lists each blocker of a quote refusal in plain words", async () => {
+    api.quoteRedemption.mockRejectedValue(
+      failure(409, "redemption_ping_days", "ping days", [
+        { code: "ping_days", until: null, have: 22, need: 30 },
+        { code: "wallet_hold", until: "2026-12-20T09:05:00.000Z", have: null, need: null },
+      ]),
+    );
+    renderDialog();
+
+    await userEvent.click(screen.getByRole("button", { name: "See my quote" }));
+
+    const list = await screen.findByRole("list", { name: "Why it was refused" });
+    expect(within(list).getByText("8 more valid days to go")).toBeInTheDocument();
+    expect(within(list).getByText("Redeeming opens again 20 Dec 2026, 09:05 UTC")).toBeInTheDocument();
+  });
+
+  it("lists each blocker of a capture refusal in plain words", async () => {
+    api.captureRedemption.mockRejectedValue(failure(409, "redemption_blocked", "blocked", [{ code: "frozen", until: null, have: null, need: null }]));
+    renderDialog();
+    await reachConfirm();
+
+    await userEvent.click(screen.getByRole("checkbox"));
+    await userEvent.click(screen.getByRole("button", { name: /Redeem 1,000\sLP/ }));
+
+    expect(await screen.findByText("The redemption was not made")).toBeInTheDocument();
+    const list = screen.getByRole("list", { name: "Why it was refused" });
+    expect(within(list).getByText("Your Loyalty Points are frozen")).toBeInTheDocument();
+  });
+
+  it("sends the wording version from the options when Integritas gives one", async () => {
+    api.declareRedemption.mockResolvedValue({ declaredCountry: "SE", declaredAt: "2026-12-19T12:00:00.000Z" });
+    renderDialog(redemptionOptions({ declarationNeeded: true, declarationWordingVer: 3 }));
+
+    await userEvent.selectOptions(screen.getByLabelText("Country where you live"), "SE");
+    await userEvent.click(screen.getByRole("checkbox", { name: "I am 18 or over." }));
+    await userEvent.click(screen.getByRole("button", { name: "Save and continue" }));
+
+    await screen.findByRole("button", { name: "See my quote" });
+    expect(api.declareRedemption).toHaveBeenCalledWith("SE", 3);
+  });
+
+  it("re-reads the options and asks again when the wording changed, if Integritas gives the version", async () => {
+    api.declareRedemption.mockRejectedValue(failure(400, "redemption_stale_wording", "The declaration has changed; reload and read it again"));
+    renderDialog(redemptionOptions({ declarationNeeded: true, declarationWordingVer: 2 }));
+
+    await userEvent.selectOptions(screen.getByLabelText("Country where you live"), "SE");
+    await userEvent.click(screen.getByRole("checkbox", { name: "I am 18 or over." }));
+    await userEvent.click(screen.getByRole("button", { name: "Save and continue" }));
+
+    expect(await screen.findByText("The declaration has changed. Read it again and confirm.")).toBeInTheDocument();
+    expect(screen.queryByText(/Update Edge Studio/)).not.toBeInTheDocument();
+    expect(handlers.onChanged).toHaveBeenCalled();
+    expect(screen.getByRole("checkbox", { name: "I am 18 or over." })).not.toBeChecked();
+    expect(screen.getByRole("button", { name: "Save and continue" })).toBeDisabled();
   });
 
   it("starts with the 18+ and country declaration when it is needed, then goes on to the packs (#1558)", async () => {

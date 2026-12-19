@@ -4,7 +4,7 @@ import type { Tone } from "../../app/types";
 import { formatLp, formatUtc, formatUtcDate } from "./loyaltyFormat";
 import type { Redemption, RedemptionBlocker, RedemptionOptions, RedemptionPackState } from "./loyaltyTypes";
 
-/** The declaration wording this screen shows; Integritas refuses it as stale once its `declarationWordingVer` moves on. */
+/** The wording version sent while Integritas's options do not name one yet. */
 export const DECLARATION_WORDING_VER = 1;
 
 const HELP = "If this was not you, tell us now: use Help & feedback.";

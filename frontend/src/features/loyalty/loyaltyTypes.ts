@@ -125,6 +125,8 @@ export type RedemptionOptions = {
   stockEmail: boolean;
   walletAddress: string | null;
   declarationNeeded: boolean;
+  /** The 18+ and country wording a declaration must name; absent until Integritas sends it. */
+  declarationWordingVer?: number;
   nextPayoutRunAt: string | null;
   /** True when the payout wallet is one of this node's own addresses; null when unknown or no wallet. */
   walletOnThisDevice: boolean | null;

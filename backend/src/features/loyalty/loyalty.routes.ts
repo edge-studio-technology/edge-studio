@@ -133,9 +133,9 @@ loyaltyRouter.post("/port-forward/router-mismatch", requireRole("admin"), async 
 
 function sendRedemption(res: import("express").Response, result: { data: unknown } | LoyaltyRedemptionRefusal) {
   if ("data" in result) return res.json(result.data);
-  const { status, errorCode, message } = result.refused;
+  const { status, errorCode, message, blockers } = result.refused;
   const error = status === 503 ? systemError({ type: "dependency_unavailable", message }) : appError({ type: errorCode, message });
-  return sendApiError(res, status, error, { errorCode });
+  return sendApiError(res, status, error, blockers ? { errorCode, blockers } : { errorCode });
 }
 
 const OBJECT_ID = /^[0-9a-f]{24}$/;

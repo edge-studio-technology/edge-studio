@@ -443,6 +443,17 @@ describe("/api/loyalty/redemptions (LP-08 08h)", () => {
     for (const fn of Object.values(redemption)) assert.equal(fn.mock.calls.length, 0);
   });
 
+  it("passes a refusal's blockers through to the browser", async () => {
+    const blockers = [{ code: "weekly_limit", until: "2026-12-26T10:00:00.000Z", have: null, need: null }];
+    redemption.quoteRedemption.mockResolvedValue({ refused: { status: 409, errorCode: "redemption_weekly_limit", message: "weekly limit", blockers } });
+
+    const res = await request(server).post("/api/loyalty/redemptions/quote").send({ packLp: 1000 });
+
+    assert.equal(res.status, 409);
+    assert.equal(res.body.errorCode, "redemption_weekly_limit");
+    assert.deepEqual(res.body.blockers, blockers);
+  });
+
   it("passes a refusal through with its status and errorCode", async () => {
     redemption.captureRedemption.mockResolvedValue({ refused: { status: 409, errorCode: "redemption_quote_expired", message: "quote expired" } });
     redemption.readRedemptionOptions.mockResolvedValue({ refused: { status: 503, errorCode: "integritas_unavailable", message: "Integritas could not be reached. Try again later." } });

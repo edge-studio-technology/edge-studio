@@ -11,7 +11,7 @@ import type { ApiError } from "../../lib/api";
 import { shortHash } from "../../lib/format";
 import { captureRedemption, declareRedemption, quoteRedemption } from "./loyaltyApi";
 import { formatLp, formatUtc } from "./loyaltyFormat";
-import type { Redemption, RedemptionOptions, RedemptionQuote } from "./loyaltyTypes";
+import type { Redemption, RedemptionBlocker, RedemptionOptions, RedemptionQuote } from "./loyaltyTypes";
 import { blockerMessage, DECLARATION_WORDING_VER, declarationChoices, formatMinima, packLine, refusalText } from "./redemptionFormat";
 
 type Step = "declaration" | "pack" | "quote" | "confirm" | "done" | "refused";
@@ -28,6 +28,30 @@ function namedRefusal(error: unknown): string | null {
   const { status, errorCode } = (error ?? {}) as ApiError;
   if (!errorCode?.startsWith("redemption_") || errorCode === "redemption_rate_limited") return null;
   return status === 400 || status === 404 || status === 409 ? errorCode : null;
+}
+
+/** The blockers Integritas named with a quote or capture refusal, if any. */
+function refusalBlockers(error: unknown): RedemptionBlocker[] {
+  const blockers = ((error as ApiError)?.details?.raw as { blockers?: unknown } | undefined)?.blockers;
+  return Array.isArray(blockers) ? blockers.filter((blocker): blocker is RedemptionBlocker => typeof (blocker as RedemptionBlocker)?.code === "string") : [];
+}
+
+function RefusalBlockers({ blockers }: { blockers: RedemptionBlocker[] }) {
+  if (!blockers.length) return null;
+  return (
+    <ul aria-label="Why it was refused" className="m-0 grid list-none gap-detail-close p-0">
+      {blockers.map((blocker) => {
+        const message = blockerMessage(blocker);
+        return (
+          <li key={blocker.code}>
+            <ErrorAlert status="warning" title={message.title}>
+              {message.text}
+            </ErrorAlert>
+          </li>
+        );
+      })}
+    </ul>
+  );
 }
 
 function useNow(active: boolean): number {
@@ -147,6 +171,7 @@ export function LoyaltyRedeemDialog({
   const [acknowledged, setAcknowledged] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [problemBlockers, setProblemBlockers] = useState<RedemptionBlocker[]>([]);
   const [answer, setAnswer] = useState<Redemption | null>(null);
   const [country, setCountry] = useState("");
   const [adult, setAdult] = useState(false);
@@ -159,7 +184,7 @@ export function LoyaltyRedeemDialog({
     setBusy(true);
     setProblem(null);
     try {
-      await declareRedemption(country, DECLARATION_WORDING_VER);
+      await declareRedemption(country, options.declarationWordingVer ?? DECLARATION_WORDING_VER);
       onChanged();
       setStep("pack");
     } catch (error) {
@@ -167,6 +192,11 @@ export function LoyaltyRedeemDialog({
       if (errorCode === "redemption_already_declared") {
         onChanged();
         setStep("pack");
+      } else if (errorCode === "redemption_stale_wording" && options.declarationWordingVer !== undefined) {
+        // The options name the current wording: re-read them and ask again.
+        onChanged();
+        setAdult(false);
+        setProblem("The declaration has changed. Read it again and confirm.");
       } else if (errorCode === "redemption_stale_wording") {
         setProblem("The declaration has changed. Update Edge Studio, then try again.");
       } else {
@@ -181,6 +211,7 @@ export function LoyaltyRedeemDialog({
     if (packLp === null) return;
     setBusy(true);
     setProblem(null);
+    setProblemBlockers([]);
     setAcknowledged(false);
     try {
       const quote = await quoteRedemption(packLp);
@@ -188,6 +219,7 @@ export function LoyaltyRedeemDialog({
       setStep("quote");
     } catch (error) {
       setProblem(namedRefusal(error) ? refusalText((error as ApiError).errorCode) : (error as ApiError).message || "No quote could be made. Try again.");
+      setProblemBlockers(refusalBlockers(error));
       setStep("pack");
       onChanged();
     } finally {
@@ -210,6 +242,7 @@ export function LoyaltyRedeemDialog({
         setHeld({ ...held, lost: false, quote: { ...held.quote, expiresAt: new Date(0).toISOString() } });
       } else if (code) {
         setProblem(refusalText(code));
+        setProblemBlockers(refusalBlockers(error));
         setStep("refused");
         onChanged();
       } else {
@@ -291,6 +324,7 @@ export function LoyaltyRedeemDialog({
           <Row label="How often">One redemption every 7 days.</Row>
         </div>
         {problem ? <ErrorAlert title="No quote">{problem}</ErrorAlert> : null}
+        <RefusalBlockers blockers={problemBlockers.filter((blocker) => !otherBlockers.some((shown) => shown.code === blocker.code))} />
       </div>
     );
     footer = (
@@ -400,6 +434,7 @@ export function LoyaltyRedeemDialog({
       <div className="gap-detail-next grid">
         <p className="type-body text-text-primary m-0">No LP was spent.</p>
         {problem ? <ErrorAlert title="Why">{problem}</ErrorAlert> : null}
+        <RefusalBlockers blockers={problemBlockers} />
       </div>
     );
     footer = closeButton();
