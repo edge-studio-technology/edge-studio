@@ -100,6 +100,8 @@ export function historyLabel(item: Pick<LoyaltyHistoryItem, "kind" | "source" | 
       return { what: name, status: EARNED_STATUS[item.state] };
     case "redeemed":
       return { what: "Redeemed", status: "Spent" };
+    case "returned":
+      return { what: "Returned", status: "Returned" };
     case "reversed":
       return { what: `${name} taken back`.trim(), status: "Taken back" };
     case "expired":

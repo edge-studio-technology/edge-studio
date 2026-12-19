@@ -18,6 +18,7 @@ const api = vi.hoisted(() => ({
 vi.mock("../../../src/features/loyalty/loyaltyApi", () => api);
 vi.mock("../../../src/features/loyalty/LoyaltyHardwareIdCard", () => ({ LoyaltyHardwareIdCard: () => null }));
 vi.mock("../../../src/features/loyalty/LoyaltyWalletSection", () => ({ LoyaltyWalletSection: () => <h2>Payout wallet</h2> }));
+vi.mock("../../../src/features/loyalty/LoyaltyRedeemSection", () => ({ LoyaltyRedeemSection: () => <h2>Spend LP</h2> }));
 vi.mock("../../../src/features/auth/hooks", () => ({ useAuth: () => ({ user: { role: "admin" } }) }));
 
 const failure = (status: number, errorCode?: string) => Object.assign(new Error("refused"), { status, errorCode });
@@ -114,6 +115,22 @@ describe("RewardsView", () => {
     expect(screen.queryByText("0 LP")).not.toBeInTheDocument();
     // A wallet can be linked before the first LP is earned (08j).
     expect(screen.getByRole("heading", { name: "Payout wallet" })).toBeInTheDocument();
+  });
+
+  it("shows Spend LP below the balance and above LP earned, and not without an account (08h)", async () => {
+    renderView();
+
+    await screen.findByRole("heading", { name: "LP earned" });
+    const headings = screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent);
+    expect(headings.indexOf("Spend LP")).toBe(headings.indexOf("LP earned") - 1);
+  });
+
+  it("leaves Spend LP out while there are no Loyalty Points yet", async () => {
+    api.getLoyaltySummary.mockResolvedValue(loyaltySummary({ hasAccount: false }));
+    renderView();
+
+    expect(await screen.findByText("No Loyalty Points yet")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Spend LP" })).not.toBeInTheDocument();
   });
 
   it("shows the payout wallet right below the ways to earn (08j)", async () => {

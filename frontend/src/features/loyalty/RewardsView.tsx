@@ -13,6 +13,7 @@ import { LoyaltyEarnedGraph } from "./LoyaltyEarnedGraph";
 import { LoyaltyHardwareIdCard } from "./LoyaltyHardwareIdCard";
 import { LoyaltyHistory } from "./LoyaltyHistory";
 import { LoyaltyLoadMessage } from "./LoyaltyLoadMessage";
+import { LoyaltyRedeemSection } from "./LoyaltyRedeemSection";
 import { LoyaltyReferrals } from "./LoyaltyReferrals";
 import { LoyaltyWalletSection } from "./LoyaltyWalletSection";
 import { useLoyaltyResource, type LoyaltyResource } from "./useLoyaltyResource";
@@ -275,6 +276,7 @@ export function RewardsView() {
       <Notices summary={summary.data} />
       <BalancePanel summary={summary.data} />
       <TodayAndDevice summary={summary.data} today={today} />
+      <LoyaltyRedeemSection available={summary.data.balance.available} onBalanceChanged={summary.refresh} />
       <Earned range={range} setRange={setRange} earnings={earnings} />
       <WaysToEarn earnings={earnings} />
       <LoyaltyWalletSection />

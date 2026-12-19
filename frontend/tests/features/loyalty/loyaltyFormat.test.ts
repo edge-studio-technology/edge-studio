@@ -122,5 +122,6 @@ describe("historyLabel", () => {
     expect(historyLabel({ kind: "earned", source: "uptime", state: "pending", lp: 20 })).toEqual({ what: "Uptime", status: "Pending" });
     expect(historyLabel({ kind: "reversed", source: "sale", state: "vested", lp: -20 })).toEqual({ what: "Sales taken back", status: "Taken back" });
     expect(historyLabel({ kind: "adjusted", source: null, state: "vested", lp: -5 })).toEqual({ what: "Adjustment", status: "Taken back" });
+    expect(historyLabel({ kind: "returned", source: null, state: "vested", lp: 5000 })).toEqual({ what: "Returned", status: "Returned" });
   });
 });
