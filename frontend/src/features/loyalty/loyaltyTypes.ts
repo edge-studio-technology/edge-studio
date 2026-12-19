@@ -30,7 +30,7 @@ export type LoyaltyEarnings = {
 export type LoyaltyHistoryItem = {
   id: string;
   at: string;
-  kind: "earned" | "redeemed" | "adjusted" | "reversed" | "expired";
+  kind: "earned" | "redeemed" | "returned" | "adjusted" | "reversed" | "expired";
   source: LpSource | null;
   lp: number;
   state: LedgerState;
@@ -111,3 +111,36 @@ export type LoyaltyWalletStatus = {
 };
 
 export type LoyaltyWalletBindResult = { status: "bound" | "unchanged" | "pending_confirmation"; address: string };
+
+// LP-08 redemption, passed through from Integritas (08b, 08c); `walletOnThisDevice` is added by this node's backend.
+export type RedemptionPackState = "available" | "not_enough_lp" | "over_monthly_limit" | "out_of_stock";
+export type RedemptionBlocker = { code: string; until: string | null; have: number | null; need: number | null };
+export type RedemptionOptions = {
+  open: boolean;
+  /** `usd` only while open (FR-170). */
+  packs: Array<{ lp: number; usd?: number; state: RedemptionPackState }>;
+  blockers: RedemptionBlocker[];
+  review: boolean;
+  stockReturnsAt: string | null;
+  stockEmail: boolean;
+  walletAddress: string | null;
+  declarationNeeded: boolean;
+  nextPayoutRunAt: string | null;
+  /** True when the payout wallet is one of this node's own addresses; null when unknown or no wallet. */
+  walletOnThisDevice: boolean | null;
+};
+export type RedemptionQuote = { quoteId: string; packLp: number; minima: string; expiresAt: string; review: boolean };
+type RedemptionStatus = "held" | "queued" | "sending" | "paid" | "failed" | "cancelled" | "rejected";
+export type Redemption = {
+  id: string;
+  lp: number;
+  minima: string;
+  outputMinima: string | null;
+  status: RedemptionStatus;
+  createdAt: string;
+  paidAt: string | null;
+  heldOver3Days: boolean;
+  txId: string | null;
+  nextPayoutRunAt: string | null;
+};
+export type RedemptionPage = { items: Redemption[]; nextCursor: string | null };

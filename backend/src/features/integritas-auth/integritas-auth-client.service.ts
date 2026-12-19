@@ -318,6 +318,11 @@ export async function readLoyaltyResource(accessToken: string, resource: "summar
   return connectRequest<unknown>({ method: "GET", path: `/api/loyalty/${resource}${search ? `?${search}` : ""}`, accessToken });
 }
 
+/** /api/loyalty/redemptions/* — LP-08 redemption options, list, quote, capture, cancel, declaration and stock email, passed through. */
+export async function requestLoyaltyRedemption(accessToken: string, input: { method: "GET" | "POST"; path: string; body?: unknown }): Promise<unknown> {
+  return connectRequest<unknown>({ method: input.method, path: `/api/loyalty/redemptions${input.path}`, body: input.body, accessToken });
+}
+
 /** POST /api/loyalty/referral/bind — binds the LP invite code of the person who invited this device's owner (LP-11). */
 export async function bindLoyaltyReferralCode(accessToken: string, code: string): Promise<{ applied: true }> {
   return connectRequest<{ applied: true }>({ method: "POST", path: "/api/loyalty/referral/bind", body: { code }, accessToken });

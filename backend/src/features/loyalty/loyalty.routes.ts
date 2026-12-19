@@ -8,6 +8,16 @@ import { getHardwareIdConsent, setHardwareIdConsent } from "./loyaltyHardwareId.
 import { getLoyaltyToday } from "./loyaltyUptime.service.js";
 import { bindLoyaltyReferral } from "./loyaltyReferral.service.js";
 import { readPortForward, setRouterMismatch, testPortForward, turnOffPortForward, type PortForwardResult } from "./loyaltyPortForward.service.js";
+import {
+  askStockEmail,
+  cancelRedemption,
+  captureRedemption,
+  declareRedemption,
+  listRedemptions,
+  quoteRedemption,
+  readRedemptionOptions,
+  type LoyaltyRedemptionRefusal,
+} from "./loyaltyRedemption.service.js";
 
 export const loyaltyRouter = Router();
 
@@ -119,4 +129,56 @@ loyaltyRouter.post("/port-forward/router-mismatch", requireRole("admin"), async 
   if (typeof confirmed !== "boolean") return badRequest(res, "confirmed must be true or false", { field: "confirmed" });
   setRouterMismatch(confirmed, req.user?.id ?? null);
   return sendPortForward(res, await readPortForward());
+});
+
+function sendRedemption(res: import("express").Response, result: { data: unknown } | LoyaltyRedemptionRefusal) {
+  if ("data" in result) return res.json(result.data);
+  const { status, errorCode, message } = result.refused;
+  const error = status === 503 ? systemError({ type: "dependency_unavailable", message }) : appError({ type: errorCode, message });
+  return sendApiError(res, status, error, { errorCode });
+}
+
+const OBJECT_ID = /^[0-9a-f]{24}$/;
+const LIST_CURSOR = /^\d{1,15}_[0-9a-f]{24}$/;
+const IDEMPOTENCY_KEY = /^[\w.:-]{1,128}$/;
+const DECLARED_CODE = /^[A-Z]{2}(-[A-Z0-9]{1,3})?$/;
+
+// LP-08 redemption (08h): Integritas decides every rule; these only check the shape. Reading is open to any signed-in
+// user; spending LP is owner only, like linking the payout wallet.
+loyaltyRouter.get("/redemptions/options", async (_req, res) => sendRedemption(res, await readRedemptionOptions()));
+
+loyaltyRouter.get("/redemptions", async (req, res) => {
+  const cursor = req.query.cursor;
+  if (cursor !== undefined && (typeof cursor !== "string" || !LIST_CURSOR.test(cursor))) return badRequest(res, "cursor must be the nextCursor of the previous page", { field: "cursor" });
+  return sendRedemption(res, await listRedemptions(cursor));
+});
+
+loyaltyRouter.post("/redemptions/declaration", requireRole("admin"), async (req, res) => {
+  const { country, adult, wordingVer } = (req.body ?? {}) as Record<string, unknown>;
+  if (typeof country !== "string" || !DECLARED_CODE.test(country)) return badRequest(res, "country must be an ISO country or region code", { field: "country" });
+  if (typeof adult !== "boolean") return badRequest(res, "adult must be true or false", { field: "adult" });
+  if (!Number.isInteger(wordingVer) || (wordingVer as number) < 1) return badRequest(res, "wordingVer must be a whole number", { field: "wordingVer" });
+  return sendRedemption(res, await declareRedemption({ country, adult, wordingVer: wordingVer as number }));
+});
+
+loyaltyRouter.post("/redemptions/quote", requireRole("admin"), async (req, res) => {
+  const packLp: unknown = req.body?.packLp;
+  if (!Number.isInteger(packLp) || (packLp as number) < 1) return badRequest(res, "packLp must be a pack size in LP", { field: "packLp" });
+  return sendRedemption(res, await quoteRedemption(packLp as number));
+});
+
+loyaltyRouter.post("/redemptions/stock-email", requireRole("admin"), async (_req, res) => sendRedemption(res, await askStockEmail()));
+
+loyaltyRouter.post("/redemptions", requireRole("admin"), async (req, res) => {
+  const { quoteId, acknowledged, idempotencyKey } = (req.body ?? {}) as Record<string, unknown>;
+  if (typeof quoteId !== "string" || !OBJECT_ID.test(quoteId)) return badRequest(res, "quoteId must be a quote id", { field: "quoteId" });
+  if (typeof acknowledged !== "boolean") return badRequest(res, "acknowledged must be true or false", { field: "acknowledged" });
+  if (typeof idempotencyKey !== "string" || !IDEMPOTENCY_KEY.test(idempotencyKey)) return badRequest(res, "idempotencyKey must be 1 to 128 letters, digits, '.', ':', '_' or '-'", { field: "idempotencyKey" });
+  return sendRedemption(res, await captureRedemption({ quoteId, acknowledged, idempotencyKey }));
+});
+
+loyaltyRouter.post("/redemptions/:id/cancel", requireRole("admin"), async (req, res) => {
+  const id = req.params.id;
+  if (!OBJECT_ID.test(id)) return badRequest(res, "id must be a redemption id", { field: "id" });
+  return sendRedemption(res, await cancelRedemption(id));
 });

@@ -56,6 +56,8 @@ const protectedPrefixes = [
   "/api/marketplace",
   "/api/loyalty",
   "/api/loyalty/wallet",
+  "/api/loyalty/redemptions",
+  "/api/loyalty/redemptions/options",
 ];
 
 // The admin-gate matrix. `UserRole` has one member today, so this cannot be driven through a
@@ -74,6 +76,11 @@ const adminOnlyRoutes: [method: "get" | "post" | "patch" | "delete", path: strin
   ["post", "/api/loyalty/port-forward/test"],
   ["post", "/api/loyalty/port-forward/off"],
   ["post", "/api/loyalty/port-forward/router-mismatch"],
+  ["post", "/api/loyalty/redemptions/quote"],
+  ["post", "/api/loyalty/redemptions"],
+  ["post", "/api/loyalty/redemptions/6763a0f1c2b3d4e5f6a7b8c9/cancel"],
+  ["post", "/api/loyalty/redemptions/declaration"],
+  ["post", "/api/loyalty/redemptions/stock-email"],
   ["post", "/api/host-capabilities/displays/enable"],
   ["post", "/api/host-capabilities/displays/disable"],
   ["post", "/api/host-capabilities/displays/setup-prerequisites"],
