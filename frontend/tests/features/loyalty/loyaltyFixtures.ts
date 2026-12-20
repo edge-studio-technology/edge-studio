@@ -1,4 +1,4 @@
-import type { LoyaltyReferralPage, LoyaltySummary } from "../../../src/features/loyalty/loyaltyTypes";
+import type { LoyaltyReferralPage, LoyaltySummary, Redemption, RedemptionOptions } from "../../../src/features/loyalty/loyaltyTypes";
 
 export function loyaltySummary(overrides: Partial<LoyaltySummary> = {}): LoyaltySummary {
   return {
@@ -46,6 +46,46 @@ export function referralPage(overrides: Partial<LoyaltyReferralPage> = {}): Loya
       { id: "r2", maskedEmail: "a***@b***.uk", deleted: false, joinedAt: "2026-10-02T10:00:00.000Z", status: "earning", endReason: null, validDays: 30, neededDays: 30, earnedLp: 1040, shareEndsAt: "2027-02-03T10:00:00.000Z" },
       { id: "r3", maskedEmail: null, deleted: true, joinedAt: "2026-07-01T10:00:00.000Z", status: "ended", endReason: "not_qualified", validDays: 12, neededDays: 30, earnedLp: 200, shareEndsAt: null },
     ],
+    ...overrides,
+  };
+}
+
+export const PAYOUT_WALLET = "MxG0858YMHSZYFKCPP5JA9W88J14GQEANFC9DGSGWQMCHCMYKP4Q1N904F9EDWG";
+
+/** The Integritas options answer (integritas-website `getRedemptionOptions`, 08b) plus this node's `walletOnThisDevice`. */
+export function redemptionOptions(overrides: Partial<RedemptionOptions> = {}): RedemptionOptions {
+  return {
+    open: true,
+    packs: [
+      { lp: 1000, usd: 1, state: "available" },
+      { lp: 5000, usd: 10, state: "available" },
+      { lp: 10000, usd: 22, state: "not_enough_lp" },
+      { lp: 25000, usd: 60, state: "not_enough_lp" },
+    ],
+    blockers: [],
+    review: false,
+    stockReturnsAt: null,
+    stockEmail: false,
+    walletAddress: PAYOUT_WALLET,
+    declarationNeeded: false,
+    nextPayoutRunAt: "2026-12-20T02:00:00.000Z",
+    walletOnThisDevice: true,
+    ...overrides,
+  };
+}
+
+export function redemption(overrides: Partial<Redemption> = {}): Redemption {
+  return {
+    id: "6763a0f1c2b3d4e5f6a7b8c9",
+    lp: 5000,
+    minima: "3311",
+    outputMinima: null,
+    status: "queued",
+    createdAt: "2026-12-19T10:00:00.000Z",
+    paidAt: null,
+    heldOver3Days: false,
+    txId: null,
+    nextPayoutRunAt: "2026-12-20T02:00:00.000Z",
     ...overrides,
   };
 }

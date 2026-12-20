@@ -25,18 +25,36 @@ async function readWalletKey(chosen?: string): Promise<{ address: string; public
     }
     return refused(503, "node_cannot_sign", "This node did not give a wallet address to bind. Nothing was changed.");
   }
-  let body: unknown;
+  let script: Awaited<ReturnType<typeof readSingleKeyScript>>;
   try {
-    ({ body } = await runMinimaPathCommand(`scripts address:${chosen}`));
+    script = await readSingleKeyScript(chosen);
   } catch {
     return refused(503, "node_cannot_sign", "This node's Minima wallet could not be read. Nothing was changed.");
   }
+  if (!script) return refused(400, "wallet_not_on_this_node", "Choose a single-key wallet address of this node's Minima wallet.");
+  return script;
+}
+
+/** The single-key script behind an address of this node's wallet, or null when the node has none. Throws when the node cannot be read. */
+async function readSingleKeyScript(address: string): Promise<{ address: string; publicKey: string } | null> {
+  const { body } = await runMinimaPathCommand(`scripts address:${address}`);
   const record = body as { status?: unknown; response?: { simple?: unknown; publickey?: unknown; miniaddress?: unknown } } | null;
   const script = record?.status === true ? record.response : undefined;
-  if (script?.simple !== true || typeof script.publickey !== "string" || !HEX_KEY.test(script.publickey) || typeof script.miniaddress !== "string") {
-    return refused(400, "wallet_not_on_this_node", "Choose a single-key wallet address of this node's Minima wallet.");
-  }
+  if (script?.simple !== true || typeof script.publickey !== "string" || !HEX_KEY.test(script.publickey) || typeof script.miniaddress !== "string") return null;
   return { address: script.miniaddress, publicKey: script.publickey };
+}
+
+/**
+ * Whether a payout address belongs to this node's own wallet, by the same `scripts address:` check binding uses (a node
+ * has many addresses, so comparing one is not enough). Null when there is no valid address or the node cannot be read.
+ */
+export async function isWalletOfThisNode(address: string | null): Promise<boolean | null> {
+  if (!address || !isMinimaAddress(address)) return null;
+  try {
+    return (await readSingleKeyScript(address)) !== null;
+  } catch {
+    return null;
+  }
 }
 
 export async function bindLoyaltyWallet(chosenAddress?: string): Promise<LoyaltyWalletResult> {
