@@ -31,7 +31,7 @@ Edge Studio code and documentation are available under the [MIT License](LICENSE
 
 ## Code signing policy
 
-The Windows desktop installer is built from this repository by the [Desktop installer workflow](.github/workflows/desktop-windows.yml) on GitHub-hosted runners and signed there with [Azure Artifact Signing](https://learn.microsoft.com/azure/artifact-signing/). The build signs in to Azure through OpenID Connect, so no signing key or password is stored in the repository, and only release tags and `main` can sign. Signing is being set up; until it is in place, installers are unsigned.
+The Windows desktop installer is built from this repository by the [Desktop installer workflow](.github/workflows/desktop-windows.yml) on GitHub-hosted runners and signed there with [Azure Artifact Signing](https://learn.microsoft.com/azure/artifact-signing/). The build signs in to Azure through OpenID Connect, so no signing key or password is stored in the repository, and only release tags and `main` can sign. Installers from 0.50.0 on are signed by Minima AG.
 
 Team roles:
 
@@ -195,15 +195,16 @@ Edge Studio also runs as a desktop app on Windows 10 and 11 (x64), with its own 
 and run it.
 
 - It installs for your Windows user only, without admin rights, and adds a Start-menu shortcut.
-- The installer is not code-signed yet, so Windows SmartScreen shows "Windows protected your PC". Choose
-  **More info → Run anyway**.
+- The installer is signed by Minima AG. While a new release builds up reputation, Windows SmartScreen may still show
+  "Windows protected your PC"; check that the publisher is Minima AG, then choose **More info → Run anyway**.
 - The desktop app offers the features that do not need Raspberry Pi hardware: Integritas Connect and stamping, HTTP,
   webhook and MQTT devices, "This PC system data", automation workflows, the Data Marketplace, and the Minima node and
   wallet.
 - It keeps running in the tray when you close the window, and keeps the PC from sleeping while it runs.
 - Your wallet and data live in `%APPDATA%\Edge Studio`. Uninstall it from **Settings → Apps → Installed apps**; your
   wallet and data are kept until you delete that folder.
-- To update, install a newer release over the current one. Automatic updates come once the installer is code signed.
+- From 0.51.0 on, the app downloads new releases in the background and asks you to restart to install them. From an
+  older version, install a newer release over the current one once.
 - The Minima node listens for peers on TCP `9001` directly, so only the Windows firewall decides whether other nodes can reach it.
 
 Building it yourself and how it works: [desktop/README.md](desktop/README.md).

@@ -2,9 +2,10 @@
 
 The Windows and macOS app described in [ADR 0050](../docs/adr/0050-desktop-edge-studio-as-an-electron-app.md). It runs
 the shared backend and frontend in Electron, with a bundled Java runtime and the same Minima Core version as the Pi.
-Java runtimes are pinned in `runtime.lock.json` for Windows (x64) and macOS (x64 and arm64). Neither build is signed
-yet. Auto-update (`src/autoUpdate.ts`, electron-updater with GitHub Releases) is built but switched off until the
-installer is signed (ADR 0050).
+Java runtimes are pinned in `runtime.lock.json` for Windows (x64) and macOS (x64 and arm64). The Windows build is
+signed with Azure Artifact Signing in the release workflow; the macOS build is not signed yet. Auto-update
+(`src/autoUpdate.ts`, electron-updater with GitHub Releases) installs only updates signed by the same publisher
+(ADR 0050).
 
 ## Run it on Windows
 
@@ -49,8 +50,8 @@ This writes `release\Edge-Studio-Setup-<version>.exe`, using the root `package.j
 The [Desktop installer workflow](../.github/workflows/desktop-windows.yml) builds the same installer on a GitHub-hosted
 Windows runner for each release tag, or when started by hand, and uploads it as a workflow artifact.
 
-It is not code-signed, so Windows SmartScreen shows "Windows protected your PC". Choose **More info → Run anyway**.
-That is fine for testing; customer builds need signing.
+A local build, or a run without the `release-signing` environment's variables, is not code-signed, so Windows
+SmartScreen shows "Windows protected your PC". Choose **More info → Run anyway**.
 
 ## Build the macOS app
 
