@@ -31,14 +31,14 @@ Edge Studio code and documentation are available under the [MIT License](LICENSE
 
 ## Code signing policy
 
-The Windows desktop installer is built from this repository by the [Desktop installer workflow](.github/workflows/desktop-windows.yml) on GitHub-hosted runners. Signing is being set up: free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org). Until then, installers are unsigned.
+The Windows desktop installer is built from this repository by the [Desktop installer workflow](.github/workflows/desktop-windows.yml) on GitHub-hosted runners and signed there with [Azure Artifact Signing](https://learn.microsoft.com/azure/artifact-signing/). The build signs in to Azure through OpenID Connect, so no signing key or password is stored in the repository, and only release tags and `main` can sign. Signing is being set up; until it is in place, installers are unsigned.
 
 Team roles:
 
 - Committers and reviewers: [members of edge-studio-technology](https://github.com/orgs/edge-studio-technology/people). Changes from outside contributors are reviewed before they are merged.
-- Approvers: [owners of edge-studio-technology](https://github.com/orgs/edge-studio-technology/people?query=role%3Aowner). Each release is approved for signing by hand.
+- Approvers: [owners of edge-studio-technology](https://github.com/orgs/edge-studio-technology/people?query=role%3Aowner) approve the signing of each release in the `release-signing` environment.
 
-The signed files are Edge Studio's own. Bundled open-source components (the Eclipse Temurin Java runtime, Minima Core and Electron) are included unchanged under their own licenses.
+The signed files are Edge Studio's own: the app, its installer and uninstaller. Bundled open-source components (the Eclipse Temurin Java runtime, which keeps the Eclipse Foundation's signature, Minima Core and Electron) are included unchanged under their own licenses.
 
 ### Privacy
 
