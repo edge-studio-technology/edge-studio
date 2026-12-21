@@ -4,6 +4,23 @@ All notable changes to `edge-studio` are documented in this file.
 
 New releases are prepared by release-please from Conventional commit subjects; see [the release guide](docs/guides/releases.md). Earlier entries retain their original Keep a Changelog format.
 
+## [0.50.0](https://github.com/edge-studio-technology/edge-studio/compare/v0.49.0...v0.50.0) (2026-12-21)
+
+
+### Features
+
+* **desktop:** sign the Windows installer with Azure Artifact Signing ([9dbda05](https://github.com/edge-studio-technology/edge-studio/commit/9dbda0507e88bd2274a97015a610fa83042c7cd5))
+* **desktop:** sign the Windows installer with Azure Artifact Signing ([813992d](https://github.com/edge-studio-technology/edge-studio/commit/813992d027131f22c5f67572126004756aa0a0e1))
+* **loyalty:** redeem LP for MINIMA in the Rewards view (08h) ([8a0da4f](https://github.com/edge-studio-technology/edge-studio/commit/8a0da4f84f74d6163484073cb9e9dfb22c499075))
+* **loyalty:** redeem LP for MINIMA in the Rewards view (08h) ([82fa182](https://github.com/edge-studio-technology/edge-studio/commit/82fa182ee6d9d97b5de2adc5aaadcb742fac4884))
+* **loyalty:** show redemption refusal blockers and send the declaration wording version ([886e369](https://github.com/edge-studio-technology/edge-studio/commit/886e3692429a5141aceeee027274a8bf9901f2e1))
+
+
+### Bug Fixes
+
+* **loyalty:** show the wallet hold while a newer change is pending ([70db1f7](https://github.com/edge-studio-technology/edge-studio/commit/70db1f734207ca2006f23d91c43834e0628a72a5))
+* **loyalty:** show the wallet hold while a newer change is pending ([d22bcf1](https://github.com/edge-studio-technology/edge-studio/commit/d22bcf110718b14acc6abbdd62845b235fcd6e26))
+
 ## [0.49.0](https://github.com/edge-studio-technology/edge-studio/compare/v0.48.0...v0.49.0) (2026-12-18)
 
 
