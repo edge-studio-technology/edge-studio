@@ -4,6 +4,14 @@ All notable changes to `edge-studio` are documented in this file.
 
 New releases are prepared by release-please from Conventional commit subjects; see [the release guide](docs/guides/releases.md). Earlier entries retain their original Keep a Changelog format.
 
+## [0.51.0](https://github.com/edge-studio-technology/edge-studio/compare/v0.50.0...v0.51.0) (2026-12-21)
+
+
+### Features
+
+* **desktop:** switch on signed auto-updates for Windows ([98ba264](https://github.com/edge-studio-technology/edge-studio/commit/98ba26429bc0b6241b215424e97baad9d08d44f4))
+* **desktop:** switch on signed auto-updates for Windows ([113c189](https://github.com/edge-studio-technology/edge-studio/commit/113c189e669a700f90b15a3d95fe527a81b3cd2b))
+
 ## [0.50.0](https://github.com/edge-studio-technology/edge-studio/compare/v0.49.0...v0.50.0) (2026-12-21)
 
 
