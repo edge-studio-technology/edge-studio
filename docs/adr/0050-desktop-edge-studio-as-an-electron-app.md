@@ -61,10 +61,10 @@ image (ADR 0046), and on the node's `keys`, `sign`, `verify` and `getaddress` RP
 - **Updates.** Desktop updates through electron-updater from this repository's GitHub Releases: the release workflow
   attaches `latest.yml` and the installer's blockmap after the installer. The app checks at start and every 6 hours,
   downloads in the background and installs only when the user picks **Restart now**; the installer then stops the app
-  and the Minima node cleanly. It stays switched off (`AUTO_UPDATE_ENABLED`) until the installer is code signed: until
-  then an update is checked only against a checksum in the same release, so whoever controls a maintainer's GitHub
-  account could push code to every desktop install, a weaker guarantee than the Pi's Ed25519-signed manifests. With
-  signing, the updater also checks the installer's publisher. The update agent and host agent remain Pi-only.
+  and the Minima node cleanly. The updater installs an update only when its installer is signed by the publisher in
+  `app-update.yml`, so a GitHub account alone cannot push code to desktop installs; unsigned, it would check only a
+  checksum in the same release. Updates are therefore on from the first release after signing was verified (0.50.0).
+  The update agent and host agent remain Pi-only.
 
 ## Alternatives considered
 
@@ -145,3 +145,4 @@ image (ADR 0046), and on the node's `keys`, `sign`, `verify` and `getaddress` RP
   and entitlements for the bundled Java runtime.
 - 2026-12-21: SignPath Foundation declined the project for now (too little public adoption). Windows signing moved to
   Azure Artifact Signing under the company's own name, through OpenID Connect from a GitHub environment.
+- 2026-12-21: First signed release (0.50.0, publisher Minima AG) verified; auto-update switched on.
