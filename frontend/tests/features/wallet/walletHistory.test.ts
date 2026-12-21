@@ -5,6 +5,7 @@ import {
   emptyWalletHistoryPage,
   isCustomRangeInvalid,
   signedAmountLabel,
+  walletHistoryFiltersFromSearch,
   walletHistoryQuery,
   type WalletHistoryFilters,
 } from "../../../src/features/wallet/walletHistory";
@@ -98,5 +99,17 @@ describe("history display helpers", () => {
 
   it("starts with an empty page and no previous-wallet items", () => {
     expect(emptyWalletHistoryPage()).toEqual({ items: [], page: 1, pageSize: 10, total: 0, totalPages: 0, previousWalletItems: 0 });
+  });
+});
+
+describe("walletHistoryFiltersFromSearch", () => {
+  it("starts from the search and direction in the address, as the Rewards payment link sends them (LP-09 09g)", () => {
+    expect(walletHistoryFiltersFromSearch("?q=%200xAB%20&direction=in")).toEqual({ ...DEFAULT_WALLET_HISTORY_FILTERS, q: "0xAB", direction: "in" });
+  });
+
+  it("keeps the defaults for an empty address, an unknown direction, and caps the search", () => {
+    expect(walletHistoryFiltersFromSearch("")).toEqual(DEFAULT_WALLET_HISTORY_FILTERS);
+    expect(walletHistoryFiltersFromSearch("?direction=sideways")).toEqual(DEFAULT_WALLET_HISTORY_FILTERS);
+    expect(walletHistoryFiltersFromSearch(`?q=${"a".repeat(300)}`).q).toHaveLength(200);
   });
 });

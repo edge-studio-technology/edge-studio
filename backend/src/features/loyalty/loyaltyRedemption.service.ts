@@ -1,9 +1,11 @@
+import { db } from "../../db/database.js";
 import { IntegritasConnectError, requestLoyaltyRedemption } from "../integritas-auth/integritas-auth-client.service.js";
 import { getValidAccessToken } from "../integritas-auth/integritas-auth-token-manager.service.js";
 import { isWalletOfThisNode } from "./loyaltyWallet.service.js";
 
 // LP-08 08h: the Integritas redemption routes, passed through with this device's token. Integritas decides every rule;
-// this node only adds whether the payout wallet is one of its own (`walletOnThisDevice`).
+// this node only adds whether the payout wallet is one of its own (`walletOnThisDevice`) and, for a paid redemption,
+// whether its incoming payment is already in this node's Wallet history (`inWallet`, LP-09 09g).
 
 export type LoyaltyRedemptionRefusal = { refused: { status: 400 | 404 | 409 | 429 | 503; errorCode: string; message: string; blockers?: unknown[] } };
 type Result = { data: unknown } | LoyaltyRedemptionRefusal;
@@ -56,7 +58,23 @@ export async function readRedemptionOptions(): Promise<Result> {
   return { data: { ...options, walletOnThisDevice: await isWalletOfThisNode(walletAddress) } };
 }
 
-export const listRedemptions = (cursor?: string) => callRedemption("GET", cursor ? `?${new URLSearchParams({ cursor })}` : "");
+const MINIMA_TOKEN_ID = "0x00";
+
+function hasIncomingWalletRow(txId: unknown): boolean {
+  if (typeof txId !== "string" || !txId) return false;
+  return db.prepare("SELECT 1 FROM wallet_transactions WHERE txpow_id = ? COLLATE NOCASE AND direction = 'in' AND token_id = ? LIMIT 1")
+    .get(txId, MINIMA_TOKEN_ID) !== undefined;
+}
+
+/** The caller's redemptions, each with `inWallet`: a paid one whose transaction is an incoming MINIMA row in Wallet history. */
+export async function listRedemptions(cursor?: string): Promise<Result> {
+  const result = await callRedemption("GET", cursor ? `?${new URLSearchParams({ cursor })}` : "");
+  if (!("data" in result)) return result;
+  const page = result.data as { items?: unknown };
+  if (!Array.isArray(page.items)) return result;
+  const items = page.items.map((item: Record<string, unknown>) => ({ ...item, inWallet: item.status === "paid" && hasIncomingWalletRow(item.txId) }));
+  return { data: { ...page, items } };
+}
 export const quoteRedemption = (packLp: number) => callRedemption("POST", "/quote", { packLp });
 export const captureRedemption = (input: { quoteId: string; acknowledged: boolean; idempotencyKey: string }) => callRedemption("POST", "", input);
 export const cancelRedemption = (id: string) => callRedemption("POST", `/${id}/cancel`, {});

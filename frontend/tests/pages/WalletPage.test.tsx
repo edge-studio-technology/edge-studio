@@ -64,3 +64,20 @@ it("bypasses reuse on manual refresh and reloads balance immediately after a pay
   expect(await screen.findByText("11.5")).toBeInTheDocument();
   expect(fetchMock.mock.calls.filter(([url]) => url === "/api/wallet").length).toBeGreaterThan(1);
 });
+
+it("opens the history filtered to the transaction the address names, as the Rewards payment link does (LP-09 09g)", async () => {
+  window.history.pushState({}, "", "/wallet?q=0xAB12&direction=in");
+  try {
+    render(<WalletPage />);
+    await screen.findByText("History ready");
+    const historyUrls = fetchMock.mock.calls.map(([url]) => String(url)).filter((url) => url.startsWith("/api/wallet/history"));
+    expect(historyUrls.length).toBeGreaterThan(0);
+    for (const url of historyUrls) {
+      const params = new URL(url, "http://localhost").searchParams;
+      expect(params.get("q")).toBe("0xAB12");
+      expect(params.get("direction")).toBe("in");
+    }
+  } finally {
+    window.history.pushState({}, "", "/");
+  }
+});
