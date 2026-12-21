@@ -19,7 +19,7 @@ import { formatLp, formatUtc } from "./loyaltyFormat";
 import type { Redemption, RedemptionOptions, RedemptionPage } from "./loyaltyTypes";
 import { LoyaltyLoadMessage } from "./LoyaltyLoadMessage";
 import { LoyaltyRedeemDialog } from "./LoyaltyRedeemDialog";
-import { blockerMessage, everyAffordablePackGone, formatMinima, packLine, redemptionStatus, refusalText, stockGoneText } from "./redemptionFormat";
+import { blockerMessage, combinedPaymentText, everyAffordablePackGone, formatMinima, packLine, redemptionStatus, refusalText, stockGoneText } from "./redemptionFormat";
 import { useLoyaltyResource, type LoyaltyResource } from "./useLoyaltyResource";
 
 const NOT_AVAILABLE = "redemption_not_available";
@@ -108,24 +108,26 @@ function RedemptionRow({ redemption, isAdmin, onCancel }: { redemption: Redempti
         <Pill tone={status.tone}>{status.label}</Pill>
       </div>
       <span className="text-text-secondary">{status.text}</span>
-      <span className="text-text-tertiary">Requested {formatUtc(redemption.createdAt)}</span>
+      <span className="text-text-secondary">Requested {formatUtc(redemption.createdAt)}</span>
       {redemption.status === "queued" && redemption.nextPayoutRunAt ? (
-        <span className="text-text-tertiary">Expected payout run: {formatUtc(redemption.nextPayoutRunAt)} (estimate)</span>
+        <span className="text-text-secondary">Expected payout run: {formatUtc(redemption.nextPayoutRunAt)} (estimate)</span>
       ) : null}
       {redemption.status === "paid" ? (
         <div className="grid gap-detail-fine">
-          {redemption.paidAt ? <span className="text-text-tertiary">Paid {formatUtc(redemption.paidAt)}</span> : null}
-          {redemption.outputMinima && redemption.outputMinima !== redemption.minima ? (
-            <span className="text-text-tertiary">Sent together with your other payouts: {formatMinima(redemption.outputMinima)} in one payment.</span>
-          ) : null}
+          {redemption.paidAt ? <span className="text-text-secondary">Paid {formatUtc(redemption.paidAt)}</span> : null}
+          {combinedPaymentText(redemption) ? <span className="text-text-secondary">{combinedPaymentText(redemption)}</span> : null}
           {redemption.txId ? (
-            <span className="text-text-tertiary flex flex-wrap items-center gap-2">
+            <span className="text-text-secondary flex flex-wrap items-center gap-2">
               Transaction <TruncatedHash value={redemption.txId} />
             </span>
           ) : null}
-          <Link to="/wallet" className="underline">
-            See the incoming payment in Wallet
-          </Link>
+          {redemption.txId && redemption.inWallet ? (
+            <Link to={`/wallet?${new URLSearchParams({ q: redemption.txId, direction: "in" })}`} className="underline">
+              See the incoming payment in Wallet
+            </Link>
+          ) : (
+            <span className="text-text-secondary">The incoming payment is not in this device&apos;s Wallet yet.</span>
+          )}
         </div>
       ) : null}
       {redemption.status === "held" && isAdmin ? (

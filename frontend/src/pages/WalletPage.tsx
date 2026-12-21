@@ -11,9 +11,9 @@ import {
 } from "../features/wallet/walletApi";
 import { getCachedJson } from "../lib/api";
 import {
-  DEFAULT_WALLET_HISTORY_FILTERS,
   emptyWalletHistoryPage,
   isCustomRangeInvalid,
+  walletHistoryFiltersFromSearch,
   walletHistoryQuery,
   type WalletHistoryFilters,
 } from "../features/wallet/walletHistory";
@@ -40,16 +40,15 @@ export function WalletPage() {
   const [sendOpen, setSendOpen] = useState(false);
   const [receiveOpen, setReceiveOpen] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
-  const [historyFilters, setHistoryFilters] = useState<WalletHistoryFilters>(
-    DEFAULT_WALLET_HISTORY_FILTERS,
-  );
+  const [initialHistoryFilters] = useState(() => walletHistoryFiltersFromSearch(window.location.search));
+  const [historyFilters, setHistoryFilters] = useState<WalletHistoryFilters>(initialHistoryFilters);
   const [history, setHistory] = useState<WalletHistoryPage>(
     () =>
-      getCachedWalletHistory(walletHistoryQuery(DEFAULT_WALLET_HISTORY_FILTERS)) ??
+      getCachedWalletHistory(walletHistoryQuery(initialHistoryFilters)) ??
       emptyWalletHistoryPage(),
   );
   const [historyLoading, setHistoryLoading] = useState(
-    () => !getCachedWalletHistory(walletHistoryQuery(DEFAULT_WALLET_HISTORY_FILTERS)),
+    () => !getCachedWalletHistory(walletHistoryQuery(initialHistoryFilters)),
   );
   const [historyError, setHistoryError] = useState<string | null>(null);
   const historyRequestRef = useRef(0);

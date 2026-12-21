@@ -270,14 +270,24 @@ describe("LoyaltyRedeemSection: redemptions", () => {
 
   it("shows a paid redemption with its time, transaction and the incoming payment (TC-FR69-01)", async () => {
     const txId = `0x${"AB".repeat(32)}`;
-    api.getRedemptions.mockResolvedValue({ items: [redemption({ status: "paid", paidAt: "2026-12-20T02:10:00.000Z", txId, outputMinima: "6622" })], nextCursor: null });
+    api.getRedemptions.mockResolvedValue({ items: [redemption({ status: "paid", paidAt: "2026-12-20T02:10:00.000Z", txId, outputMinima: "6622", inWallet: true })], nextCursor: null });
     renderSection();
 
     expect(await screen.findByText("Paid")).toBeInTheDocument();
     expect(screen.getByText("Paid 20 Dec 2026, 02:10 UTC")).toBeInTheDocument();
     expect(screen.getByTitle(txId)).toBeInTheDocument();
-    expect(screen.getByText(/6,622 MINIMA in one payment/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "See the incoming payment in Wallet" })).toHaveAttribute("href", "/wallet");
+    expect(screen.getByText(/^Paid as part of a combined payment of 6,622\sMINIMA\.$/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "See the incoming payment in Wallet" })).toHaveAttribute("href", `/wallet?q=${txId}&direction=in`);
+  });
+
+  it("says the payment is not in Wallet yet, with no link and no combined text, before the wallet row is synced (TC-FR69-01)", async () => {
+    const txId = `0x${"CD".repeat(32)}`;
+    api.getRedemptions.mockResolvedValue({ items: [redemption({ status: "paid", paidAt: "2026-12-20T02:10:00.000Z", txId, outputMinima: "3311.0", inWallet: false })], nextCursor: null });
+    renderSection();
+
+    expect(await screen.findByText("The incoming payment is not in this device's Wallet yet.")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /incoming payment/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/combined payment/)).not.toBeInTheDocument();
   });
 
   it.each([

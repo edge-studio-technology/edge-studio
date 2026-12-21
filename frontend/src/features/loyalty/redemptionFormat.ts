@@ -1,6 +1,7 @@
 // Texts of the redeem screens (#1547 "Building the screens", FR-171, FR-172, FR-184). Built from the options and
 // redemptions Integritas answers; nothing here decides a rule.
 import type { Tone } from "../../app/types";
+import { compareDecimalStrings } from "../wallet/walletUtils";
 import { formatLp, formatUtc, formatUtcDate } from "./loyaltyFormat";
 import type { Redemption, RedemptionBlocker, RedemptionOptions, RedemptionPackState } from "./loyaltyTypes";
 
@@ -106,6 +107,14 @@ export function formatMinima(minima: string): string {
   const [whole, fraction] = minima.split(".");
   const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
   return `${grouped}${fraction ? `.${fraction}` : ""}\u00a0MINIMA`;
+}
+
+const DECIMAL = /^\d+(\.\d+)?$/;
+
+/** LP-09 §8: the payout went out in one output with others to the same wallet, so the wallet shows the larger amount. */
+export function combinedPaymentText({ minima, outputMinima }: Pick<Redemption, "minima" | "outputMinima">): string | null {
+  if (outputMinima === null || !DECIMAL.test(outputMinima) || !DECIMAL.test(minima)) return null;
+  return compareDecimalStrings(outputMinima, minima) > 0 ? `Paid as part of a combined payment of ${formatMinima(outputMinima)}.` : null;
 }
 
 // ISO 3166-1 alpha-2, as Integritas accepts them (integritas-website `redemptionDeclaration.ts`).

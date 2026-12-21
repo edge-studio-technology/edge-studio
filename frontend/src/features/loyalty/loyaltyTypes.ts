@@ -143,6 +143,8 @@ export type Redemption = {
   paidAt: string | null;
   heldOver3Days: boolean;
   txId: string | null;
+  /** Added by this node: a paid redemption's transaction is an incoming MINIMA row in Wallet history (LP-09 09g). */
+  inWallet: boolean;
   nextPayoutRunAt: string | null;
 };
 export type RedemptionPage = { items: Redemption[]; nextCursor: string | null };
