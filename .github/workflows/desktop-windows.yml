@@ -1,8 +1,8 @@
 name: Desktop installer (Windows)
 
-# Builds the unsigned Windows installer from source on a GitHub-hosted runner and uploads it as an artifact; for a
-# release tag it also attaches the installer to that GitHub Release. Code signing (SignPath) takes its input from the
-# artifact; see docs/adr/0050-desktop-edge-studio-as-an-electron-app.md.
+# Builds the Windows installer from source on a GitHub-hosted runner, signs it with Azure Artifact Signing when the
+# release-signing environment provides an account, and uploads it as an artifact; for a release tag it also attaches the
+# installer to that GitHub Release. See docs/adr/0050-desktop-edge-studio-as-an-electron-app.md.
 
 permissions:
   contents: read
@@ -20,6 +20,12 @@ on:
 jobs:
   installer:
     runs-on: windows-latest
+    # Holds the Azure signing variables and decides which refs may sign (release tags and main), and whether a person
+    # approves each signing run. Azure trusts this environment, not a branch or tag (ADR 0050).
+    environment: release-signing
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@v7
         with:
@@ -58,9 +64,34 @@ jobs:
           npm run fetch-runtime
           npm run stage
 
+      # OpenID Connect: GitHub proves the run's repository and environment to Azure, so no secret is stored.
+      - name: Sign in to Azure for code signing
+        if: vars.ARTIFACT_SIGNING_ACCOUNT != ''
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
       - name: Build the installer
         working-directory: desktop
+        env:
+          ARTIFACT_SIGNING_ACCOUNT: ${{ vars.ARTIFACT_SIGNING_ACCOUNT }}
+          ARTIFACT_SIGNING_PROFILE: ${{ vars.ARTIFACT_SIGNING_PROFILE }}
+          ARTIFACT_SIGNING_ENDPOINT: ${{ vars.ARTIFACT_SIGNING_ENDPOINT }}
+          ARTIFACT_SIGNING_PUBLISHER: ${{ vars.ARTIFACT_SIGNING_PUBLISHER }}
         run: npm run dist -- --publish never
+
+      - name: Check the signatures
+        if: vars.ARTIFACT_SIGNING_ACCOUNT != ''
+        working-directory: desktop/release
+        shell: pwsh
+        run: |
+          foreach ($file in @(Get-ChildItem *.exe) + @(Get-Item "win-unpacked/Edge Studio.exe")) {
+            $signature = Get-AuthenticodeSignature $file.FullName
+            "{0}: {1} ({2})" -f $file.Name, $signature.Status, $signature.SignerCertificate.Subject
+            if ($signature.Status -ne "Valid") { throw "$($file.Name) is not validly signed" }
+          }
 
       - uses: actions/upload-artifact@v4
         with:

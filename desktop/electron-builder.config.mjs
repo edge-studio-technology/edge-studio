@@ -3,6 +3,16 @@ import fs from "node:fs";
 
 const rootPackage = JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8"));
 
+// The release workflow signs with Azure Artifact Signing (ADR 0050); a build without these variables is unsigned.
+const azureSignOptions = process.env.ARTIFACT_SIGNING_ACCOUNT
+  ? {
+      publisherName: process.env.ARTIFACT_SIGNING_PUBLISHER,
+      endpoint: process.env.ARTIFACT_SIGNING_ENDPOINT,
+      codeSigningAccountName: process.env.ARTIFACT_SIGNING_ACCOUNT,
+      certificateProfileName: process.env.ARTIFACT_SIGNING_PROFILE,
+    }
+  : null;
+
 export default {
   appId: "technology.edge-studio.desktop",
   productName: "Edge Studio",
@@ -24,6 +34,12 @@ export default {
     target: [{ target: "nsis", arch: ["x64"] }],
     icon: "build/icon.png",
     extraResources: [{ from: "runtime/win32-x64", to: "runtime/win32-x64" }],
+    // Signs the app, its uninstaller and the installer. The publisher name also goes into app-update.yml, so the
+    // auto-updater installs only updates signed by that publisher.
+    azureSignOptions,
+    // Only our own executables: the bundled Java runtime's keep the Eclipse Foundation's signature. A listed name wins
+    // over "!.exe" (electron-builder matches the end of the file name).
+    signExts: ["Edge Studio.exe", "elevate.exe", "__uninstaller.exe", `Edge-Studio-Setup-${rootPackage.version}.exe`, "!.exe"],
   },
   mac: {
     // One build machine makes both: Intel and Apple Silicon each get their own disk image and Java runtime.
