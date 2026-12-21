@@ -17,6 +17,16 @@ const hardware = vi.hoisted(() => ({ getHardwareIdConsent: vi.fn(), setHardwareI
 vi.mock("../../../src/features/loyalty/loyaltyHardwareId.service.js", () => hardware);
 const portForward = vi.hoisted(() => ({ readPortForward: vi.fn(), testPortForward: vi.fn(), turnOffPortForward: vi.fn(), setRouterMismatch: vi.fn() }));
 vi.mock("../../../src/features/loyalty/loyaltyPortForward.service.js", () => portForward);
+const redemption = vi.hoisted(() => ({
+  readRedemptionOptions: vi.fn(),
+  listRedemptions: vi.fn(),
+  quoteRedemption: vi.fn(),
+  captureRedemption: vi.fn(),
+  cancelRedemption: vi.fn(),
+  declareRedemption: vi.fn(),
+  askStockEmail: vi.fn(),
+}));
+vi.mock("../../../src/features/loyalty/loyaltyRedemption.service.js", () => redemption);
 
 let server: http.Server;
 let teardown: () => void;
@@ -105,6 +115,16 @@ describe("GET /api/loyalty display routes", () => {
     assert.equal(res.status, 200);
     assert.deepEqual(res.body, { balance: { available: 120, pending: 400, held: 0 } });
     assert.deepEqual(display.readLoyaltyDisplay.mock.calls[0], ["summary", {}]);
+  });
+
+  it("lets any signed-in user read the payout wallet status (08j)", async () => {
+    display.readLoyaltyDisplay.mockResolvedValue({ data: { state: "linked", address: "MxG0AAA" } });
+
+    const res = await request(server).get("/api/loyalty/wallet").set("x-test-role", "viewer");
+
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body, { state: "linked", address: "MxG0AAA" });
+    assert.deepEqual(display.readLoyaltyDisplay.mock.calls[0], ["wallet", {}]);
   });
 
   it("passes an allowed earnings range, defaulting to 30 days", async () => {
@@ -342,5 +362,108 @@ describe("/api/loyalty/port-forward (LP-15)", () => {
 
     assert.equal(res.status, 400);
     assert.equal(portForward.setRouterMismatch.mock.calls.length, 0);
+  });
+});
+
+describe("/api/loyalty/redemptions (LP-08 08h)", () => {
+  const ID = "6763a0f1c2b3d4e5f6a7b8c9";
+  beforeEach(() => {
+    for (const fn of Object.values(redemption)) {
+      fn.mockReset();
+      fn.mockResolvedValue({ data: { ok: true } });
+    }
+  });
+
+  it("lets any signed-in user read the options and the list", async () => {
+    const options = await request(server).get("/api/loyalty/redemptions/options").set("x-test-role", "viewer");
+    const list = await request(server).get(`/api/loyalty/redemptions?cursor=1766000000000_${ID}`).set("x-test-role", "viewer");
+
+    assert.equal(options.status, 200);
+    assert.deepEqual(options.body, { ok: true });
+    assert.equal(list.status, 200);
+    assert.deepEqual(redemption.listRedemptions.mock.calls[0], [`1766000000000_${ID}`]);
+  });
+
+  it("reads the first page without a cursor and refuses a malformed cursor", async () => {
+    await request(server).get("/api/loyalty/redemptions");
+    const bad = await request(server).get("/api/loyalty/redemptions?cursor=x;y");
+
+    assert.deepEqual(redemption.listRedemptions.mock.calls, [[undefined]]);
+    assert.equal(bad.status, 400);
+  });
+
+  it("needs an admin for every redemption mutation", async () => {
+    const posts: Array<[string, object]> = [
+      ["/api/loyalty/redemptions/quote", { packLp: 1000 }],
+      ["/api/loyalty/redemptions", { quoteId: ID, acknowledged: true, idempotencyKey: "es-1" }],
+      [`/api/loyalty/redemptions/${ID}/cancel`, {}],
+      ["/api/loyalty/redemptions/declaration", { country: "SE", adult: true, wordingVer: 1 }],
+      ["/api/loyalty/redemptions/stock-email", {}],
+    ];
+    for (const [path, body] of posts) {
+      assert.equal((await request(server).post(path).set("x-test-role", "viewer").send(body)).status, 403, path);
+    }
+    for (const fn of Object.values(redemption)) assert.equal(fn.mock.calls.length, 0);
+  });
+
+  it("passes a quote, capture, cancel, declaration and stock-email ask to the service", async () => {
+    await request(server).post("/api/loyalty/redemptions/quote").send({ packLp: 5000 });
+    const capture = await request(server).post("/api/loyalty/redemptions").send({ quoteId: ID, acknowledged: true, idempotencyKey: "es-1" });
+    await request(server).post(`/api/loyalty/redemptions/${ID}/cancel`);
+    await request(server).post("/api/loyalty/redemptions/declaration").send({ country: "UA-43", adult: true, wordingVer: 1 });
+    await request(server).post("/api/loyalty/redemptions/stock-email");
+
+    assert.equal(capture.status, 200);
+    assert.deepEqual(redemption.quoteRedemption.mock.calls[0], [5000]);
+    assert.deepEqual(redemption.captureRedemption.mock.calls[0], [{ quoteId: ID, acknowledged: true, idempotencyKey: "es-1" }]);
+    assert.deepEqual(redemption.cancelRedemption.mock.calls[0], [ID]);
+    assert.deepEqual(redemption.declareRedemption.mock.calls[0], [{ country: "UA-43", adult: true, wordingVer: 1 }]);
+    assert.equal(redemption.askStockEmail.mock.calls.length, 1);
+  });
+
+  it("passes an unticked acknowledgement through, so Integritas refuses it", async () => {
+    await request(server).post("/api/loyalty/redemptions").send({ quoteId: ID, acknowledged: false, idempotencyKey: "es-1" });
+
+    assert.deepEqual(redemption.captureRedemption.mock.calls[0], [{ quoteId: ID, acknowledged: false, idempotencyKey: "es-1" }]);
+  });
+
+  it("answers 400 for malformed bodies before calling Integritas", async () => {
+    const bad: Array<[string, object]> = [
+      ["/api/loyalty/redemptions/quote", { packLp: "1000" }],
+      ["/api/loyalty/redemptions/quote", { packLp: 0 }],
+      ["/api/loyalty/redemptions", { quoteId: "nope", acknowledged: true, idempotencyKey: "es-1" }],
+      ["/api/loyalty/redemptions", { quoteId: ID, acknowledged: "yes", idempotencyKey: "es-1" }],
+      ["/api/loyalty/redemptions", { quoteId: ID, acknowledged: true, idempotencyKey: "has spaces" }],
+      ["/api/loyalty/redemptions/not-an-id/cancel", {}],
+      ["/api/loyalty/redemptions/declaration", { country: "Sweden", adult: true, wordingVer: 1 }],
+      ["/api/loyalty/redemptions/declaration", { country: "SE", adult: "yes", wordingVer: 1 }],
+      ["/api/loyalty/redemptions/declaration", { country: "SE", adult: true, wordingVer: 1.5 }],
+    ];
+    for (const [path, body] of bad) assert.equal((await request(server).post(path).send(body)).status, 400, `${path} ${JSON.stringify(body)}`);
+    for (const fn of Object.values(redemption)) assert.equal(fn.mock.calls.length, 0);
+  });
+
+  it("passes a refusal's blockers through to the browser", async () => {
+    const blockers = [{ code: "weekly_limit", until: "2026-12-26T10:00:00.000Z", have: null, need: null }];
+    redemption.quoteRedemption.mockResolvedValue({ refused: { status: 409, errorCode: "redemption_weekly_limit", message: "weekly limit", blockers } });
+
+    const res = await request(server).post("/api/loyalty/redemptions/quote").send({ packLp: 1000 });
+
+    assert.equal(res.status, 409);
+    assert.equal(res.body.errorCode, "redemption_weekly_limit");
+    assert.deepEqual(res.body.blockers, blockers);
+  });
+
+  it("passes a refusal through with its status and errorCode", async () => {
+    redemption.captureRedemption.mockResolvedValue({ refused: { status: 409, errorCode: "redemption_quote_expired", message: "quote expired" } });
+    redemption.readRedemptionOptions.mockResolvedValue({ refused: { status: 503, errorCode: "integritas_unavailable", message: "Integritas could not be reached. Try again later." } });
+
+    const capture = await request(server).post("/api/loyalty/redemptions").send({ quoteId: ID, acknowledged: true, idempotencyKey: "es-1" });
+    const options = await request(server).get("/api/loyalty/redemptions/options");
+
+    assert.equal(capture.status, 409);
+    assert.equal(capture.body.errorCode, "redemption_quote_expired");
+    assert.equal(options.status, 503);
+    assert.equal(options.body.errorCode, "integritas_unavailable");
   });
 });

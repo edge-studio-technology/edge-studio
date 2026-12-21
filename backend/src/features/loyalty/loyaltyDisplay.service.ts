@@ -1,7 +1,7 @@
 import { IntegritasConnectError, readLoyaltyResource } from "../integritas-auth/integritas-auth-client.service.js";
 import { getValidAccessToken } from "../integritas-auth/integritas-auth-token-manager.service.js";
 
-export type LoyaltyDisplayResource = "summary" | "earnings" | "history" | "referral";
+export type LoyaltyDisplayResource = "summary" | "earnings" | "history" | "referral" | "wallet";
 export type LoyaltyDisplayQuery = { range?: "7d" | "30d" | "90d" | "12m"; page?: number; pageSize?: number };
 export type LoyaltyDisplayRefusal = { refused: { status: 404 | 409 | 503; errorCode: string; message: string } };
 

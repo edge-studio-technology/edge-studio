@@ -52,6 +52,12 @@ image (ADR 0046), and on the node's `keys`, `sign`, `verify` and `getaddress` RP
   app prevents system sleep while it runs, so buyers and automations keep working. Quitting from the tray stops
   everything.
 - **Uninstall keeps the Minima data folder.** The node key is the seller's marketplace identity (ADR 0047).
+- **Windows code signing.** Azure Artifact Signing signs `Edge Studio.exe`, its uninstaller, the installer and
+  electron-builder's `elevate.exe` during the release build (`win.azureSignOptions`), so `latest.yml` carries the
+  signed installer's checksum. GitHub signs in to Azure through OpenID Connect from the `release-signing` environment:
+  no secret is stored, and the environment limits signing to release tags and `main` and can require a person to
+  approve each run. The bundled Java runtime's executables keep the Eclipse Foundation's signature. Builds without the
+  environment's variables stay unsigned.
 - **Updates.** Desktop updates through electron-updater from this repository's GitHub Releases: the release workflow
   attaches `latest.yml` and the installer's blockmap after the installer. The app checks at start and every 6 hours,
   downloads in the background and installs only when the user picks **Restart now**; the installer then stops the app
@@ -137,3 +143,5 @@ image (ADR 0046), and on the node's `keys`, `sign`, `verify` and `getaddress` RP
 - 2026-12-15: macOS disk images for Intel and Apple Silicon, built on a GitHub-hosted Mac for each release; signed
   ad-hoc only until there is an Apple Developer ID for signing and notarization, which also needs the hardened runtime
   and entitlements for the bundled Java runtime.
+- 2026-12-21: SignPath Foundation declined the project for now (too little public adoption). Windows signing moved to
+  Azure Artifact Signing under the company's own name, through OpenID Connect from a GitHub environment.

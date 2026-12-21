@@ -25,6 +25,8 @@ type ConnectErrorBody = {
 export class IntegritasConnectError extends Error {
   status: number;
   code?: string;
+  /** The `blockers` list of a refusal that has one (LP-08 redemption quote and capture). */
+  blockers?: unknown[];
 
   constructor(message: string, status: number, code?: string) {
     super(message);
@@ -100,11 +102,13 @@ async function connectRequest<T>(input: {
 
   if (isRecord(body) && body.success === false) {
     const err = body as ConnectErrorBody;
-    throw new IntegritasConnectError(
+    const error = new IntegritasConnectError(
       err.message?.trim() || "Integritas Connect request failed",
       response.status || 502,
       err.code,
     );
+    if (Array.isArray(body.blockers)) error.blockers = body.blockers;
+    throw error;
   }
 
   if (!response.ok) {
@@ -312,10 +316,15 @@ export async function submitLoyaltyReport(accessToken: string, report: unknown):
   return connectRequest<unknown>({ method: "POST", path: "/api/loyalty/report", body: report, accessToken });
 }
 
-/** GET /api/loyalty/summary, /earnings, /history or /referral — this device owner's own Loyalty Points, passed through for display. */
-export async function readLoyaltyResource(accessToken: string, resource: "summary" | "earnings" | "history" | "referral", query: URLSearchParams): Promise<unknown> {
+/** GET /api/loyalty/summary, /earnings, /history, /referral or /wallet — this device owner's own Loyalty Points, passed through for display. */
+export async function readLoyaltyResource(accessToken: string, resource: "summary" | "earnings" | "history" | "referral" | "wallet", query: URLSearchParams): Promise<unknown> {
   const search = query.toString();
   return connectRequest<unknown>({ method: "GET", path: `/api/loyalty/${resource}${search ? `?${search}` : ""}`, accessToken });
+}
+
+/** /api/loyalty/redemptions/* — LP-08 redemption options, list, quote, capture, cancel, declaration and stock email, passed through. */
+export async function requestLoyaltyRedemption(accessToken: string, input: { method: "GET" | "POST"; path: string; body?: unknown }): Promise<unknown> {
+  return connectRequest<unknown>({ method: input.method, path: `/api/loyalty/redemptions${input.path}`, body: input.body, accessToken });
 }
 
 /** POST /api/loyalty/referral/bind — binds the LP invite code of the person who invited this device's owner (LP-11). */

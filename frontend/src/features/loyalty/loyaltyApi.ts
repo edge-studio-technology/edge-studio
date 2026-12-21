@@ -6,9 +6,15 @@ import type {
   LoyaltyReferralPage,
   LoyaltySummary,
   LoyaltyToday,
+  LoyaltyWalletBindResult,
+  LoyaltyWalletStatus,
   PortForwardHostKind,
   PortForwardStatus,
   PortForwardTestResult,
+  Redemption,
+  RedemptionOptions,
+  RedemptionPage,
+  RedemptionQuote,
 } from "./loyaltyTypes";
 
 export const getLoyaltySummary = () => getJson<LoyaltySummary>("/api/loyalty/summary");
@@ -22,3 +28,14 @@ export const getPortForward = () => getJson<PortForwardStatus>("/api/loyalty/por
 export const testPortForward = (hostKind: PortForwardHostKind) => postJson<PortForwardTestResult>("/api/loyalty/port-forward/test", { agreed: true, hostKind });
 export const turnOffPortForward = () => postJson<{ state: "not_set_up" }>("/api/loyalty/port-forward/off", {});
 export const confirmRouterMismatch = () => postJson<PortForwardStatus>("/api/loyalty/port-forward/router-mismatch", { confirmed: true });
+export const getLoyaltyWallet = () => getJson<LoyaltyWalletStatus>("/api/loyalty/wallet");
+export const bindLoyaltyWallet = () => postJson<LoyaltyWalletBindResult>("/api/loyalty/wallet", {});
+export const getRedemptionOptions = () => getJson<RedemptionOptions>("/api/loyalty/redemptions/options");
+export const getRedemptions = (cursor?: string) => getJson<RedemptionPage>(`/api/loyalty/redemptions${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`);
+export const declareRedemption = (country: string, wordingVer: number) =>
+  postJson<{ declaredCountry: string; declaredAt: string }>("/api/loyalty/redemptions/declaration", { country, adult: true, wordingVer });
+export const quoteRedemption = (packLp: number) => postJson<RedemptionQuote>("/api/loyalty/redemptions/quote", { packLp });
+export const captureRedemption = (quoteId: string, idempotencyKey: string) =>
+  postJson<Redemption>("/api/loyalty/redemptions", { quoteId, acknowledged: true, idempotencyKey });
+export const cancelRedemption = (id: string) => postJson<Redemption>(`/api/loyalty/redemptions/${id}/cancel`, {});
+export const askStockEmail = () => postJson<{ asked: true }>("/api/loyalty/redemptions/stock-email", {});
