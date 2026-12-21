@@ -16,8 +16,8 @@ const resourcesRoot = app.isPackaged ? process.resourcesPath : app.getAppPath();
 const platformTarget = `${process.platform}-${process.arch}`;
 const userDataDir = app.getPath("userData");
 const logsDir = path.join(userDataDir, "logs");
-// Off until the installer is code signed, so an update is checked against the signer and not only a checksum (ADR 0050).
-const AUTO_UPDATE_ENABLED = false;
+// Updates are installed only when signed by the publisher in app-update.yml (ADR 0050).
+const AUTO_UPDATE_ENABLED = true;
 
 let minimaSupervisor: ReturnType<typeof createMinimaSupervisor> | undefined;
 let minimaRpcPassword = "";
