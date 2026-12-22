@@ -157,6 +157,14 @@ describe("backup password + auto-backup setting", () => {
     );
   });
 
+  it.each(["Abc123;def", 'Abc"123'])("rejects a backup password containing ; or \" (%s)", (password) => {
+    assert.throws(
+      () => backupService.setBackupPassword(password),
+      (error: unknown) => error instanceof backupService.MinimaBackupError && error.status === 400 && /;|"/.test(error.message)
+    );
+    assert.equal(backupService.hasBackupPassword(), false);
+  });
+
   it("stores and reports a backup password", () => {
     assert.equal(backupService.hasBackupPassword(), false);
     backupService.setBackupPassword("super-secret");
@@ -249,7 +257,10 @@ describe("createBackup", () => {
 
   it("runs the backup command, leaves the operation marked in-progress on success", async () => {
     backupService.setBackupPassword("super-secret");
-    runMinimaPathCommandMock.mockResolvedValue({ ok: true, status: 200, source: "rpc", command: "backup", body: {} });
+    runMinimaPathCommandMock.mockImplementation(async (command: string) => {
+      seedBackup(/file:backups\/(\S+)/.exec(command)?.[1] ?? "", "2026-02-02T00:00:00.000Z");
+      return { ok: true, status: 200, source: "rpc", command: "backup", body: { status: true } };
+    });
 
     const result = await backupService.createBackup({ auto: true });
 
@@ -276,12 +287,12 @@ describe("createBackup", () => {
 
     const result = await backupService.createBackup();
 
-    assert.deepEqual(Object.keys(result).sort(), ["auto", "createdAt", "fileName", "ok", "sizeBytes", "status"]);
+    assert.deepEqual(Object.keys(result).sort(), ["auto", "createdAt", "error", "fileName", "ok", "sizeBytes", "status"]);
     assertNoBackupSecret(result);
     monitoring.endMinimaOperation();
   });
 
-  it("reports the written file's size and created-at, and null when the file is not on disk yet", async () => {
+  it("reports the written file's size and created-at, and fails when the node wrote no file", async () => {
     backupService.setBackupPassword(BACKUP_SECRET);
     runMinimaPathCommandMock.mockImplementation(async (command: string) => {
       const fileName = /file:backups\/(\S+)/.exec(command)?.[1] ?? "";
@@ -290,6 +301,8 @@ describe("createBackup", () => {
     });
 
     const written = await backupService.createBackup();
+    assert.equal(written.ok, true);
+    assert.equal(written.error, null);
     assert.equal(written.sizeBytes, 100);
     assert.equal(written.createdAt, "2026-02-02T00:00:00.000Z");
     monitoring.endMinimaOperation();
@@ -297,9 +310,50 @@ describe("createBackup", () => {
     fsState.clear();
     runMinimaPathCommandMock.mockImplementation(async (command: string) => leakyRpcResult(command));
     const missing = await backupService.createBackup();
+    assert.equal(missing.ok, false);
+    assert.match(missing.error ?? "", /no backup file/i);
     assert.equal(missing.sizeBytes, null);
     assert.equal(missing.createdAt, null);
-    monitoring.endMinimaOperation();
+    assert.equal(monitoring.isMinimaOperationInProgress(), false);
+  });
+
+  it("fails with a friendly reason when the node answers HTTP 200 with status false while creating keys", async () => {
+    backupService.setBackupPassword(BACKUP_SECRET);
+    runMinimaPathCommandMock.mockImplementation(async (command: string) => ({
+      ...leakyRpcResult(command),
+      body: { command: "backup", status: false, error: "Please wait for ALL your keys to be created. This can take 5 mins. Currently (4/8)" }
+    }));
+
+    const result = await backupService.createBackup();
+
+    assert.equal(result.ok, false);
+    assert.equal(result.error, "Your node is still creating its keys. Try again in about 5 minutes.");
+    assert.equal(monitoring.isMinimaOperationInProgress(), false);
+  });
+
+  it("passes on any other node refusal without the backup password", async () => {
+    backupService.setBackupPassword(BACKUP_SECRET);
+    runMinimaPathCommandMock.mockImplementation(async (command: string) => ({
+      ...leakyRpcResult(command),
+      body: { status: false, error: `Invalid param password:${BACKUP_SECRET}` }
+    }));
+
+    const result = await backupService.createBackup();
+
+    assert.equal(result.ok, false);
+    assert.match(result.error ?? "", /^Minima did not create the backup: Invalid param/);
+    assertNoBackupSecret(result);
+  });
+
+  it("refuses to back up with a stored password containing ; that predates the check", async () => {
+    const { encryptSecret } = await import("../../../src/shared/crypto.js");
+    db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('minima_backup_password_enc', ?)").run(JSON.stringify(encryptSecret("Abc123;def")));
+
+    await assert.rejects(
+      () => backupService.createBackup(),
+      (error: unknown) => error instanceof backupService.MinimaBackupError && error.status === 400
+    );
+    assert.equal(runMinimaPathCommandMock.mock.calls.length, 0);
   });
 
   it("prunes the oldest backup once the list exceeds MAX_BACKUPS", async () => {
@@ -344,6 +398,15 @@ describe("restoreBackup", () => {
     const repo = await import("../../../src/features/address-book/address-book.repository.js");
     await assert.rejects(() => backupService.restoreBackup({ fileName: "missing.bak" }));
     assert.equal(repo.getLocalWalletVerificationRevision(), "");
+  });
+
+  it("refuses a typed restore password containing ; without calling the node", async () => {
+    seedBackup("minima-manual-1.bak", "2026-01-01T00:00:00.000Z");
+    await assert.rejects(
+      () => backupService.restoreBackup({ fileName: "minima-manual-1.bak", password: "Abc123;def" }),
+      (error: unknown) => error instanceof backupService.MinimaBackupError && error.status === 400
+    );
+    assert.equal(runMinimaPathCommandMock.mock.calls.length, 0);
   });
 
   it("uses an explicit password over the stored one", async () => {

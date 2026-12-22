@@ -251,9 +251,9 @@ minimaRouter.delete("/backups/password", requireRole("admin"), authRateLimiter, 
 minimaRouter.post("/backups", requireRole("admin"), async (req, res) => {
   try {
     const result = await createBackup({ auto: false });
-    recordAuditEvent("minima.backup.created", { userId: req.user?.id, detail: result.fileName });
     // Never pass the raw result — it can carry the RPC command.
-    if (!result.ok) return dependencyUnavailable(res, "Backup failed", undefined, undefined, { ok: false, source: "minima", fileName: result.fileName });
+    if (!result.ok) return dependencyUnavailable(res, result.error ?? "Backup failed", undefined, undefined, { ok: false, source: "minima", fileName: result.fileName });
+    recordAuditEvent("minima.backup.created", { userId: req.user?.id, detail: result.fileName });
     res.json(result);
   } catch (error) {
     handleMinimaBackupError(res, error);
