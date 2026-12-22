@@ -38,7 +38,7 @@ function scheduleNext() {
 async function runAutoBackupIfEnabled() {
   if (getAutoBackupEnabled() && hasBackupPassword()) {
     const result = await createBackup({ auto: true });
-    console.log(`Minima auto-backup: ${result.ok ? "completed" : "failed"} (${result.fileName})`);
+    console.log(`Minima auto-backup: ${result.ok ? "completed" : `failed: ${result.error}`} (${result.fileName})`);
   }
 }
 
