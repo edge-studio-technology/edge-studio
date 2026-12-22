@@ -4,6 +4,20 @@ All notable changes to `edge-studio` are documented in this file.
 
 New releases are prepared by release-please from Conventional commit subjects; see [the release guide](docs/guides/releases.md). Earlier entries retain their original Keep a Changelog format.
 
+## [0.53.0](https://github.com/edge-studio-technology/edge-studio/compare/v0.52.0...v0.53.0) (2026-12-22)
+
+
+### Features
+
+* show what the Minima node is doing in one status banner ([e9f0988](https://github.com/edge-studio-technology/edge-studio/commit/e9f098802c31a6eae73c06d5595fe429d27cf5e3))
+* show what the Minima node is doing in one status banner ([5c78e54](https://github.com/edge-studio-technology/edge-studio/commit/5c78e54083fa170c4c18d24c5f759ad2452b43cd))
+
+
+### Bug Fixes
+
+* lower Minima idle CPU use and spread out workflows at start-up ([dd811b1](https://github.com/edge-studio-technology/edge-studio/commit/dd811b137dce8bc2eefd73ec982e17f8625243ce))
+* lower Minima idle CPU use and spread out workflows at start-up ([d8722a2](https://github.com/edge-studio-technology/edge-studio/commit/d8722a27345d21734640b6d58dff0b7a0952d39e))
+
 ## [0.52.0](https://github.com/edge-studio-technology/edge-studio/compare/v0.51.0...v0.52.0) (2026-12-22)
 
 
