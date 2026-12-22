@@ -4,6 +4,25 @@ All notable changes to `edge-studio` are documented in this file.
 
 New releases are prepared by release-please from Conventional commit subjects; see [the release guide](docs/guides/releases.md). Earlier entries retain their original Keep a Changelog format.
 
+## [0.52.0](https://github.com/edge-studio-technology/edge-studio/compare/v0.51.0...v0.52.0) (2026-12-22)
+
+
+### Features
+
+* **loyalty:** link paid redemptions to their incoming wallet row ([c5398ad](https://github.com/edge-studio-technology/edge-studio/commit/c5398ad3ab53af0f359cfe213d014e80e708e22a))
+
+
+### Bug Fixes
+
+* clearer send-funds errors, Mac device label and macOS memory reading ([9adf6b3](https://github.com/edge-studio-technology/edge-studio/commit/9adf6b329d59689ff7be36ee523fd109d5936fd1))
+* clearer send-funds errors, Mac device label and macOS memory reading ([5ab6b85](https://github.com/edge-studio-technology/edge-studio/commit/5ab6b857b6fbe9b02e2a48ef3c33815053ad5e83))
+* **loyalty:** fill the Rewards page width and align graph axis labels ([9674f68](https://github.com/edge-studio-technology/edge-studio/commit/9674f68e800737b0fe10c3402af8deddc8c2af28))
+* **loyalty:** fill the Rewards page width and align graph axis labels ([234934c](https://github.com/edge-studio-technology/edge-studio/commit/234934c7e6becb70dee49882bc0ec09182590e71))
+* **minima:** report a backup as created only when the node wrote the file ([8bec71f](https://github.com/edge-studio-technology/edge-studio/commit/8bec71ff060ffd65bb553fb49fcd3cdac54339cd))
+* **minima:** report a backup as created only when the node wrote the file ([378b778](https://github.com/edge-studio-technology/edge-studio/commit/378b778324e9f738211da4dd8032a00d67e6cec3))
+* **minima:** restart the node without compacting its database ([5eb86bd](https://github.com/edge-studio-technology/edge-studio/commit/5eb86bdc433d50b7f9de29bf652d5444fbb5c36c))
+* **minima:** restart the node without compacting its database ([85df22f](https://github.com/edge-studio-technology/edge-studio/commit/85df22f9e2d102061e197145a8ab1f363811e65f))
+
 ## [0.51.0](https://github.com/edge-studio-technology/edge-studio/compare/v0.50.0...v0.51.0) (2026-12-21)
 
 
