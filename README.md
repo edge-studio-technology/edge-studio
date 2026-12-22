@@ -399,7 +399,7 @@ The Minima page shows the phase, elapsed time, recent events, and error details,
 If resync stays reserved, check the node's Docker state and host logs and wait while rebuild or database-save work is still running. Only after host diagnostics show it has finished or stopped, start an exited container with `docker compose start minima` from the installed Compose directory; the backend reconciles the next process cycle and chain readiness. Do not force a restart or clear the reservation because a deadline expired. See [ADR 0034](docs/adr/0034-observe-resync-after-client-timeout.md).
 
 
-Restarting the Minima node from the UI shuts it down gracefully first: the backend sends `quit compact:true` over RPC and waits (up to 5 minutes — the node can take a while to actually stop even after reporting shutdown complete) for the container to actually exit before starting it back up, instead of immediately force-stopping it. If the node still hasn't stopped after that, it falls back to a forceful container restart so the action still always completes.
+Restarting the Minima node from the UI shuts it down gracefully first: the backend sends `quit` over RPC (the nightly automatic restart sends `quit compact:true`, which compacts the database and can keep the old node busy for up to a minute) and waits (up to 5 minutes) for the container to actually exit before starting it back up, instead of immediately force-stopping it. If the node still hasn't stopped after that, it falls back to a forceful container restart so the action still always completes.
 
 An automatic 48-hour graceful restart exists in the backend but is currently disabled and has no settings toggle; see [ADR 0037](docs/adr/0037-minima-backups-own-scheduler-and-stored-password.md).
 

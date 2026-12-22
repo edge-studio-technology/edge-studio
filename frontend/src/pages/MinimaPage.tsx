@@ -100,7 +100,7 @@ function MinimaNodeView() {
     showToast({
       tone: "info",
       title: "Minima node restarting",
-      message: "RPC may be briefly unavailable while the node restarts.",
+      message: "Restarting the node, this can take a minute.",
       timeoutMs: 10000,
     });
 

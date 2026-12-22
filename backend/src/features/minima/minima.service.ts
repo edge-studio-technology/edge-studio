@@ -257,11 +257,12 @@ export function setAutoRestartEnabled(enabled: boolean) {
 const MINIMA_GRACEFUL_SHUTDOWN_TIMEOUT_MS = 5 * 60 * 1000;
 const MINIMA_GRACEFUL_SHUTDOWN_POLL_MS = 1000;
 
-async function performGracefulRestart(baseline: MinimaNodeRestartBaseline) {
+async function performGracefulRestart(baseline: MinimaNodeRestartBaseline, compact: boolean) {
   try {
     // `quit` has no dedicated console catalog entry (see .claude/rules/minima.md) — narrow,
     // wrapped internal use only, never a raw whitelist-able console command.
-    await runMinimaPathCommand("quit compact:true", 5000);
+    // Compacting keeps the old node busy for tens of seconds; see docs/adr/0001-minima-graceful-node-restart.md.
+    await runMinimaPathCommand(compact ? "quit compact:true" : "quit", 5000);
   } catch {
     // Expected: the node closes the RPC connection as part of shutting down.
   }
@@ -280,7 +281,7 @@ async function performGracefulRestart(baseline: MinimaNodeRestartBaseline) {
   }
 }
 
-export async function restartMinimaContainer() {
+export async function restartMinimaContainer({ compact = false }: { compact?: boolean } = {}) {
   const release = reserveMinimaMutation();
   beginMinimaOperation("restart");
   let baseline;
@@ -292,7 +293,7 @@ export async function restartMinimaContainer() {
     throw error;
   }
 
-  void performGracefulRestart(baseline).catch((error) => {
+  void performGracefulRestart(baseline, compact).catch((error) => {
     endMinimaOperation();
     console.error("Minima graceful restart failed:", error instanceof Error ? error.message : error);
   }).finally(release);

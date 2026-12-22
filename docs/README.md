@@ -49,7 +49,7 @@ per-topic rules in `.agents/rules/`, `.claude/rules/`, and `.cursor/rules/`.
 
 | ADR | Decision |
 | --- | -------- |
-| [0001](./adr/0001-minima-graceful-node-restart.md) | Minima restart: `quit compact:true`, Docker `RestartCount` baseline detection, 5-minute forceful fallback |
+| [0001](./adr/0001-minima-graceful-node-restart.md) | Minima restart: plain `quit` (compacting only on the nightly restart), Docker `RestartCount` baseline detection, 5-minute forceful fallback |
 | [0002](./adr/0002-update-page-split.md) | Update page split: frontend owns `/update`, `update-agent` owns `/update/` (apply progress) |
 | [0003](./adr/0003-update-dry-run.md) | Dev-only `UPDATE_DRY_RUN` simulates a successful apply without touching containers |
 | [0005](./adr/0005-modal-mount-gate-removal.md) | `Modal`'s `mounted` render gate removed to stop modal-swap flicker |
