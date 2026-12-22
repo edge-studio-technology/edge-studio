@@ -48,7 +48,7 @@ async function runAutoRestartIfDue() {
   const lastRunAt = getSetting(lastAutoRestartSetting);
   if (lastRunAt && Date.now() - new Date(lastRunAt).getTime() < AUTO_RESTART_INTERVAL_MS) return;
 
-  await restartMinimaContainer();
+  await restartMinimaContainer({ compact: true });
   saveSetting(lastAutoRestartSetting, new Date().toISOString());
   console.log("Minima auto-restart: triggered");
 }

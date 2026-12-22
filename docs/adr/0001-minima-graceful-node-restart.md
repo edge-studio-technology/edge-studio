@@ -28,6 +28,13 @@ Verified against the actual running Minima node behind this stack, not just docs
 
 ## Decision
 
+- The Restart button sends plain `quit`; only the nightly automatic restart sends
+  `quit compact:true` (see History, 2026-12-22). Measured on a Raspberry Pi (Minima 1.1.2.31):
+  after `quit compact:true` the old JVM kept 2–3 cores busy compacting for 28–42 s before
+  exiting, so the node was back after 50–67 s; after plain `quit` it exited at 3 s and was back
+  after 25 s, about 21–24 s of which is the new node starting. A slow compacting exit is real
+  work, not a hung thread, so it is never cut short: ending the process once the node reports
+  shutdown complete was considered and rejected for the same corruption reason as a short timeout.
 - Detect a real restart cycle by comparing the container's Docker-reported `RestartCount` and
   `State.StartedAt` (`docker.control.ts`'s `getContainerRestartBaseline` /
   `waitForContainerRestart`) against a baseline captured *before* sending `quit`, instead of
@@ -71,3 +78,8 @@ Verified against the actual running Minima node behind this stack, not just docs
 - If `quit` truly never terminates the process, the node gets forcefully restarted after 5
   minutes regardless — an explicit product tradeoff: give it time to shut down cleanly, but
   beyond that, force it even if something ends up corrupted.
+
+## History
+
+- 2026-12-22: Restart switched from `quit compact:true` to plain `quit`, with compaction kept for
+  the nightly automatic restart, after timing both on a Raspberry Pi (OpenProject #1597).
