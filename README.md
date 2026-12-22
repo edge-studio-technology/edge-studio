@@ -198,7 +198,7 @@ and run it.
 - The installer is signed by Minima AG. While a new release builds up reputation, Windows SmartScreen may still show
   "Windows protected your PC"; check that the publisher is Minima AG, then choose **More info → Run anyway**.
 - The desktop app offers the features that do not need Raspberry Pi hardware: Integritas Connect and stamping, HTTP,
-  webhook and MQTT devices, "This PC system data", automation workflows, the Data Marketplace, and the Minima node and
+  webhook and MQTT devices, "This PC system data" ("This Mac system data" on macOS), automation workflows, the Data Marketplace, and the Minima node and
   wallet.
 - It keeps running in the tray when you close the window, and keeps the PC from sleeping while it runs.
 - Your wallet and data live in `%APPDATA%\Edge Studio`. Uninstall it from **Settings → Apps → Installed apps**; your

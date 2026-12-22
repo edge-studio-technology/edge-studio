@@ -162,7 +162,7 @@ describe("SendPaymentModal", () => {
     await userEvent.type(screen.getByLabelText("Recipient address"), "Mx1");
     await userEvent.type(screen.getByLabelText("Amount"), "999");
 
-    expect(await screen.findByText(/Amount exceeds available balance/)).toBeInTheDocument();
+    expect(await screen.findByText("You don't have enough MINIMA. You can send up to 10.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Send payment" })).toBeDisabled();
   });
 
@@ -241,10 +241,38 @@ describe("SendPaymentModal", () => {
 
     await userEvent.selectOptions(screen.getByLabelText("Token"), "0x01");
     expect(screen.getByRole("button", { name: "Send payment" })).toBeDisabled();
-    expect(screen.getByText("Amount exceeds available balance (3 Widget).")).toBeInTheDocument();
+    expect(screen.getByText("You don't have enough Widget. You can send up to 3.")).toBeInTheDocument();
 
     await userEvent.selectOptions(screen.getByLabelText("Token"), "0x00");
     expect(screen.getByRole("button", { name: "Send payment" })).toBeEnabled();
+  });
+
+  it("says there is nothing to send, before any request, when the wallet has no MINIMA", () => {
+    renderModal({ walletStatus: { checkedAt: "2026-08-01T00:00:00.000Z", tokens: [] } });
+
+    expect(screen.getByText("You don't have any MINIMA to send yet.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Send payment" })).toBeDisabled();
+  });
+
+  it("says the MINIMA is still being confirmed when only unconfirmed coins are present", () => {
+    const status = walletStatus();
+    status.tokens[0] = { ...status.tokens[0], confirmed: "0", unconfirmed: "5", sendable: "0" };
+    renderModal({ walletStatus: status });
+
+    expect(screen.getByText("Your MINIMA is still being confirmed. Try again in a few minutes.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Send payment" })).toBeDisabled();
+  });
+
+  it("turns the node's no-coins reply into plain words and keeps the original text", async () => {
+    sendPayment.mockResolvedValue({ ok: false, txpowId: null, status: "failed", message: "No Coins of tokenid:0x00 available!" });
+    renderModal();
+
+    await userEvent.type(screen.getByLabelText("Recipient address"), "Mx1");
+    await userEvent.type(screen.getByLabelText("Amount"), "1");
+    await userEvent.click(screen.getByRole("button", { name: "Send payment" }));
+
+    expect(await screen.findByText("You don't have enough MINIMA to send this right now.")).toBeInTheDocument();
+    expect(screen.getByText("Minima: No Coins of tokenid:0x00 available!")).toBeInTheDocument();
   });
 
   it("disables sending while wallet actions are blocked", () => {

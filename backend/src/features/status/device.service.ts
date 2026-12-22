@@ -24,10 +24,9 @@ function getDiskInfo(path: string) {
   }
 }
 
-export function getDeviceInfo() {
+export function getDeviceInfo(freeBytes = os.freemem()) {
   const id = getSetting(DEVICE_ID_KEY);
   const totalBytes = os.totalmem();
-  const freeBytes = os.freemem();
   return {
     id,
     hostname: os.hostname(),
