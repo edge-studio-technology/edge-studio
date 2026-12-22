@@ -1304,11 +1304,6 @@ describe("automation.service — transaction cooldown guard", () => {
 });
 
 describe("automation.service — scheduler", () => {
-  // The suite shares one database, and every other enabled workflow would take a start-up slot.
-  beforeEach(() => {
-    for (const wf of workflowRepo.listAutomationWorkflows()) workflowRepo.updateAutomationWorkflow(wf.id, { enabled: false });
-  });
-
   afterEach(() => {
     service.stopAutomationScheduler();
     vi.useRealTimers();
@@ -1332,75 +1327,10 @@ describe("automation.service — scheduler", () => {
     workflowRepo.updateAutomationWorkflow(wf.id, { nextRunAt: new Date(Date.now() - 1000).toISOString() });
 
     service.startAutomationScheduler();
-    await vi.advanceTimersByTimeAsync(service.SCHEDULE_STARTUP_DELAY_MS + 1100);
+    await vi.advanceTimersByTimeAsync(1100);
 
     const updated = workflowRepo.getAutomationWorkflow(wf.id)!;
     assert.ok(updated.last_run_at);
-  });
-
-  function makeOverdueWorkflows(count: number) {
-    return Array.from({ length: count }, (_, index) => {
-      const wf = makeWorkflow([{ type: "schedule_start", config: { intervalSeconds: 3600 } }], { name: `Overdue${index}` });
-      workflowRepo.updateAutomationWorkflow(wf.id, { nextRunAt: new Date(Date.now() - 1000 * (count - index)).toISOString() });
-      return wf.id;
-    });
-  }
-  const startedCount = (ids: string[]) => ids.filter((id) => workflowRepo.getAutomationWorkflow(id)!.last_run_at).length;
-
-  it("holds scheduled workflows back until the start-up delay has passed", async () => {
-    vi.useFakeTimers();
-    const ids = makeOverdueWorkflows(1);
-
-    service.startAutomationScheduler();
-    await vi.advanceTimersByTimeAsync(service.SCHEDULE_STARTUP_DELAY_MS - 1000);
-    assert.equal(startedCount(ids), 0);
-
-    await vi.advanceTimersByTimeAsync(2000);
-    assert.equal(startedCount(ids), 1);
-  });
-
-  it("starts overdue workflows one after another once the start-up delay has passed", async () => {
-    vi.useFakeTimers();
-    const ids = makeOverdueWorkflows(3);
-
-    service.startAutomationScheduler();
-    await vi.advanceTimersByTimeAsync(service.SCHEDULE_STARTUP_DELAY_MS + 100);
-    assert.equal(startedCount(ids), 1);
-    await vi.advanceTimersByTimeAsync(5000);
-    assert.equal(startedCount(ids), 2);
-    await vi.advanceTimersByTimeAsync(5000);
-    assert.equal(startedCount(ids), 3);
-  });
-
-  it("starts every overdue workflow within a minute of the start-up delay, however many there are", async () => {
-    vi.useFakeTimers();
-    const ids = makeOverdueWorkflows(30);
-
-    service.startAutomationScheduler();
-    await vi.advanceTimersByTimeAsync(service.SCHEDULE_STARTUP_DELAY_MS + 100);
-    assert.equal(startedCount(ids), 1);
-    await vi.advanceTimersByTimeAsync(60_000);
-    assert.equal(startedCount(ids), 30);
-  });
-
-  it("does not hold back a workflow that becomes due after the overdue ones were spread out", async () => {
-    vi.useFakeTimers();
-    makeOverdueWorkflows(5);
-
-    service.startAutomationScheduler();
-    await vi.advanceTimersByTimeAsync(service.SCHEDULE_STARTUP_DELAY_MS + 100);
-    const [later] = makeOverdueWorkflows(1);
-    await vi.advanceTimersByTimeAsync(1000);
-    assert.equal(startedCount([later]), 1);
-  });
-
-  it("runs a workflow by hand during the start-up delay", async () => {
-    vi.useFakeTimers();
-    const [id] = makeOverdueWorkflows(1);
-
-    service.startAutomationScheduler();
-    await service.runAutomationWorkflow(id);
-    assert.equal(startedCount([id]), 1);
   });
 
   it("pauses a due schedule workflow instead of running it when validation fails", async () => {
@@ -1415,7 +1345,7 @@ describe("automation.service — scheduler", () => {
     workflowRepo.updateAutomationWorkflow(wf.id, { nextRunAt: new Date(Date.now() - 1000).toISOString() });
 
     service.startAutomationScheduler();
-    await vi.advanceTimersByTimeAsync(service.SCHEDULE_STARTUP_DELAY_MS + 1100);
+    await vi.advanceTimersByTimeAsync(1100);
 
     const updated = workflowRepo.getAutomationWorkflow(wf.id)!;
     assert.equal(updated.enabled, 0);

@@ -156,12 +156,6 @@ const runningWorkflowIds = new Set<string>();
 const eventWorkflowLastAcceptedAt = new Map<string, number>();
 let scheduler: NodeJS.Timeout | null = null;
 
-// The Minima node syncs at full load right after start-up, so scheduled workflows wait and then start spread out.
-// See docs/adr/0054-limit-idle-and-start-up-load.md.
-export const SCHEDULE_STARTUP_DELAY_MS = 90_000;
-const OVERDUE_START_GAP_MS = 5_000;
-const OVERDUE_START_WINDOW_MS = 60_000;
-
 export function serializeAutomationWorkflow(record: AutomationWorkflowRecord) {
   const lastErrorDetails = parseStoredError(record.last_error);
   const blocks = listAutomationBlocks(record.id).map(serializeAutomationBlock);
@@ -1540,23 +1534,11 @@ function formatIntegritasStampError(stamp: IntegritasApiFailure) {
   return `${stamp.error} (${stamp.errorCode}): HTTP ${stamp.status} ${JSON.stringify(stamp.responseBody)}`;
 }
 
-function spreadOverdueStarts(overdue: AutomationWorkflowRecord[], now: number) {
-  const gapMs = Math.min(OVERDUE_START_GAP_MS, OVERDUE_START_WINDOW_MS / overdue.length);
-  return new Map(overdue.map((workflow, index) => [workflow.id, now + index * gapMs]));
-}
-
 export function startAutomationScheduler() {
   if (scheduler) return;
-  const startupDelayEndsAt = Date.now() + SCHEDULE_STARTUP_DELAY_MS;
-  let overdueStartAt: Map<string, number> | null = null;
   scheduler = setInterval(() => {
-    const now = Date.now();
-    if (now < startupDelayEndsAt) return;
-    const dueWorkflows = listDueScheduleWorkflows(new Date(now).toISOString());
-    overdueStartAt ??= spreadOverdueStarts(dueWorkflows, now);
-    const due = dueWorkflows.filter(
-      (workflow) =>
-        !runningWorkflowIds.has(workflow.id) && now >= (overdueStartAt?.get(workflow.id) ?? 0),
+    const due = listDueScheduleWorkflows(new Date().toISOString()).filter(
+      (workflow) => !runningWorkflowIds.has(workflow.id),
     );
     for (const workflow of due) {
       validateAutomationWorkflow(workflow.id)
