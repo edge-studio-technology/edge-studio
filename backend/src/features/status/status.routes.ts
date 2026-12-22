@@ -6,6 +6,7 @@ import { getBuildIdentity } from "../../shared/build-identity.js";
 import { getMinimaNodeStatus } from "../minima/minima.service.js";
 import { dockerServiceResources, diskUsage } from "./docker.service.js";
 import { getDeviceInfo } from "./device.service.js";
+import { readAvailableMemoryBytes } from "../../shared/memory.js";
 import { isSetupComplete } from "../auth/setup.service.js";
 
 type ServiceStatus = {
@@ -62,7 +63,7 @@ async function getIntegritasConnectionCheck(apiKey: string): Promise<IntegritasC
 }
 
 statusRouter.get("/", async (_req, res) => {
-  const device = getDeviceInfo();
+  const device = getDeviceInfo(await readAvailableMemoryBytes());
   const minimaStatus = await getMinimaNodeStatus().catch(() => null);
   const node = {
     state: minimaStatus?.state ?? ("unknown" as const),

@@ -52,6 +52,20 @@ describe("AltAddDeviceFlow", () => {
     expect(screen.getByRole("button", { name: /This Pi system data/ })).toBeInTheDocument();
   });
 
+  it("calls the computer a Mac in the desktop app on macOS", () => {
+    renderFlow({
+      capabilities: {
+        gpioInput: { available: false, devicePath: "", reason: null },
+        platform: "desktop",
+        hostOs: "darwin",
+        deviceTypes: ["json-api", "webhook", "mqtt", "device-system-data", "http-output", "mqtt-output"],
+      },
+    });
+    expect(screen.getByText("Start with a board, a protocol integration, or this Mac's system data.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /This Mac system data/ })).toBeInTheDocument();
+    expect(screen.queryByText(/This PC/)).not.toBeInTheDocument();
+  });
+
   it("offers only the device types the desktop backend supports", async () => {
     renderFlow({
       capabilities: {

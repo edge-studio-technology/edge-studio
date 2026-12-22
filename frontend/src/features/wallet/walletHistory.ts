@@ -129,6 +129,15 @@ function dateBounds(filters: WalletHistoryFilters, now: Date): { from?: Date; to
   }
 }
 
+const SEARCH_DIRECTIONS: WalletHistoryDirection[] = ["in", "out", "self"];
+
+/** Filters named in the page address (`?q=&direction=`), as the Rewards payment link sends them; the rest stay default. */
+export function walletHistoryFiltersFromSearch(search: string): WalletHistoryFilters {
+  const params = new URLSearchParams(search);
+  const direction = SEARCH_DIRECTIONS.find((value) => value === params.get("direction")) ?? "";
+  return { ...DEFAULT_WALLET_HISTORY_FILTERS, q: (params.get("q") ?? "").trim().slice(0, 200), direction };
+}
+
 export function walletHistoryQuery(filters: WalletHistoryFilters, now = new Date()): WalletHistoryQuery {
   const { from, to } = dateBounds(filters, now);
   return {

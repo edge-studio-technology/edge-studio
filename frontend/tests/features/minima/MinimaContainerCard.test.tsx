@@ -109,6 +109,7 @@ describe("MinimaContainerCard", () => {
   it("shows a Restarting badge while refreshing", () => {
     render(<MinimaContainerCard status={status(null)} loading={false} refreshing />);
     expect(screen.getByText("Restarting")).toBeInTheDocument();
+    expect(screen.getByText("This can take a minute.")).toBeInTheDocument();
   });
 
   it("does not render a restart button when onRestart is not given", () => {
@@ -135,4 +136,5 @@ describe("MinimaContainerCard", () => {
   render(<MinimaContainerCard status={status(null)} loading={false} refreshing resync={resyncOperation({ phase: "unconfirmed", outcome: "unconfirmed" })} />);
   expect(screen.getByText("Resync outcome unconfirmed")).toBeInTheDocument();
   expect(screen.queryByText("Restarting")).not.toBeInTheDocument();
+  expect(screen.queryByText("This can take a minute.")).not.toBeInTheDocument();
 });

@@ -29,6 +29,7 @@ const OPTIONS = {
 };
 
 let teardown: () => void;
+let db: typeof import("../../../src/db/database.js").db;
 let env: typeof import("../../../src/config/env.js").env;
 let service: typeof import("../../../src/features/loyalty/loyaltyRedemption.service.js");
 const fetchMock = vi.fn();
@@ -36,6 +37,7 @@ const fetchMock = vi.fn();
 beforeAll(async () => {
   ({ teardown } = await setupTestDatabase());
   env = (await import("../../../src/config/env.js")).env;
+  db = (await import("../../../src/db/database.js")).db;
   service = await import("../../../src/features/loyalty/loyaltyRedemption.service.js");
 });
 
@@ -207,12 +209,47 @@ describe("listRedemptions", () => {
     const page = { items: [{ id: QUOTE_ID, lp: 1000, minima: "3311", outputMinima: null, status: "queued" }], nextCursor: null };
     answer(() => reply(200, { success: true, data: page }));
 
-    assert.deepEqual(await service.listRedemptions(), { data: page });
-    assert.deepEqual(await service.listRedemptions(`1766000000000_${QUOTE_ID}`), { data: page });
+    const listed = { data: { ...page, items: page.items.map((item) => ({ ...item, inWallet: false })) } };
+    assert.deepEqual(await service.listRedemptions(), listed);
+    assert.deepEqual(await service.listRedemptions(`1766000000000_${QUOTE_ID}`), listed);
     assert.deepEqual(
       umsCalls().map((call) => call.path),
       ["/api/loyalty/redemptions", `/api/loyalty/redemptions?cursor=1766000000000_${QUOTE_ID}`],
     );
+  });
+});
+
+describe("listRedemptions wallet match (LP-09 09g, FR-69)", () => {
+  const TX = `0x${"AB".repeat(32)}`;
+  const addWalletRow = (txpowId: string, direction: string, tokenId = "0x00") =>
+    db.prepare(
+      "INSERT INTO wallet_transactions (txpow_id, token_id, direction, amount, token_name, counterparty, time_millis, wallet_fingerprint, synced_at) VALUES (?, ?, ?, '4000', 'Minima', NULL, 1, 'fp', 's')",
+    ).run(txpowId, tokenId, direction);
+
+  afterEach(() => db.prepare("DELETE FROM wallet_transactions").run());
+
+  it("marks a paid redemption inWallet only when this node holds an incoming MINIMA row with its txpowId", async () => {
+    const paid = { id: QUOTE_ID, lp: 1000, minima: "3311", outputMinima: "4000", status: "paid", txId: TX };
+    const page = { items: [paid, { ...paid, id: "r-sending", status: "sending", txId: null }], nextCursor: null };
+    answer(() => reply(200, { success: true, data: page }));
+
+    const before = (await service.listRedemptions()) as { data: { items: Array<{ inWallet: boolean }> } };
+    assert.deepEqual(before.data.items.map((item) => item.inWallet), [false, false]);
+
+    addWalletRow(TX, "out");
+    addWalletRow(TX, "in", "0xTOKEN");
+    const otherRows = (await service.listRedemptions()) as { data: { items: Array<{ inWallet: boolean }> } };
+    assert.deepEqual(otherRows.data.items.map((item) => item.inWallet), [false, false]);
+
+    addWalletRow(TX.toLowerCase(), "in");
+    const after = (await service.listRedemptions()) as { data: { items: Array<Record<string, unknown>> } };
+    assert.deepEqual(after.data.items[0], { ...paid, inWallet: true });
+    assert.equal(after.data.items[1].inWallet, false);
+  });
+
+  it("passes a refusal through without touching the list", async () => {
+    answer(() => reply(409, { success: false, code: "not_open", message: "closed" }));
+    assert.ok("refused" in (await service.listRedemptions()));
   });
 });
 

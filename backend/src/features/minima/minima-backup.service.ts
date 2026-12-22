@@ -46,9 +46,18 @@ export function hasBackupPassword() {
   return Boolean(getSetting(backupPasswordSetting));
 }
 
+// The node splits commands at `;` even inside quotes, and `"` ends the quoted value, so either
+// would silently cut the password short.
+function assertBackupPasswordUsable(password: string) {
+  if (/[;"]/.test(password)) {
+    throw new MinimaBackupError('The backup password can\'t contain ; or ". Choose a different password.', 400);
+  }
+}
+
 export function setBackupPassword(password: string) {
   const trimmed = password.trim();
   if (!trimmed) throw new MinimaBackupError("Backup password is required", 400);
+  assertBackupPasswordUsable(trimmed);
   saveSetting(backupPasswordSetting, JSON.stringify(encryptSecret(trimmed)));
 }
 
@@ -143,6 +152,7 @@ export type MinimaBackupCreateResult = {
   auto: boolean;
   sizeBytes: number | null;
   createdAt: string | null;
+  error: string | null;
 };
 
 export type MinimaBackupRestoreResult = {
@@ -151,6 +161,14 @@ export type MinimaBackupRestoreResult = {
   fileName: string;
 };
 
+function describeBackupRefusal(body: unknown, password: string): string {
+  const { error, message } = (body ?? {}) as { error?: unknown; message?: unknown };
+  const reason = typeof error === "string" ? error : typeof message === "string" ? message : "";
+  if (/wait for all your keys/i.test(reason)) return "Your node is still creating its keys. Try again in about 5 minutes.";
+  if (!reason) return "Minima did not create the backup.";
+  return `Minima did not create the backup: ${reason.split(password).join("[redacted]")}`;
+}
+
 export async function createBackup({ auto = false }: { auto?: boolean } = {}): Promise<MinimaBackupCreateResult> {
   const release = reserveMinimaMutation();
   try {
@@ -158,6 +176,7 @@ export async function createBackup({ auto = false }: { auto?: boolean } = {}): P
     if (!password) {
       throw new MinimaBackupError("Set a backup password before creating a backup.", 400);
     }
+    assertBackupPasswordUsable(password);
 
     const fileName = backupFileName(auto);
     const command = `backup file:backups/${fileName} password:"${password}"`;
@@ -172,13 +191,19 @@ export async function createBackup({ auto = false }: { auto?: boolean } = {}): P
       }
 
       const written = existing.find((entry) => entry.fileName === fileName);
+      const accepted = result.ok && (result.body as { status?: unknown } | null)?.status === true;
+      const error = !accepted
+        ? describeBackupRefusal(result.body, password)
+        : !written ? "Minima reported success but no backup file was written." : null;
+      if (error) endMinimaOperation();
       return {
-        ok: result.ok,
+        ok: error === null,
         status: result.status,
         fileName,
         auto,
         sizeBytes: written?.sizeBytes ?? null,
-        createdAt: written?.createdAt ?? null
+        createdAt: written?.createdAt ?? null,
+        error
       };
     } catch (error) {
       endMinimaOperation();
@@ -199,6 +224,7 @@ export async function restoreBackup({ fileName, password }: { fileName: string; 
     // otherwise fall back to our own stored password, since that's what protects every
     // backup this service itself created.
     const trimmed = password?.trim() || getBackupPassword();
+    assertBackupPasswordUsable(trimmed);
     const passwordArg = trimmed ? ` password:"${trimmed}"` : "";
     const command = `restoresync file:backups/${fileName} host:${megammrHost}${passwordArg}`;
     beginMinimaOperation("restore");

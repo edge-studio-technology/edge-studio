@@ -15,6 +15,14 @@ import { compareDecimalStrings, isPositiveDecimal } from "./walletUtils";
 import { ErrorText } from "../../components/ui/ErrorText";
 
 type AddressMode = "external" | "address-book";
+type FormError = { message: string; detail?: string };
+
+function describeSendFailure(message: string, tokenWord: string): FormError {
+  if (/^No Coins of tokenid/i.test(message)) {
+    return { message: `You don't have enough ${tokenWord} to send this right now.`, detail: `Minima: ${message}` };
+  }
+  return { message };
+}
 
 export function SendPaymentModal({
   walletStatus,
@@ -32,7 +40,7 @@ export function SendPaymentModal({
   const [amount, setAmount] = useState("");
   const [tokenId, setTokenId] = useState("0x00");
   const [submitting, setSubmitting] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<FormError | null>(null);
   const [addressMode, setAddressMode] = useState<AddressMode>("external");
   const [contacts, setContacts] = useState<AddressBookEntry[]>([]);
   const [contactId, setContactId] = useState("");
@@ -64,23 +72,32 @@ export function SendPaymentModal({
     isPositiveDecimal(amount) &&
     compareDecimalStrings(amount.trim(), availableSendable) > 0,
   );
-  const canSubmit = !exceedsBalance && !submitting && !actionsBlocked
+  const tokenWord = selectedToken && !selectedToken.isNative ? selectedToken.name : "MINIMA";
+  const nothingSendable = walletStatus !== null && compareDecimalStrings(availableSendable, "0") <= 0;
+  const balanceMessage = nothingSendable
+    ? compareDecimalStrings(selectedToken?.unconfirmed ?? "0", "0") > 0
+      ? `Your ${tokenWord} is still being confirmed. Try again in a few minutes.`
+      : `You don't have any ${tokenWord} to send yet.`
+    : exceedsBalance
+      ? `You don't have enough ${tokenWord}. You can send up to ${availableSendable}.`
+      : null;
+  const canSubmit = !balanceMessage && !submitting && !actionsBlocked
     && !contacts.find((contact) => contact.id === contactId)?.isLocalDevicePending;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setFormError(null);
     if (!address.trim()) {
-      setFormError("Address is required.");
+      setFormError({ message: "Address is required." });
       return;
     }
     const num = Number(amount);
     if (!amount || !Number.isFinite(num) || num <= 0) {
-      setFormError("Amount must be a positive number.");
+      setFormError({ message: "Amount must be a positive number." });
       return;
     }
-    if (exceedsBalance) {
-      setFormError(`Amount exceeds available balance (${availableSendable} ${availableLabel}).`);
+    if (balanceMessage) {
+      setFormError({ message: balanceMessage });
       return;
     }
     setSubmitting(true);
@@ -96,7 +113,7 @@ export function SendPaymentModal({
             : (tokenOptions.find((opt) => opt.value === tokenId)?.label ?? tokenId),
       });
       if (!result.ok || result.status === "failed") {
-        setFormError(result.message ?? "Send failed.");
+        setFormError(describeSendFailure(result.message ?? "Send failed.", tokenWord));
         return;
       }
       showToast({
@@ -108,7 +125,7 @@ export function SendPaymentModal({
       });
       onClose();
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : "Send failed.");
+      setFormError(describeSendFailure(err instanceof Error ? err.message : "Send failed.", tokenWord));
     } finally {
       setSubmitting(false);
     }
@@ -216,13 +233,14 @@ export function SendPaymentModal({
           placeholder="0.00"
         />
 
-        {exceedsBalance && selectedToken ? (
-          <ErrorText className="max-w-none">
-            Amount exceeds available balance ({availableSendable} {availableLabel}).
-          </ErrorText>
-        ) : null}
+        {balanceMessage ? <ErrorText className="max-w-none">{balanceMessage}</ErrorText> : null}
 
-        {formError ? <ErrorAlert className="max-w-none">{formError}</ErrorAlert> : null}
+        {formError ? (
+          <ErrorAlert className="max-w-none">
+            {formError.message}
+            {formError.detail ? <span className="type-meta text-text-tertiary block">{formError.detail}</span> : null}
+          </ErrorAlert>
+        ) : null}
 
         {minimaConfirmedUnavailable ? (
           <ErrorAlert status="warning" className="max-w-none">

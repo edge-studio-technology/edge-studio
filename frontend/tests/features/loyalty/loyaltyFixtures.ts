@@ -85,6 +85,7 @@ export function redemption(overrides: Partial<Redemption> = {}): Redemption {
     paidAt: null,
     heldOver3Days: false,
     txId: null,
+    inWallet: false,
     nextPayoutRunAt: "2026-12-20T02:00:00.000Z",
     ...overrides,
   };

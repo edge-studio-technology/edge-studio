@@ -41,6 +41,7 @@ export function MinimaContainerCard({
   const stateLabel = formatContainerState(container?.state) ?? unavailable;
   const runtimeLabel = container?.status ?? unavailable;
 
+  const restartingHint = refreshing && !resync?.busy ? <p className="type-meta text-text-tertiary m-0">This can take a minute.</p> : null;
   const restartButton = onRestart ? (
     <Button
       type="button"
@@ -65,7 +66,7 @@ export function MinimaContainerCard({
   if (nodeProcess) {
     return (
       <div className="h-full min-w-0">
-        <MinimaStatGrid title="Node process" badge={badge} footer={restartButton}>
+        <MinimaStatGrid title="Node process" badge={badge} footer={restartingHint ? <div className="gap-detail-close grid">{restartingHint}{restartButton}</div> : restartButton}>
           <MinimaStatCell label="State" value={nodeProcess.running ? "Running" : "Stopped"} />
           <MinimaStatCell label="Started" value={new Date(nodeProcess.startedAt).toLocaleString()} />
           <MinimaStatCell label="Restarts" value={String(nodeProcess.restartCount)} />
@@ -79,7 +80,7 @@ export function MinimaContainerCard({
       <MinimaStatGrid
         title="Container health"
         badge={badge}
-        footer={restartButton}
+        footer={restartingHint ? <div className="gap-detail-close grid">{restartingHint}{restartButton}</div> : restartButton}
       >
         <MinimaStatCell label="CPU load" value={cpuLabel} />
         <MinimaStatCell label="Container memory" value={memoryLabel} />

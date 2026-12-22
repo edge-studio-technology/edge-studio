@@ -198,7 +198,12 @@ describe("backup credential rate limits", () => {
 
 describe("POST /api/minima/backups", () => {
   it("does not leak the stored backup password in the success body", async () => {
-    fetchMock.mockImplementation(async (url: string) => minimaResponse(200, url));
+    fetchMock.mockImplementation(async (url: string) => {
+      const fileName = /file%3Abackups%2F([^%]+\.bak)/.exec(url)?.[1] ?? "";
+      fs.mkdirSync(backupsDir, { recursive: true });
+      fs.writeFileSync(path.join(backupsDir, fileName), "x");
+      return minimaResponse(200, url);
+    });
 
     const response = await request(app).post("/api/minima/backups").set("Cookie", cookie);
 
@@ -220,6 +225,21 @@ describe("POST /api/minima/backups", () => {
     assert.equal(response.status, 502);
     assertNoSecret(response);
     monitoring.endMinimaOperation();
+  });
+
+  it("answers 502 with the node's reason when it refuses with HTTP 200 and status false", async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () => JSON.stringify({ status: false, error: "Please wait for ALL your keys to be created. This can take 5 mins. Currently (4/8)" })
+    });
+
+    const auditedBefore = (db.prepare("SELECT COUNT(*) AS n FROM audit_events WHERE action = 'minima.backup.created'").get() as { n: number }).n;
+    const response = await request(app).post("/api/minima/backups").set("Cookie", cookie);
+
+    assert.equal(response.status, 502);
+    assert.match(JSON.stringify(response.body), /still creating its keys/);
+    assert.equal((db.prepare("SELECT COUNT(*) AS n FROM audit_events WHERE action = 'minima.backup.created'").get() as { n: number }).n, auditedBefore);
   });
 
   it("does not leak the stored backup password through a thrown RPC error", async () => {

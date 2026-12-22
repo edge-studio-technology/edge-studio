@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   blockerMessage,
+  combinedPaymentText,
   declarationChoices,
   everyAffordablePackGone,
   formatMinima,
@@ -22,6 +23,7 @@ const redemption = (overrides: Partial<Redemption> = {}): Redemption => ({
   paidAt: null,
   heldOver3Days: false,
   txId: null,
+  inWallet: false,
   nextPayoutRunAt: null,
   ...overrides,
 });
@@ -130,5 +132,17 @@ describe("refusalText", () => {
     expect(refusalText("redemption_weekly_limit")).toBe("One redemption every 7 days");
     expect(refusalText("redemption_brand_new")).toBe("Redeeming is on hold for now");
     expect(refusalText(undefined)).toBe("Redeeming is on hold for now");
+  });
+});
+
+describe("combinedPaymentText (LP-09 09g)", () => {
+  it("names the combined payment only when the output is larger than the pack (TC-FR69-01)", () => {
+    expect(combinedPaymentText({ minima: "3311", outputMinima: "4000.25" })).toBe(`Paid as part of a combined payment of ${formatMinima("4000.25")}.`);
+    expect(combinedPaymentText({ minima: "3311", outputMinima: "3311.000" })).toBeNull();
+    expect(combinedPaymentText({ minima: "3311.5", outputMinima: "3311.25" })).toBeNull();
+    expect(combinedPaymentText({ minima: "999", outputMinima: "1000" })).not.toBeNull();
+    expect(combinedPaymentText({ minima: "0.000000000000000000000000000001", outputMinima: "0.000000000000000000000000000002" })).not.toBeNull();
+    expect(combinedPaymentText({ minima: "3311", outputMinima: null })).toBeNull();
+    expect(combinedPaymentText({ minima: "3311", outputMinima: "lots" })).toBeNull();
   });
 });

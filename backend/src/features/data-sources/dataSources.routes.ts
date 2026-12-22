@@ -60,6 +60,7 @@ dataSourcesRouter.get("/capabilities", async (_req, res) => {
     camera: await getCameraCapability(),
     sensors: await getSensorHelperCapability(),
     platform: env.platform,
+    hostOs: process.platform,
     deviceTypes: supportedDeviceTypes()
   });
 });

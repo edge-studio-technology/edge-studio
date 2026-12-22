@@ -58,6 +58,19 @@ beforeEach(() => {
 });
 
 describe("RewardsView", () => {
+  // A width-less @container inside the page's flex column collapses to its content width (#1596).
+  it.each([
+    ["with an account", true, "12,480 LP"],
+    ["without an account", false, "No Loyalty Points yet"],
+  ])("fills the available width %s", async (_label, hasAccount, marker) => {
+    if (!hasAccount) api.getLoyaltySummary.mockResolvedValue(loyaltySummary({ hasAccount: false, balance: { available: 0, pending: 0, held: 0 } }));
+    const { container } = renderView();
+    await screen.findByText(marker);
+
+    const page = container.querySelector(".\\@container");
+    expect(page).toHaveClass("w-full", "grid-cols-1");
+  });
+
   it("shows the balances, today, this device and the rules (FR-38 to FR-42)", async () => {
     renderView();
 

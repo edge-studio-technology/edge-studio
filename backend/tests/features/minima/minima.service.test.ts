@@ -378,6 +378,16 @@ describe("addMinimaPeers", () => {
 });
 
 describe("restartMinimaContainer", () => {
+  it("compacts the database on the way out only when asked to", async () => {
+    runMinimaPathCommandMock.mockResolvedValue({ ok: true, status: 200, source: "s", command: "quit", body: {} });
+    restartComposeServiceMock.mockResolvedValue({ ok: true, state: "restarting", service: "minima", containerId: "abc123" });
+
+    await minimaService.restartMinimaContainer({ compact: true });
+
+    await vi.waitFor(() => assert.equal(restartComposeServiceMock.mock.calls.length, 1));
+    assert.deepEqual(runMinimaPathCommandMock.mock.calls[0], ["quit compact:true", 5000]);
+  });
+
   it("refuses resync while restart setup is pending even after a healthy read clears its marker", async () => {
     let finish!: (value: { Id: string }) => void;
     getComposeServiceContainerMock.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
@@ -390,7 +400,7 @@ describe("restartMinimaContainer", () => {
     await vi.waitFor(() => assert.equal(restartComposeServiceMock.mock.calls.length, 1));
   });
 
-  it("sends a compact quit and force-restarts only after the graceful wait times out", async () => {
+  it("sends a plain quit and force-restarts only after the graceful wait times out", async () => {
     runMinimaPathCommandMock.mockResolvedValue({ ok: true, status: 200, source: "s", command: "quit", body: {} });
     restartComposeServiceMock.mockResolvedValue({ ok: true, state: "restarting", service: "minima", containerId: "abc123" });
 
@@ -404,7 +414,7 @@ describe("restartMinimaContainer", () => {
     await vi.waitFor(() => {
       assert.equal(restartComposeServiceMock.mock.calls.length, 1);
     });
-    assert.deepEqual(runMinimaPathCommandMock.mock.calls[0], ["quit compact:true", 5000]);
+    assert.deepEqual(runMinimaPathCommandMock.mock.calls[0], ["quit", 5000]);
     assert.deepEqual(getContainerRestartBaselineMock.mock.calls[0], ["abc123fullcontainerid"]);
     assert.deepEqual(waitForContainerRestartMock.mock.calls[0], [
       "abc123fullcontainerid",

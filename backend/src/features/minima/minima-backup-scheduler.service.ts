@@ -38,7 +38,7 @@ function scheduleNext() {
 async function runAutoBackupIfEnabled() {
   if (getAutoBackupEnabled() && hasBackupPassword()) {
     const result = await createBackup({ auto: true });
-    console.log(`Minima auto-backup: ${result.ok ? "completed" : "failed"} (${result.fileName})`);
+    console.log(`Minima auto-backup: ${result.ok ? "completed" : `failed: ${result.error}`} (${result.fileName})`);
   }
 }
 
@@ -48,7 +48,7 @@ async function runAutoRestartIfDue() {
   const lastRunAt = getSetting(lastAutoRestartSetting);
   if (lastRunAt && Date.now() - new Date(lastRunAt).getTime() < AUTO_RESTART_INTERVAL_MS) return;
 
-  await restartMinimaContainer();
+  await restartMinimaContainer({ compact: true });
   saveSetting(lastAutoRestartSetting, new Date().toISOString());
   console.log("Minima auto-restart: triggered");
 }
