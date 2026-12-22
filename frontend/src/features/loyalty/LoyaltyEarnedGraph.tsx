@@ -54,7 +54,7 @@ export function LoyaltyEarnedGraph({ earnings }: { earnings: LoyaltyEarnings }) 
           <div className="flex" style={{ height: GRAPH_HEIGHT }}>
             <div className="type-meta text-text-tertiary relative mr-2 w-10 shrink-0" aria-hidden>
               {steps.map((value) => (
-                <span key={value} className="absolute right-0 -translate-y-1/2" style={{ bottom: `${(value / top) * 100}%` }}>
+                <span key={value} className="absolute right-0 translate-y-1/2" style={{ bottom: `${(value / top) * 100}%` }}>
                   {value.toLocaleString("en-US")}
                 </span>
               ))}

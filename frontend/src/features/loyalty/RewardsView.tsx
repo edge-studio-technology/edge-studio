@@ -256,7 +256,7 @@ export function RewardsView() {
   if (summary.state === "failed") return <LoyaltyLoadMessage failure={summary.failure} onRetry={summary.reload} />;
   if (!summary.data.hasAccount) {
     return (
-      <div className="gap-detail-next grid @container">
+      <div className="gap-detail-next grid w-full grid-cols-1 @container">
         <Section title="No Loyalty Points yet">
           <p className="type-meta text-text-tertiary m-0">
             Keep this device online and connected to Integritas. Its first daily report, sent after the UTC day ends, earns your welcome bonus.
@@ -272,7 +272,7 @@ export function RewardsView() {
   }
 
   return (
-    <div className="gap-detail-next grid @container">
+    <div className="gap-detail-next grid w-full grid-cols-1 @container">
       <Notices summary={summary.data} />
       <BalancePanel summary={summary.data} />
       <TodayAndDevice summary={summary.data} today={today} />
