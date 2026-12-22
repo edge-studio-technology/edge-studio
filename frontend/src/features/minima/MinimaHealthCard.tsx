@@ -4,10 +4,8 @@ import { JsonPreview } from "../../components/patterns/JsonPreview";
 import { ErrorAlert } from "../../components/patterns/ErrorAlert";
 import { LoadingDots } from "../../components/ui/LoadingDots";
 import { ErrorText } from "../../components/ui/ErrorText";
-import { Pill } from "../../components/ui/Pill";
-import { resyncPhaseLabel, resyncPhaseTone } from "./minimaResync";
 import { formatBlockAge } from "./minimaFormat";
-import { shouldShowMinimaRpcError } from "./minimaStatusDisplay";
+import { hasDisplayMetrics, isNodeComingUp, shouldShowMinimaRpcError, WAITING_FOR_NODE } from "./minimaStatusDisplay";
 import { MinimaStatCell, MinimaStatGrid } from "./MinimaStatCell";
 import { formatLocalTime } from "../../lib/time";
 
@@ -24,40 +22,42 @@ export function MinimaHealthCard({
 }) {
   const effectiveStatus = refreshing ? null : status;
   const effectiveLoading = loading || refreshing;
+  const comingUp = isNodeComingUp(effectiveStatus);
+  const outdated = !!effectiveStatus && !effectiveStatus.rpc.ok && hasDisplayMetrics(effectiveStatus);
+  const missing = effectiveLoading ? <LoadingDots /> : comingUp ? WAITING_FOR_NODE : "—";
 
-  const memoryLabel = effectiveStatus?.node.memoryRam ?? (effectiveLoading ? <LoadingDots /> : "—");
+  const memoryLabel = effectiveStatus?.node.memoryRam ?? missing;
   const peerLabel =
     effectiveStatus?.health.peerCount != null ? (
       String(effectiveStatus.health.peerCount)
-    ) : effectiveLoading ? (
-      <LoadingDots />
     ) : (
-      "—"
+      missing
     );
   const blockAgeLabel =
     effectiveStatus?.sync.blockAgeSeconds != null ? (
       formatBlockAge(effectiveStatus.sync.blockAgeSeconds)
     ) : effectiveStatus?.sync.blockTime ? (
       formatLocalTime(effectiveStatus.sync.blockTime)
-    ) : effectiveLoading ? (
-      <LoadingDots />
     ) : (
-      "—"
+      missing
     );
   const currentBlockLabel =
     effectiveStatus?.sync.block != null ? (
       String(effectiveStatus.sync.block)
-    ) : effectiveLoading ? (
-      <LoadingDots />
     ) : (
-      "—"
+      missing
     );
 
   const monitoring = effectiveStatus?.monitoring;
 
   const footer = (
     <>
-      {status && !status.rpc.ok ? <p className="type-meta text-text-tertiary m-0">RPC unavailable · Metrics last observed {formatLocalTime(status.metricsObservedAt ?? status.checkedAt)}.</p> : null}
+      {status && !status.rpc.ok && (outdated || !comingUp) ? (
+        <p className="type-meta text-text-tertiary m-0">
+          {comingUp ? "Last updated" : "RPC unavailable · Metrics last observed"}{" "}
+          {formatLocalTime(status.metricsObservedAt ?? status.checkedAt)}.
+        </p>
+      ) : null}
       {shouldShowMinimaRpcError(effectiveStatus) && (
         <ErrorText className="mb-2">{effectiveStatus?.rpc.error}</ErrorText>
       )}
@@ -86,11 +86,11 @@ return (
     )}
 
       <div className="min-h-0 flex-1">
-        <MinimaStatGrid title="Node health" badge={resync?.busy ? <Pill className="!h-auto min-h-6 max-w-full" tone={resyncPhaseTone(resync.phase)} indicator>{resyncPhaseLabel[resync.phase]}</Pill> : null} footer={footer}>
-          <MinimaStatCell label="Node memory" value={memoryLabel} />
-          <MinimaStatCell label="Active peers" value={peerLabel} />
-          <MinimaStatCell label="Last block" value={blockAgeLabel} />
-          <MinimaStatCell label="Current block" value={currentBlockLabel} />
+        <MinimaStatGrid title="Node health" footer={footer}>
+          <MinimaStatCell label="Node memory" value={memoryLabel} outdated={outdated} />
+          <MinimaStatCell label="Active peers" value={peerLabel} outdated={outdated} />
+          <MinimaStatCell label="Last block" value={blockAgeLabel} outdated={outdated} />
+          <MinimaStatCell label="Current block" value={currentBlockLabel} outdated={outdated} />
         </MinimaStatGrid>
       </div>
     </div>

@@ -3,12 +3,15 @@ import type { Tone } from "../app/types";
 import { cx } from "../lib/cx";
 import { Clock } from "./ui/Clock";
 import { Pill } from "./Pill";
+import { SpinnerAlt } from "./ui/SpinnerAlt";
 import { Tooltip } from "./ui/Tooltip";
 
 export type StatusBarItem = {
   id: string;
   label: string;
   tone: Tone;
+  /** Shows a spinner in place of the status dot. */
+  busy?: boolean;
   detailTitle?: ReactNode;
   detailBody?: ReactNode;
 };
@@ -26,8 +29,15 @@ export function StatusBar({ items, className }: { items: StatusBarItem[]; classN
       <div className="gap-detail-tight flex flex-wrap items-center">
         {items.map((item) => {
           const pill = (
-            <Pill tone={item.tone} indicator className="cursor-pointer">
-              {item.label}
+            <Pill tone={item.tone} indicator={!item.busy} className="cursor-pointer">
+              {item.busy ? (
+                <span className="gap-detail-tight inline-flex items-center">
+                  <SpinnerAlt className="!size-3" />
+                  {item.label}
+                </span>
+              ) : (
+                item.label
+              )}
             </Pill>
           );
 

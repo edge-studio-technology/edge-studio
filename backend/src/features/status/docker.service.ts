@@ -86,9 +86,10 @@ async function collectDockerServiceResources() {
 
   return Promise.all(appContainers.map(async (container) => {
     const stats = container.State === "running" ? await dockerRequest<DockerStats>(`/containers/${container.Id}/stats?stream=false`) : null;
-    const memoryUsage = stats?.memory_stats?.usage ?? 0;
+    // Hosts without the memory cgroup, such as Raspberry Pi OS by default, report no usage; that is unknown, not 0 B.
+    const memoryUsage = stats?.memory_stats?.usage;
     const memoryCache = stats?.memory_stats?.stats?.cache ?? 0;
-    const memoryWorkingSet = Math.max(memoryUsage - memoryCache, 0);
+    const memoryWorkingSet = Math.max((memoryUsage ?? 0) - memoryCache, 0);
 
     return {
       service: container.Labels?.["com.docker.compose.service"] ?? container.Names[0]?.replace(/^\//, "") ?? container.Id.slice(0, 12),
@@ -96,7 +97,7 @@ async function collectDockerServiceResources() {
       state: container.State,
       status: container.Status,
       cpuPercent: stats ? cpuPercent(stats) : null,
-      memory: stats ? { usageBytes: memoryWorkingSet, usage: formatBytes(memoryWorkingSet), limitBytes: stats.memory_stats?.limit, limit: formatBytes(stats.memory_stats?.limit) } : null,
+      memory: stats && memoryUsage !== undefined ? { usageBytes: memoryWorkingSet, usage: formatBytes(memoryWorkingSet), limitBytes: stats.memory_stats?.limit, limit: formatBytes(stats.memory_stats?.limit) } : null,
       disk: { rootFsBytes: container.SizeRootFs, rootFs: formatBytes(container.SizeRootFs) }
     };
   }));

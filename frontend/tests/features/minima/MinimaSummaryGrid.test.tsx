@@ -1,7 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { resyncOperation } from "../../helpers/minimaResync";
 import type { MinimaNodeStatus } from "../../../src/app/types";
 import { MinimaSummaryGrid } from "../../../src/features/minima/MinimaSummaryGrid";
 
@@ -95,7 +94,7 @@ describe("MinimaSummaryGrid", () => {
     expect(screen.getAllByRole("status").length).toBeGreaterThan(0);
   });
 
-  it("shows a Resyncing badge when resyncing", () => {
+  it("says Resyncing instead of the last sync status when resyncing", () => {
     render(
       <MinimaSummaryGrid
         status={status()}
@@ -107,6 +106,7 @@ describe("MinimaSummaryGrid", () => {
       />,
     );
     expect(screen.getByText("Resyncing")).toBeInTheDocument();
+    expect(screen.queryByText("Active")).not.toBeInTheDocument();
   });
 
   it("calls onResync when the Resync button is clicked, and disables it while busy", async () => {
@@ -154,10 +154,24 @@ describe("MinimaSummaryGrid", () => {
   });
 });
 
- it("prioritizes resync recovery over the generic restart label and keeps observed metrics", () => {
-  render(<MinimaSummaryGrid status={status({ state: "restarting", rpc: { ok: false } })} loading={false} busy resyncing refreshing={false} resync={resyncOperation({ phase: "recovering" })} onResync={vi.fn()} />);
-  expect(screen.getAllByText("Checking node recovery").length).toBeGreaterThan(0);
-  expect(screen.queryByText("Restarting")).not.toBeInTheDocument();
-  expect(screen.getByText("3 GB chain data")).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Resync" })).toBeDisabled();
+it("says it is waiting for the node, not that values are unavailable, while the node starts", () => {
+  render(
+    <MinimaSummaryGrid
+      status={status({
+        state: "starting",
+        rpc: { ok: false, error: "Minima RPC is temporarily unreachable" },
+        sync: { synced: null, status: "unavailable", block: null, blockTime: null, blockAgeSeconds: null },
+        storage: { dataPath: "/data", containerDisk: null, chainDataDisk: null },
+        node: { memoryRam: null, memoryDisk: null },
+      })}
+      loading={false}
+      busy={false}
+      resyncing={false}
+      refreshing={false}
+      onResync={vi.fn()}
+    />,
+  );
+  expect(screen.getByText("Starting")).toBeInTheDocument();
+  expect(screen.getAllByText("Waiting for node")).toHaveLength(2);
+  expect(screen.queryByText("Unavailable")).not.toBeInTheDocument();
 });

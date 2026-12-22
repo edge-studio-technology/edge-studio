@@ -40,7 +40,7 @@ export function useMinimaStatusRefresh(
       const version = ++requestVersion.current;
       try {
         const status = await getMinimaNodeStatus(force ? { force: true } : undefined);
-        publishNodeState({ state: status.state, checkedAt: status.checkedAt });
+        publishNodeState({ state: status.state, checkedAt: status.checkedAt, resyncing: !!status.resync?.busy });
         if (version === requestVersion.current) onStatusRef.current(status);
         return status;
       } catch (error) {

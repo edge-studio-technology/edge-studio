@@ -34,6 +34,7 @@ import { MinimaResyncProgressPanel } from "../features/minima/MinimaResyncProgre
 import { getCachedJson, type ApiError } from "../lib/api";
 import { MinimaSettingsPanel } from "../features/minima/MinimaSettingsPanel";
 import { MinimaSummaryGrid } from "../features/minima/MinimaSummaryGrid";
+import { MinimaStatusBanner } from "../features/minima/MinimaStatusBanner";
 import { useMinimaStatusRefresh } from "../features/minima/useMinimaStatusRefresh";
 
 // A real container restart (JVM stop/start, chain reload) can easily take longer than a
@@ -59,6 +60,7 @@ function MinimaNodeView() {
   const [consoleOpen, setConsoleOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsVisited, setSettingsVisited] = useState(false);
+  const [progressRevealRequest, setProgressRevealRequest] = useState(0);
   const [restartConfirmOpen, setRestartConfirmOpen] = useState(false);
 
   const handleStatus = useCallback((status: MinimaNodeStatus) => {
@@ -213,6 +215,13 @@ function MinimaNodeView() {
 
   return (
     <>
+      <MinimaStatusBanner
+        status={nodeStatus}
+        resync={resyncSummary}
+        restarting={restarting}
+        onViewProgress={() => setProgressRevealRequest((count) => count + 1)}
+      />
+
       <Card className="gap-detail-close grid w-full">
         <Disclosure
           title={
@@ -275,7 +284,6 @@ function MinimaNodeView() {
               loading={statusLoading && !nodeStatus}
               busy={actionsBlocked}
               refreshing={nodeRestarting && !operationBusy}
-              resync={resyncSummary}
               onRestart={openRestartConfirm}
             />
           </>
@@ -288,13 +296,12 @@ function MinimaNodeView() {
           loading={statusLoading && !nodeStatus}
           busy={actionsBlocked || !!statusError}
           resyncing={operationBusy}
-          resync={resyncSummary}
           refreshing={nodeRestarting && !operationBusy}
           onResync={runResync}
         />
       ) : null}
 
-      <MinimaResyncProgressPanel operation={resync.operation} loading={resync.loading} error={resync.error} onRetry={() => void resync.refresh()} />
+      <MinimaResyncProgressPanel operation={resync.operation} loading={resync.loading} error={resync.error} onRetry={() => void resync.refresh()} revealRequest={progressRevealRequest} />
 
       <Card className="gap-detail-close flex w-full flex-col">
         <Disclosure

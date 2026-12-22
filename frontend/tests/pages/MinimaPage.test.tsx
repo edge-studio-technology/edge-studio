@@ -286,6 +286,18 @@ describe("backend-owned resync on MinimaPage", () => {
     expect(screen.queryByText("Resync failed")).not.toBeInTheDocument();
   });
 
+  it("opens the progress panel from the status banner", async () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    progressRead.mockResolvedValue(resyncOperation());
+    await mount();
+    const details = screen.getByRole("region", { name: "Resync progress" }).querySelector("details")!;
+    act(() => { details.open = false; fireEvent(details, new Event("toggle")); });
+    fireEvent.click(screen.getByRole("button", { name: "View progress" }));
+    expect(details.open).toBe(true);
+    expect(scrollIntoView).toHaveBeenCalled();
+  });
+
   it("labels retained metrics after a node-status read fails while keeping progress available", async () => {
     await mount();
     act(() => reportError("Failed to fetch"));

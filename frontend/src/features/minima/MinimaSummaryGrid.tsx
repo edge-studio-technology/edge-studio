@@ -1,12 +1,11 @@
 import { HardDrive, Layers3, RefreshCw, RotateCw } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import type { MinimaNodeStatus, MinimaResyncSummary, Status } from "../../app/types";
+import type { MinimaNodeStatus, Status } from "../../app/types";
 import { Button } from "../../components/ui/Button";
 import { LoadingDots } from "../../components/ui/LoadingDots";
-import { Pill } from "../../components/ui/Pill";
 import { Card } from "../../components/ui/Card";
-import { resyncPhaseLabel, resyncPhaseTone } from "./minimaResync";
+import { isNodeComingUp, WAITING_FOR_NODE } from "./minimaStatusDisplay";
 import { cx } from "../../lib/cx";
 import { formatLocalTime, formatUtcTime } from "../../lib/time";
 import { formatNodeState, formatSyncStatus, nodeStateStatus, syncStatusTone } from "./minimaFormat";
@@ -22,7 +21,6 @@ const statusValueClass: Record<Status, string> = {
 function SummaryCard({
   icon: Icon,
   title,
-  badge,
   text,
   detail,
   loading = false,
@@ -31,7 +29,6 @@ function SummaryCard({
 }: {
   icon: LucideIcon;
   title: string;
-  badge?: ReactNode;
   text?: ReactNode;
   detail?: ReactNode;
   loading?: boolean;
@@ -43,10 +40,7 @@ function SummaryCard({
   return (
     <Card size="Compact" className="gap-detail-close flex h-full w-full min-w-0 flex-col">
       <div className="gap-detail-next flex w-full flex-col items-start">
-        <div className="gap-detail-next flex min-h-6 w-full flex-wrap items-center justify-between">
-          <p className="type-meta text-text-primary m-0">{title}</p>
-          <div className="flex min-h-6 min-w-0 max-w-full items-center">{badge}</div>
-        </div>
+        <p className="type-meta text-text-primary m-0">{title}</p>
         <div className="gap-detail-next flex w-full min-w-0 items-center">
           <span
             className="text-icon-secondary flex size-5 shrink-0 items-center justify-center overflow-clip"
@@ -81,7 +75,6 @@ export type MinimaSummaryGridProps = {
   resyncing: boolean;
   refreshing: boolean;
   onResync: () => void;
-  resync?: MinimaResyncSummary | null;
 };
 
 export function MinimaSummaryGrid({
@@ -91,16 +84,18 @@ export function MinimaSummaryGrid({
   resyncing,
   refreshing,
   onResync,
-  resync,
 }: MinimaSummaryGridProps) {
   const effectiveStatus = refreshing ? null : status;
   const effectiveLoading = loading || refreshing;
+  const comingUp = isNodeComingUp(effectiveStatus);
+  // A status carried over from before the node went away would claim it is still in sync.
+  const syncLabel = resyncing ? "Resyncing" : comingUp ? WAITING_FOR_NODE : formatSyncStatus(effectiveStatus?.sync.status);
 
   const chainDataValue = effectiveStatus?.storage.chainDataDisk
     ? `${effectiveStatus.storage.chainDataDisk} chain data`
     : effectiveStatus?.node.memoryDisk
       ? `${effectiveStatus.node.memoryDisk} chain data`
-      : "Unavailable";
+      : comingUp ? WAITING_FOR_NODE : "Unavailable";
   const containerDiskLabel = effectiveStatus?.storage.containerDisk
     ? `${effectiveStatus.storage.containerDisk} Docker container`
     : null;
@@ -113,27 +108,18 @@ export function MinimaSummaryGrid({
       <SummaryCard
         icon={Layers3}
         title="Minima"
-        loading={!resync?.busy && effectiveLoading && !effectiveStatus?.state}
-        text={resync?.busy ? resyncPhaseLabel[resync.phase] : formatNodeState(effectiveStatus?.state ?? null)}
-        status={resync?.busy ? resync.phase === "failed" ? "error" : "warning" : nodeStateStatus(effectiveStatus?.state ?? null)}
+        loading={effectiveLoading && !effectiveStatus?.state}
+        text={formatNodeState(effectiveStatus?.state ?? null)}
+        status={nodeStateStatus(effectiveStatus?.state ?? null)}
         detail={checkedLabel}
       />
 
       <SummaryCard
         icon={RefreshCw}
         title="Sync status"
-        badge={
-          resync ? (
-            <Pill className="!h-auto min-h-6 max-w-full" tone={resyncPhaseTone(resync.phase)} indicator>
-              {resyncPhaseLabel[resync.phase]}
-            </Pill>
-          ) : resyncing ? (
-            <Pill tone="warn" indicator>Resyncing</Pill>
-          ) : null
-        }
         loading={effectiveLoading && !effectiveStatus?.sync.status}
-        text={formatSyncStatus(effectiveStatus?.sync.status)}
-        status={syncStatusTone(effectiveStatus?.sync.status)}
+        text={syncLabel}
+        status={resyncing || comingUp ? "neutral" : syncStatusTone(effectiveStatus?.sync.status)}
       >
         <Button
           type="button"
