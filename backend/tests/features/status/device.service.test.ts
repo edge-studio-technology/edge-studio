@@ -33,6 +33,13 @@ describe("ensureDeviceId", () => {
 });
 
 describe("getDeviceInfo", () => {
+  it("reports the free memory it is given, such as macOS's reclaimable memory", () => {
+    const info = deviceService.getDeviceInfo(1234);
+
+    assert.equal(info.memory.freeBytes, 1234);
+    assert.equal(info.memory.usedBytes, info.memory.totalBytes - 1234);
+  });
+
   it("returns real OS facts alongside the stored device id", () => {
     const info = deviceService.getDeviceInfo();
 

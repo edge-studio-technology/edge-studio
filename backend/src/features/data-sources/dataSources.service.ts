@@ -9,6 +9,7 @@ import { assertAllowedEgressUrl, EgressUrlError } from "../../shared/url-policy.
 import { errorMessage, parseStoredError } from "../../shared/structured-error.js";
 import type { DataSourceRecord } from "./dataSources.repository.js";
 import { readSystemHardware } from "./systemHardware.service.js";
+import { readAvailableMemoryBytes } from "../../shared/memory.js";
 
 export type JsonApiConfig = {
   url: string;
@@ -382,7 +383,7 @@ async function systemPerformance(hardware: SystemHardware) {
     // Windows has no load average; Node reports zeros there.
     loadAverage: os.platform() === "win32" ? null : os.loadavg(),
     cpuLoadPercent: hardware.cpuLoadPercent,
-    freeMemoryBytes: os.freemem(),
+    freeMemoryBytes: await readAvailableMemoryBytes(),
     totalMemoryBytes: os.totalmem(),
     cpuTemperatureC: (await readCpuTemperatureC()) ?? hardware.cpuTemperatureC,
     gpus: hardware.gpus,

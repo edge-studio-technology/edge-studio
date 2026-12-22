@@ -60,6 +60,8 @@ export type DataSourceTemplate = {
 export type DataSourceCapabilities = {
   /** Which device catalogue the backend serves; absent from older backends, which are always the Pi. */
   platform?: "pi" | "desktop";
+  /** The backend's Node.js `process.platform`; on desktop this is the user's computer. */
+  hostOs?: string;
   deviceTypes?: DataSource["type"][];
   displays?: { enabled: boolean; available: boolean; reason: string | null; supportedModels?: string[] };
   gpioInput: {

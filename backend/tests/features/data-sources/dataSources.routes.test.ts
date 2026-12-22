@@ -212,6 +212,7 @@ describe("device types per platform", () => {
   it("offers every device type on the Pi", async () => {
     const response = await request(app).get("/api/data-sources/capabilities");
     assert.equal(response.body.platform, "pi");
+    assert.equal(response.body.hostOs, process.platform);
     assert.ok(response.body.deviceTypes.includes("gpio-input"));
     assert.ok(response.body.deviceTypes.includes("device-system-data"));
   });

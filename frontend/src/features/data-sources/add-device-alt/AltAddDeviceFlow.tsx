@@ -112,13 +112,14 @@ export function AltAddDeviceFlow({
   }
 
   const platform = capabilities?.platform ?? "pi";
+  const computer = platform === "desktop" ? (capabilities?.hostOs === "darwin" ? "Mac" : "PC") : "Pi";
   const isOffered = (option: WizardOption): boolean => {
     if (option.deviceType) return !capabilities?.deviceTypes || capabilities.deviceTypes.includes(option.deviceType);
-    if (option.opens) return stepOptions(option.opens, platform, setStep, selectTemplate).some(isOffered);
+    if (option.opens) return stepOptions(option.opens, platform, computer, setStep, selectTemplate).some(isOffered);
     return true;
   };
   const offersType = (type: DataSource["type"]) => !capabilities?.deviceTypes || capabilities.deviceTypes.includes(type);
-  const options = stepOptions(step, platform, setStep, selectTemplate).filter((option) => isOffered(option) && (option.title !== "BH1750 Light Sensor" || capabilities?.sensors?.enabled) && (option.title !== "PIM576 SPI LCD" || capabilities?.displays?.enabled));
+  const options = stepOptions(step, platform, computer, setStep, selectTemplate).filter((option) => isOffered(option) && (option.title !== "BH1750 Light Sensor" || capabilities?.sensors?.enabled) && (option.title !== "PIM576 SPI LCD" || capabilities?.displays?.enabled));
   const provisioningSteps = altDeviceProvisioningSteps(fields);
   const provisioningStep = provisioningSteps[provisioningStepIndex];
   const isFinalProvisioningStep = provisioningStepIndex === provisioningSteps.length - 1;
@@ -247,18 +248,18 @@ export function AltAddDeviceFlow({
       }
     >
       {step === "sensor-templates" && !capabilities?.sensors?.enabled && <p className="type-body text-text-secondary">Enable I2C sensors in Devices → Hardware support to add a BH1750 light sensor.</p>}
-      <SetupDevicePicker step={step} platform={platform} options={options} />
+      <SetupDevicePicker step={step} platform={platform} computer={computer} options={options} />
       {step === "root" && offersType("spi-display") && !capabilities?.displays?.enabled && <p className="type-body text-text-secondary">Enable SPI displays in Devices → Hardware support to add a PIM576 LCD.</p>}
     </Modal>
   );
 }
 
-function SetupDevicePicker({ step, platform, options }: { step: WizardStep; platform: Platform; options: WizardOption[] }) {
+function SetupDevicePicker({ step, platform, computer, options }: { step: WizardStep; platform: Platform; computer: string; options: WizardOption[] }) {
   return (
     <div className="gap-detail-near grid">
       <div>
-        <h3 className="type-title text-text-primary m-0">{stepIntro(step, platform).title}</h3>
-        <p className="type-body text-text-secondary mt-detail-tight m-0">{stepIntro(step, platform).description}</p>
+        <h3 className="type-title text-text-primary m-0">{stepIntro(step, platform, computer).title}</h3>
+        <p className="type-body text-text-secondary mt-detail-tight m-0">{stepIntro(step, platform, computer).description}</p>
       </div>
       <div className="gap-detail-close grid auto-rows-fr grid-cols-3">
         {options.map((option) => (
@@ -298,7 +299,7 @@ function SetupDeviceBreadcrumb({ step, final }: { step: WizardStep; final?: stri
   );
 }
 
-function stepIntro(step: WizardStep, platform: Platform) {
+function stepIntro(step: WizardStep, platform: Platform, computer: string) {
   switch (step) {
     case "boards":
       return { title: "Boards", description: "Connect a microcontroller board and generate starter setup." };
@@ -315,7 +316,7 @@ function stepIntro(step: WizardStep, platform: Platform) {
     case "actuators":
       return { title: "Actuators", description: "Control physical devices connected to this Pi." };
     default:
-      if (platform === "desktop") return { title: "Choose what you want to set up", description: "Start with a board, a protocol integration, or this PC's system data." };
+      if (platform === "desktop") return { title: "Choose what you want to set up", description: `Start with a board, a protocol integration, or this ${computer}'s system data.` };
       return { title: "Choose what you want to set up", description: "Start with a board, protocol integration, Pi-connected device, or this Pi's system data." };
   }
 }
@@ -352,6 +353,7 @@ type Platform = NonNullable<DataSourceCapabilities["platform"]>;
 function stepOptions(
   step: WizardStep,
   platform: Platform,
+  computer: string,
   setStep: (step: WizardStep) => void,
   selectTemplate: (template: DataSourceTemplate) => void,
 ): WizardOption[] {
@@ -398,7 +400,7 @@ function stepOptions(
         { title: "Sensors", description: "Add GPIO and environmental sensor devices attached to this Pi.", icon: ThermometerSun, action: () => setStep("sensors"), opens: "sensors" },
         { title: "Actuators", description: "Control physical devices connected to this Pi.", icon: Lightbulb, action: () => setStep("actuators"), opens: "actuators" },
         templateOption("Raspberry Pi Camera", "Capture photos or short video clips from workflows.", findInputTemplate("Raspberry Pi Camera"), selectTemplate),
-        templateOption(platform === "desktop" ? "This PC system data" : "This Pi system data", "Record local device specifications, performance, network status, and coarse locale data.", findInputTemplate("Device System Data"), selectTemplate),
+        templateOption(`This ${computer} system data`, "Record local device specifications, performance, network status, and coarse locale data.", findInputTemplate("Device System Data"), selectTemplate),
       ];
   }
 }
