@@ -40,6 +40,8 @@ export function startMinimaNode({ javaHome, jarFile, dataDir, logFile, rpcPasswo
       stdio: ["ignore", "pipe", "pipe"],
       env: {
         ...process.env,
+        // Without it, Minima's console reader spins on the empty stdin and keeps a CPU core busy (ADR 0054).
+        minima_daemon: "true",
         minima_rpcenable: "true",
         minima_rpccrlf: "true",
         minima_rpcpassword: rpcPassword,

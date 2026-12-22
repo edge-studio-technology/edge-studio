@@ -4,6 +4,7 @@
 - Each rule follows When / Condition / Then. Keep rules atomic; chain rules instead of adding multiple unrelated actions to one rule.
 - Data/capture blocks either record an event trigger, fetch an HTTP JSON Source, or capture Raspberry Pi Camera media.
 - The backend scheduler owns HTTP polling execution; webhook/MQTT/GPIO collect rules are triggered by incoming data while enabled.
+- Scheduled workflows start 90 seconds after the backend, with overdue ones spread out; manual and event runs are not delayed. See `docs/adr/0054-limit-idle-and-start-up-load.md`.
 - Workflow variables are per-run only. `Set variable` can save custom JSON or field values from trigger/latest data/context for later conditions and output interpolation.
 - Run logs store allowlisted recorded block configuration and block-specific input/result. Use shared redaction before persistence, parsing JSON template strings first. Keep diagnostic copies separate from runtime context and external payloads; historical inspectors use the recorded config. Legacy runs retain a null configuration snapshot. See `docs/guides/contributing-workflows.md#run-diagnostics`.
 - `Show preview` writes durable local Automation inbox items for operator-facing text, JSON, links, and image references.

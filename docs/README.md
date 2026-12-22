@@ -92,6 +92,7 @@ per-topic rules in `.agents/rules/`, `.claude/rules/`, and `.cursor/rules/`.
 | [0051](./adr/0051-opt-in-hardware-identifier-on-loyalty-check-ins.md) | Loyalty check-ins carry the host MAC address only after admin opt-in, read by one fixed host-agent path; Integritas keeps a keyed hash |
 | [0052](./adr/0052-publish-the-minima-peer-to-peer-port.md) | Publish Minima peer-to-peer port 9001 instead of 9003, migrate through an installer rerun, and read host addresses through one fixed host-agent path |
 | [0053](./adr/0053-port-forward-bonus-setup-proxied-to-integritas.md) | The port-forwarding setup proxies Integritas with the device token after consent; Edge Studio keeps only the setup address, host kind and CGNAT confirmation |
+| [0054](./adr/0054-limit-idle-and-start-up-load.md) | Run Minima in daemon mode, and delay and spread out scheduled workflows after the backend starts |
 
 ### Retired ADRs
 
