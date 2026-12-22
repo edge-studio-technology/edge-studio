@@ -99,6 +99,7 @@ describe("build-docker-compose.mjs", () => {
     const minima = (text: string) => text.match(/^  minima:\n[\s\S]*?(?=\n  [a-z-]+:\n|\nnetworks:)/m)?.[0];
     assert.doesNotMatch(released, /minimaglobal\/minima[:@\s]/);
     assert.match(minima(released) ?? "", /image: minimaglobal\/minimacore@sha256:[0-9a-f]{64}/);
+    assert.match(minima(released) ?? "", /^      minima_daemon: "true"$/m);
     assert.equal(minima(released), minima(readFileSync(join(process.cwd(), "docker-compose.yml"), "utf8").replace(/\r\n/g, "\n")));
   });
 
