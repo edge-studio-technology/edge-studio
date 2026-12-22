@@ -11,19 +11,18 @@ describe("MinimaStatCell", () => {
 });
 
 describe("MinimaStatGrid", () => {
-  it("renders the title, badge, footer, and children", () => {
+  it("renders the title, footer, and children", () => {
     render(
-      <MinimaStatGrid title="Node health" badge={<span>Badge</span>} footer={<span>Footer</span>}>
+      <MinimaStatGrid title="Node health" footer={<span>Footer</span>}>
         <div>Child content</div>
       </MinimaStatGrid>,
     );
     expect(screen.getByText("Node health")).toBeInTheDocument();
-    expect(screen.getByText("Badge")).toBeInTheDocument();
     expect(screen.getByText("Footer")).toBeInTheDocument();
     expect(screen.getByText("Child content")).toBeInTheDocument();
   });
 
-  it("renders without a badge or footer", () => {
+  it("renders without a footer", () => {
     render(<MinimaStatGrid title="Node health">Body</MinimaStatGrid>);
     expect(screen.getByText("Node health")).toBeInTheDocument();
     expect(screen.getByText("Body")).toBeInTheDocument();

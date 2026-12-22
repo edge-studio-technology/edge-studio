@@ -86,3 +86,18 @@ follow if the flat-black `Unavailable` proves too assertive in practice.
 **Normalize `Failed to fetch` centrally in `lib/api.ts`.** That text is also surfaced in toasts and
 `ErrorDetailPanel`, where the literal native message is worth keeping for diagnosis. Mapping at the
 presentation call site keeps the raw value intact everywhere else.
+
+## Extension: expected node downtime
+
+While the Minima node starts, syncs, restarts or resyncs, it is expected not to answer, so none of the
+error tiers apply. `MinimaStatusBanner` states what the node is doing once, at the top of the Minima
+page; cards show "Waiting for node" or greyed-out earlier values, and carry no status pills of their
+own. Before this, a resync was announced five times on one page, while a normal start-up showed a red
+RPC error and only a small grey pill.
+
+A resync that failed or could not be confirmed stays in the banner as a warning until dismissed, because
+a rejected request is never marked recovered and would otherwise be shown until the next resync.
+
+## History
+
+- 2026-12-22: Added the single banner for expected Minima node downtime.

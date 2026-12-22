@@ -24,6 +24,7 @@
 
 ### Follow-ups from finished work
 
+- [ ] Minima start-up load (ADR 0054): choose a Java heap cap after testing a large catch-up sync, and check a MegaMMR resync in daemon mode on Docker and the desktop app.
 - [x] Data Marketplace PR [#189](https://github.com/edge-studio-technology/edge-studio/pull/189) merged into `dev` on 2026-12-03 after live acceptance on the Pi (listing lifecycle, catalogue, Integritas evidence, offline recovery, file and stream delivery, Stripe sandbox payments and subscriptions, quests). See `edgeMarketPlace/docs/TESTING-HANDOFF-2026-11-30.md`.
 - [ ] Loyalty Points: the rewards wallet can be bound only through `POST /api/loyalty/wallet`; the Rewards view has no control for it yet.
 - [ ] Loyalty Points port forwarding (#1574): set `minima_host`/`minima_server` so the node advertises its public address, after confirmation from the Minima core team (ADR 0052). The Port forwarding tab is open in PR #268.

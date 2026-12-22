@@ -12,17 +12,21 @@ import { ErrorDetailPanel } from "../../components/patterns/ErrorDetailPanel";
 import { LoadingState } from "../../components/patterns/LoadingState";
 import { formatLocalDateTime, formatLocalTime } from "../../lib/time";
 import { resyncPhaseLabel, resyncPhaseTone } from "./minimaResync";
+import { useResyncElapsed } from "./useResyncElapsed";
 
 export function MinimaResyncProgressPanel({
   operation,
   loading,
   error,
   onRetry,
+  revealRequest = 0,
 }: {
   operation: MinimaResyncOperation | null;
   loading: boolean;
   error: string | null;
   onRetry: () => void;
+  /** Opens the panel and scrolls to it each time this number goes up. */
+  revealRequest?: number;
 }) {
   const [open, setOpen] = useState(false);
   const openedOperationId = useRef<string | null>(null);
@@ -32,25 +36,15 @@ export function MinimaResyncProgressPanel({
       setOpen(true);
     }
   }, [operation?.id, operation?.busy]);
-  const [now, setNow] = useState(Date.now);
+  const panel = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!operation?.busy) return;
-    setNow(Date.now());
-    const timer = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(timer);
-  }, [operation?.busy]);
-  const elapsed = operation
-    ? Math.max(
-        0,
-        Math.floor(
-          ((operation.busy ? now : Date.parse(operation.finishedAt ?? operation.updatedAt)) -
-            Date.parse(operation.startedAt)) /
-            1000,
-        ),
-      )
-    : 0;
+    if (!revealRequest) return;
+    setOpen(true);
+    panel.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [revealRequest]);
+  const elapsed = useResyncElapsed(operation);
   return (
-    <div className="w-full min-w-0" role="region" aria-label="Resync progress">
+    <div ref={panel} className="w-full min-w-0" role="region" aria-label="Resync progress">
       <Card className="gap-detail-close grid w-full min-w-0">
         <Disclosure
           title={<h2 className="type-title text-text-primary m-0">Resync progress</h2>}
@@ -75,7 +69,7 @@ export function MinimaResyncProgressPanel({
               </div>
               <p className="type-body text-text-primary m-0 break-words">{operation.message}</p>
               <p className="type-meta text-text-tertiary m-0">
-                Elapsed: {Math.floor(elapsed / 60)}m {elapsed % 60}s · Last observation{" "}
+                Elapsed: {elapsed} · Last observation{" "}
                 <time dateTime={operation.updatedAt}>{formatLocalDateTime(operation.updatedAt)}</time>
               </p>
               {error ? (
