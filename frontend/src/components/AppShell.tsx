@@ -40,6 +40,12 @@ function serviceDetailMessage(service: OverviewService | undefined, id: string):
   return `Current state: ${service.status.replace(/_/g, " ")}.`;
 }
 
+const nodeBusyLabels: Record<string, string> = {
+  starting: "Node starting",
+  restarting: "Node restarting",
+  resyncing: "Node resyncing",
+};
+
 function statusBarItem({
   id,
   okLabel,
@@ -57,8 +63,8 @@ function statusBarItem({
   generatedAt: string | undefined;
   refreshError: string | null;
 }): StatusBarItem {
-  const transitional = service?.status === "starting" || service?.status === "restarting";
-  const tone: Tone = !service || transitional ? "neutral" : service.ok ? "good" : "warn";
+  const busy = !!service && service.status in nodeBusyLabels;
+  const tone: Tone = !service ? "neutral" : busy ? "warn" : service.ok ? "good" : "warn";
   const label = !service ? pendingLabel : service.ok ? okLabel : badLabel;
   const lastUpdatedAt = service?.checkedAt ?? generatedAt;
 
@@ -78,6 +84,7 @@ function statusBarItem({
     id,
     label,
     tone,
+    busy,
     detailTitle: label,
     detailBody,
   };
@@ -108,7 +115,7 @@ export function AppShell({
   const overviewMinima = findService(overview, "minima");
   const minimaService: OverviewService | undefined =
     latestNode && (!overviewMinima?.checkedAt || Date.parse(latestNode.checkedAt) >= Date.parse(overviewMinima.checkedAt))
-      ? { name: "minima", ok: latestNode.state === "running", status: latestNode.state, checkedAt: latestNode.checkedAt }
+      ? { name: "minima", ok: latestNode.state === "running" && !latestNode.resyncing, status: latestNode.resyncing ? "resyncing" : latestNode.state, checkedAt: latestNode.checkedAt }
       : overviewMinima;
   const backendBuild = (findService(overview, "backend")?.details as { build?: { version: string } | null } | undefined)?.build;
   const integritasService = findService(overview, "integritas");
@@ -142,7 +149,7 @@ export function AppShell({
     statusBarItem({
       id: "node",
       okLabel: "Node online",
-      badLabel: minimaService?.status === "starting" ? "Node starting" : minimaService?.status === "restarting" ? "Node restarting" : "Node offline",
+      badLabel: nodeBusyLabels[minimaService?.status ?? ""] ?? "Node offline",
       pendingLabel: "Node",
       service: minimaService,
       generatedAt: overview?.generatedAt,

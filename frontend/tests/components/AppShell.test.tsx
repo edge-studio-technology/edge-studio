@@ -182,6 +182,15 @@ describe("AppShell", () => {
     expect(screen.queryByText("Node offline")).not.toBeInTheDocument();
   });
 
+  it("says the node is resyncing, not restarting, during a resync", async () => {
+    getStatusOverview.mockResolvedValue({ generatedAt: "2026-12-14T12:00:00.000Z", services: [] });
+    getMinimaNodeStatus.mockResolvedValue({ state: "restarting", checkedAt: "2026-12-14T12:00:06.000Z", resync: { busy: true } });
+
+    renderShell();
+    expect(await screen.findByText("Node resyncing")).toBeInTheDocument();
+    expect(screen.queryByText("Node restarting")).not.toBeInTheDocument();
+  });
+
   it("in the desktop app, never shows the Pi update notice", async () => {
     getDataSourceCapabilities.mockResolvedValue({ platform: "desktop" });
     getUpdateStatusSummary.mockClear();

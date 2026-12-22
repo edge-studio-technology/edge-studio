@@ -236,6 +236,17 @@ describe("dockerServiceResources", () => {
     assert.equal(result[0]?.memory?.usageBytes, 0);
   });
 
+  it("reports memory as unknown when the host does not track it per container", async () => {
+    queuedScenarios = [
+      { kind: "response", statusCode: 200, body: JSON.stringify([container()]) },
+      { kind: "response", statusCode: 200, body: JSON.stringify({ memory_stats: {} }) }
+    ];
+
+    const result = await dockerServiceResources();
+
+    assert.equal(result[0]?.memory, null);
+  });
+
   it("skips stats requests for non-running containers and reports null memory/cpu", async () => {
     scenario = {
       kind: "response",

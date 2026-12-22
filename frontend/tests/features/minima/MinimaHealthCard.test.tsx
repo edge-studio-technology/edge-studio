@@ -1,7 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { resyncOperation } from "../../helpers/minimaResync";
 import type { MinimaNodeStatus } from "../../../src/app/types";
 import { MinimaHealthCard } from "../../../src/features/minima/MinimaHealthCard";
 
@@ -139,9 +138,29 @@ describe("MinimaHealthCard", () => {
   });
 });
 
- it("shows resync phase and marks carried metrics as last observed while RPC is unavailable", () => {
-  render(<MinimaHealthCard status={status({ rpc: { ok: false, error: "temporarily unreachable" }, metricsObservedAt: "2026-08-20T00:00:00Z" })} loading={false} refreshing={false} resync={resyncOperation({ phase: "recovering" })} />);
-  expect(screen.getByText("Checking node recovery")).toBeInTheDocument();
-  expect(screen.getByText(/Metrics last observed/)).toBeInTheDocument();
-  expect(screen.getByText("100")).toBeInTheDocument();
+it("greys out earlier values with their time while the node restarts", () => {
+  render(<MinimaHealthCard status={status({ state: "restarting", rpc: { ok: false, error: "temporarily unreachable" }, metricsObservedAt: "2026-08-20T00:00:00Z" })} loading={false} refreshing={false} />);
+  expect(screen.getByText(/Last updated/)).toBeInTheDocument();
+  expect(screen.queryByText(/RPC unavailable/)).not.toBeInTheDocument();
+  expect(screen.getByText("100")).toHaveClass("text-text-tertiary");
+});
+
+const noMetrics = {
+  sync: { synced: null, status: "unavailable" as const, block: null, blockTime: null, blockAgeSeconds: null },
+  health: { peerCount: null, peersKnown: null },
+  node: { memoryRam: null, memoryDisk: null },
+  rpc: { ok: false, error: "Minima RPC is temporarily unreachable" },
+};
+
+it("waits for the node instead of showing an error while it starts", () => {
+  render(<MinimaHealthCard status={status({ state: "starting", ...noMetrics })} loading={false} refreshing={false} />);
+  expect(screen.getAllByText("Waiting for node")).toHaveLength(4);
+  expect(screen.queryByText(/temporarily unreachable/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/RPC unavailable/)).not.toBeInTheDocument();
+});
+
+it("still shows the RPC error once the node counts as failed", () => {
+  render(<MinimaHealthCard status={status({ state: "error", ...noMetrics })} loading={false} refreshing={false} />);
+  expect(screen.getByText("Minima RPC is temporarily unreachable")).toBeInTheDocument();
+  expect(screen.getByText(/RPC unavailable/)).toBeInTheDocument();
 });

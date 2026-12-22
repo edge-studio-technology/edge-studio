@@ -1,7 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { resyncOperation } from "../../helpers/minimaResync";
 import type { MinimaNodeStatus } from "../../../src/app/types";
 import { MinimaContainerCard } from "../../../src/features/minima/MinimaContainerCard";
 
@@ -106,10 +105,15 @@ describe("MinimaContainerCard", () => {
     expect(screen.getAllByText("—").length).toBeGreaterThan(0);
   });
 
-  it("shows a Restarting badge while refreshing", () => {
+  it("shows loading values and no status badge while the node restarts", () => {
     render(<MinimaContainerCard status={status(null)} loading={false} refreshing />);
-    expect(screen.getByText("Restarting")).toBeInTheDocument();
-    expect(screen.getByText("This can take a minute.")).toBeInTheDocument();
+    expect(screen.queryByText("Restarting")).not.toBeInTheDocument();
+    expect(screen.queryByText("—")).not.toBeInTheDocument();
+  });
+
+  it("says memory is not available when the host reports CPU but no container memory", () => {
+    render(<MinimaContainerCard status={status({ state: "running", status: "Up", cpuPercent: 1, memory: null })} loading={false} />);
+    expect(screen.getByText("Not available")).toBeInTheDocument();
   });
 
   it("does not render a restart button when onRestart is not given", () => {
@@ -130,11 +134,4 @@ describe("MinimaContainerCard", () => {
     rerender(<MinimaContainerCard status={status(null)} loading={false} busy onRestart={onRestart} />);
     expect(screen.getByRole("button", { name: /restart/i })).toBeDisabled();
   });
-});
-
- it("shows the resync recovery phase instead of an ordinary restart badge", () => {
-  render(<MinimaContainerCard status={status(null)} loading={false} refreshing resync={resyncOperation({ phase: "unconfirmed", outcome: "unconfirmed" })} />);
-  expect(screen.getByText("Resync outcome unconfirmed")).toBeInTheDocument();
-  expect(screen.queryByText("Restarting")).not.toBeInTheDocument();
-  expect(screen.queryByText("This can take a minute.")).not.toBeInTheDocument();
 });
