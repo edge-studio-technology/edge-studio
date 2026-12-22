@@ -15,6 +15,17 @@ const earnings: LoyaltyEarnings = {
 };
 
 describe("LoyaltyEarnedGraph", () => {
+  it("centres each axis label on its line, which sits at the label's bottom edge", () => {
+    const { container } = render(<LoyaltyEarnedGraph earnings={earnings} />);
+
+    const labels = container.querySelectorAll("[aria-hidden] > span[style*='bottom']");
+    expect(labels.length).toBeGreaterThan(0);
+    for (const label of labels) {
+      expect(label).toHaveClass("translate-y-1/2");
+      expect(label).not.toHaveClass("-translate-y-1/2");
+    }
+  });
+
   it("lists each source with its share and LP in the By source table", () => {
     render(<LoyaltyEarnedGraph earnings={earnings} />);
 
